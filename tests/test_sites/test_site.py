@@ -40,8 +40,7 @@ def test_turbulenceFieldSite():
         plt.show()
     npt.assert_array_almost_equal(u, u_ref)
     da = tf.dataArray
-    u, v, w = site.get_windspeed_grid(YZView(x=0, y_min=da.y.min(), y_max=da.y.max(), dy=da.y[1] - da.y[0],
-                                             z_min=da.z.min(), z_max=da.z.max(), dz=da.z[1] - da.z[0], adaptive=False))
+    u, v, w = site.get_windspeed_grid(YZView(x=0, y=da.y.values, z=da.z.values, adaptive=False))
     npt.assert_array_equal(da.sel(x=0, uvw='u').values + ws, u.squeeze())
     npt.assert_array_equal(da.sel(x=0, uvw='v').values, v.squeeze())
     npt.assert_array_equal(da.sel(x=0, uvw='w').values, w.squeeze())

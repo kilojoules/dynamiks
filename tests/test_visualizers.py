@@ -9,7 +9,7 @@ from dy_wake.utils.test_utils import tfp, DefaultDWMFlowSimulation
 from dy_wake.views import XYView, XZView, YView, YZView, XView
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1DVisualizer
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer
-from dy_wake.windturbines.pywake_windturbines import PyWakeWindTurbines
+from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import pytest
 from pathlib import Path
@@ -101,7 +101,7 @@ def test_flowsimulation_visualize():
 def test_animation():
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
-    fs.run(100)
+    fs.run(100, True)
     ani = fs.animate(3)
     f = Path(tfp + 'tmp.gif')
     f.unlink(missing_ok=True)

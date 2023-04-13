@@ -88,7 +88,6 @@ class DWMFlowSimulation():
 
         # set boundary particle position to windTurbine positions
         self.particle_positions_xyz[:, np.arange(self.n_wt), self.boundary_particle_index] = self.windTurbines.position
-
         for step_handler in self.step_handlers:
             if isinstance(step_handler, tuple):
                 (t0, dt), step_handler = step_handler
@@ -170,30 +169,44 @@ class DWMFlowSimulation():
         deficit = deficit0 * w0 + deficit1 * w1
         return deficit
 
-    def _visualization_step_handlers(self, fig, view=None, particleProfileVisualizer=None, **fig_kw):
+    def _visualization_step_handlers(self, fig, xlim=None, ylim=None,
+                                     view=None, particleProfileVisualizer=None, **fig_kw):
         ax = fig.gca()
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.type).mean())
         xy_flow2DVisualizer = Flow2DVisualizer(ax=ax, grid=view, flow2d=Flow(uvw='u', include_wakes=True))
 
-        step_handlers = [AxesInitializer(ax=ax, axis='scaled'), xy_flow2DVisualizer,
+        step_handlers = [AxesInitializer(ax=ax, xlim=xlim, ylim=ylim, axis='scaled'), xy_flow2DVisualizer,
                          view.get_plot_windturbines(ax)]
 
         if particleProfileVisualizer is None:
             particleProfileVisualizer = ParticleProfileVisualizer(ax)
         if particleProfileVisualizer:
-            self.step_handlers.append(particleProfileVisualizer)
+            step_handlers.append(particleProfileVisualizer)
         step_handlers.append(fig)
-        self.step_handlers += step_handlers
         return step_handlers
 
-    def visualize(self, time_steps, view=None, particleProfileVisualizer=None, **fig_kw):
+    def visualize(self, time_steps, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
         fig = InteractiveFigure(**fig_kw)
-        self._visualization_step_handlers(fig, view, particleProfileVisualizer)
-        self.run(time_steps)
+        step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
+                                                          view=view, particleProfileVisualizer=particleProfileVisualizer)
+
+        self.step_handlers += step_handlers
+        try:
+            self.run(time_steps)
+        finally:
+            for sh in step_handlers:
+                self.step_handlers.remove(sh)
         return fig
 
-    def animate(self, time_steps, view=None, particleProfileVisualizer=None, **fig_kw):
-        fig = AnimationFigure(axis='scaled', **fig_kw)
-        self._visualization_step_handlers(fig, view, particleProfileVisualizer)
-        fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False)
+    def animate(self, time_steps, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
+        fig = AnimationFigure(**fig_kw)
+        step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
+                                                          view=view, particleProfileVisualizer=particleProfileVisualizer)
+
+        self.step_handlers += step_handlers
+        try:
+            fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False)
+        finally:
+            for sh in step_handlers:
+                self.step_handlers.remove(sh)
         return fig

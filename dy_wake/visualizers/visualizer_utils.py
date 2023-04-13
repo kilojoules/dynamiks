@@ -1,6 +1,5 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.pyplot import figure
 from matplotlib.animation import FuncAnimation, PillowWriter
 import os
 from abc import abstractmethod, ABC
@@ -34,36 +33,20 @@ class Figure():
         self._figure, axes = plt.subplots(nrows=nrows, ncols=ncols, **fig_kw)
         return self._figure, axes
 
-
-class StepVisualizer(ABC):
-    def __init__(self, dt):
-        self.dt = dt or 0
-        self.last_time = -9999
-
-    def __call__(self, flowSimulation):
-        if flowSimulation.time >= self.last_time + self.dt:
-            self._plot(flowSimulation)
-            self.last_time = flowSimulation.time
-
-    @abstractmethod
-    def _plot(self):
         ""
 
 
-class AnimationFigure(Figure, StepVisualizer):
-    def __init__(self, dt=None, axis='auto', **fig_kw):
-        self.dt = dt
+class AnimationFigure(Figure):
+    def __init__(self, **fig_kw):
         plt.ioff()
         Figure.__init__(self, **fig_kw)
-        StepVisualizer.__init__(self, dt)
-        self.axis = axis
 
     def animate(self, flowSimulation, frames=100, interval=10, repeat=False):
         self.animation = FuncAnimation(self.figure, flowSimulation.step, frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
         return self.animation
 
-    def _plot(self, fs):
+    def __call__(self, fs):
         ""
 
     def save(self, filename):
@@ -78,14 +61,12 @@ class AnimationFigure(Figure, StepVisualizer):
         plt.show()  # pragma: no cover
 
 
-class InteractiveFigure(Figure, StepVisualizer):
-    def __init__(self, dt=None, **fig_kw):
-        self.dt = dt
+class InteractiveFigure(Figure):
+    def __init__(self, **fig_kw):
         plt.ion()
         Figure.__init__(self, **fig_kw)
-        StepVisualizer.__init__(self, dt)
 
-    def _plot(self, flowSimulation):
+    def __call__(self, flowSimulation):
         for ax in self.axes:
             if ax.get_xlim() == ax.get_ylim() == (-0.05500000000000001, 0.05500000000000001):
                 ax.axis('scaled')
@@ -94,9 +75,8 @@ class InteractiveFigure(Figure, StepVisualizer):
         self.figure.canvas.flush_events()
 
 
-class AxesInitializer(StepVisualizer):
-    def __init__(self, ax=None, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto', dt=None):
-        StepVisualizer.__init__(self, dt)
+class AxesInitializer():
+    def __init__(self, ax=None, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto'):
         self.xlabel = xlabel
         self.ylabel = ylabel
         self.title = title
@@ -114,7 +94,7 @@ class AxesInitializer(StepVisualizer):
         if self.ylim is not None:
             self.ax.set_ylim(self.ylim)
 
-    def _plot(self, fs):
+    def __call__(self, fs):
         self.ax.cla()
         if self.xlabel:
             self.ax.set_xlabel(self.xlabel)
@@ -128,13 +108,12 @@ class AxesInitializer(StepVisualizer):
         self.set_lim()
 
 
-class ParticleProfileVisualizer(StepVisualizer):
-    def __init__(self, ax, dt=None):
-        StepVisualizer.__init__(self, dt)
+class ParticleProfileVisualizer():
+    def __init__(self, ax):
         self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
         self.ax = ax
 
-    def _plot(self, flowSimulation):
+    def __call__(self, flowSimulation):
 
         fs = flowSimulation
 

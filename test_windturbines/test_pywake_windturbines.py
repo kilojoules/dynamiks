@@ -1,4 +1,4 @@
-from dy_wake.windturbines.pywake_windturbines import PyWakeWindTurbines
+from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from dy_wake.utils.test_utils import npt
 

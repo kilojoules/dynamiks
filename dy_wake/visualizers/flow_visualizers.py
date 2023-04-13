@@ -1,5 +1,4 @@
 import matplotlib.pyplot as plt
-from dy_wake.visualizers.visualizer_utils import StepVisualizer
 
 
 class Flow():
@@ -11,16 +10,16 @@ class Flow():
         return flowSimulation.get_windspeed_grid(grid, self.include_wakes)[self.comp].squeeze()
 
 
-class Flow2DVisualizer(StepVisualizer):
-    def __init__(self, grid, flow2d=Flow(), ax=None, levels=50, color_bar=True, dt=None):
-        StepVisualizer.__init__(self, dt)
+class Flow2DVisualizer():
+    def __init__(self, grid, flow2d=Flow(), ax=None, levels=50, color_bar=True):
+
         self.ax = ax or plt.gca()
         self.levels = levels
         self.color_bar = color_bar
         self.grid = grid
         self.flow2d = flow2d
 
-    def _plot(self, flowSimulation):
+    def __call__(self, flowSimulation):
         flow = self.flow2d(flowSimulation, self.grid).T
         X, Y = self.grid.XY
         c = self.ax.contourf(X, Y, flow, levels=self.levels)
@@ -30,13 +29,12 @@ class Flow2DVisualizer(StepVisualizer):
             self.cb = plt.colorbar(c)
 
 
-class Flow1DVisualizer(StepVisualizer):
-    def __init__(self, grid, flow=Flow(), ax=None, dt=None):
-        StepVisualizer.__init__(self, dt)
+class Flow1DVisualizer():
+    def __init__(self, grid, flow=Flow(), ax=None):
         self.ax = ax or plt.gca()
         self.grid = grid
         self.flow = flow
 
-    def _plot(self, flowSimulation):
+    def __call__(self, flowSimulation):
         flow = self.flow(flowSimulation, self.grid)
         self.ax.plot(self.grid.X, flow)

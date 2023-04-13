@@ -2,7 +2,7 @@ from dy_wake.dwm.flow_simulation import DWMFlowSimulation
 from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dy_wake.sites._site import TurbulenceFieldSite
 from dy_wake.sites.turbulence_fields import RandomTurbulence
-from dy_wake.windturbines.pywake_windturbines import PyWakeWindTurbines
+from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from py_wake.deficit_models.noj import NOJDeficit
 from py_wake.tests.test_deficit_models.test_noj import NibeA0
 import matplotlib.pyplot as plt

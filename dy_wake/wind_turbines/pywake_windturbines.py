@@ -3,7 +3,7 @@ import inspect
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.wind_turbines._wind_turbines import WindTurbines
-from dy_wake.windturbines.axisymetric_induction import InductionMatch
+from dy_wake.wind_turbines.axisymetric_induction import InductionMatch
 from py_wake.deficit_models.utils import ct2a_madsen
 
 
