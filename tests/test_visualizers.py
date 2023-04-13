@@ -100,16 +100,14 @@ def test_animation():
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
     fs.run(100, True)
-    ani = fs.animate(3)
     f = Path(tfp + 'tmp.gif')
     f.unlink(missing_ok=True)
-    ani.save(f)
+
+    ani = fs.animate(3, filename=f)
     assert f.exists()
     with pytest.raises(NotImplementedError):
         ani.save(tfp + 'tmp.avi')
 
-    if 0:
-        plt.show()
     plt.close('all')
 
 

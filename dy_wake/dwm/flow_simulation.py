@@ -198,14 +198,23 @@ class DWMFlowSimulation():
                 self.step_handlers.remove(sh)
         return fig
 
-    def animate(self, time_steps, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
+    def animate(self, time_steps, filename=None, xlim=None, ylim=None,
+                view=None, particleProfileVisualizer=None, **fig_kw):
         fig = AnimationFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
                                                           view=view, particleProfileVisualizer=particleProfileVisualizer)
 
         self.step_handlers += step_handlers
         try:
-            fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False)
+            fig.animation = fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False)
+            if filename:
+                fig.save(filename)
+            else:  # pragma: no cover
+                try:
+                    assert get_ipython().__class__.__name__ == 'ZMQInteractiveShell'
+                    fig = fig.animation.to_jshtml()
+                except (NameError, AssertionError):
+                    fig.show()
         finally:
             for sh in step_handlers:
                 self.step_handlers.remove(sh)
