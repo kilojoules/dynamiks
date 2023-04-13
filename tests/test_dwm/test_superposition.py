@@ -19,7 +19,7 @@ def test_superposition():
     site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
 
     windTurbines = PyWakeWindTurbines(x=[0, 40, 100], y=[0, 0, 0], windTurbine=NibeA0(), type=[0, 0, 1])
-    wakeDeficitModel = PyWakeDeficitGenerator(u0=ws, deficitModel=NOJDeficit(ct2a=ct2a_mom1d, rotorAvgModel=None),
+    wakeDeficitModel = PyWakeDeficitGenerator(deficitModel=NOJDeficit(ct2a=ct2a_mom1d, rotorAvgModel=None),
                                               scale_with_freestream=True)
     data_dumper = DataDumper(lambda fs: fs.get_windspeed(x=100, y=0, z=50, include_wakes=True)[0])
 

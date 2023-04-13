@@ -16,8 +16,6 @@ from pathlib import Path
 
 
 def test_flow_visualizer():
-
-    plot = 0
     ws = 10
     ti = .06
     x, y = [0, 400], [0, 0]
@@ -74,13 +72,13 @@ def test_flow_visualizer():
     ]
 
     fs = DWMFlowSimulation(site, windTurbines=wt,
-                           wakeDeficitModel=PyWakeDeficitGenerator(u0=ws, deficitModel=deficit_model),
+                           wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
                            d_particle=.2 * 10,
                            dt=1, fc=.1, n_particles=10,
                            )
     fs.add_step_handlers(step_handlers, t0=50, dt=None)
     fs.run(53)
-    if plot:
+    if 0:
         fs.run(100)
         plt.show()
     plt.close('all')

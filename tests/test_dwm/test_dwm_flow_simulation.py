@@ -34,12 +34,12 @@ def test_windspeed_and_production():
             setup_plot(title=t)
             plt.show()
 
-    npt.assert_allclose((ws.sel(induc=True) / ws.sel(induc=False)).min('time'), [1., 0.716383, 0.641008], atol=0.001)
+    npt.assert_allclose((ws.sel(induc=True) / ws.sel(induc=False)).min('time'), [1., 0.702282, 0.641258], atol=0.001)
     npt.assert_allclose((ws.sel(induc=True) / ws.sel(induc=False))
-                        [60:].max('time'), [1., 0.867881, 0.842119], atol=0.001)
+                        [60:].max('time'), [1., 0.851874, 0.837171], atol=0.001)
 
     # wake_loss (max, min and mean)
     eff = power.sel(induc=True) / power.sel(induc=False)
-    npt.assert_allclose(1 - eff.min('time'), [0., 0.636325, 0.745297], atol=0.001)
-    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.191924, 0.341796], atol=0.002)
-    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.478321, 0.540399], atol=0.001)
+    npt.assert_allclose(1 - eff.min('time'), [0., 0.656673, 0.744934], atol=0.001)
+    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.230299, 0.360541], atol=0.002)
+    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.522547, 0.543993], atol=0.001)

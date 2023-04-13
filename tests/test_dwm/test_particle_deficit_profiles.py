@@ -54,7 +54,7 @@ def test_pywake_wrapper():
     step_handlers.append(tsd)
 
     fs = DWMFlowSimulation(site, windTurbines=wt,
-                           wakeDeficitModel=PyWakeDeficitGenerator(u0=ws, deficitModel=deficit_model),
+                           wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
                            d_particle=2,
                            dt=1, fc=.1, n_particles=10,
                            step_handlers=step_handlers
@@ -64,8 +64,9 @@ def test_pywake_wrapper():
 
     # print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
     npt.assert_array_almost_equal(np.squeeze(tsd.data[::5]),
-                                  [0.0, 0.0, 0.0, 0.0, 0.0, 0.122, 0.415, 0.925, 1.656, 2.105, 2.427, 2.439, 2.401,
-                                   2.354, 2.342, 2.336, 2.324, 2.336, 2.338, 2.327], 3)
+                                  [0., 0., 0., 0., 0., 0.128, 0.435, 0.958, 1.699,
+                                   2.148, 2.471, 2.483, 2.483, 2.472, 2.492, 2.491, 2.479, 2.49,
+                                   2.492, 2.482], 3)
 
 
 def test_profiles():
@@ -80,11 +81,11 @@ def test_profiles():
     pz = py * 0 + 70
 
     deficit_generator_lst = [
-        ('Fuga', PyWakeDeficitGenerator(u0=ws, deficitModel=FugaDeficit()),
+        ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit()),
          [-0.05, -0.04, -0.02, 0.06, 0.35, 0.96, 1.82, 2.51, 2.55, 1.9, 1.1, 0.81, 1.15, 1.61, 1.75, 1.73, 1.75, 1.59, 1.06, 0.47]),
-        ('Bastankhah', PyWakeDeficitGenerator(u0=ws, deficitModel=BastankhahGaussianDeficit()),
+        ('Bastankhah', PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()),
          [0.0, 0.0, 0.0, 0.03, 0.26, 1.14, 2.84, 4.49, 5.01, 3.45, 1.28, 0.65, 1.58, 2.78, 2.68, 2.19, 2.7, 2.76, 1.52, 0.43]),
-        ('Niayifar', PyWakeDeficitGenerator(u0=ws, deficitModel=NiayifarGaussianDeficit()),
+        ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()),
          [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5])]
 
     try:

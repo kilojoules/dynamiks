@@ -6,19 +6,23 @@ from numpy import newaxis as na
 
 
 class PyWakeDeficitGenerator(ParticleDeficitGenerator):
-    def __init__(self, deficitModel, u0, scale_with_freestream=False):
-        self.u0 = u0
+    def __init__(self, deficitModel, scale_with_freestream=False):
         self.scale_with_freestream = scale_with_freestream
         from py_wake.deficit_models import DeficitModel
         check_model(deficitModel, DeficitModel, arg_name='wake_deficitModel')
         self.deficitModel = deficitModel
 
     def new_particle_deficit(self, windTurbine, particle_position_function):
-        u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+        u0 = windTurbine.rotor_avg_windspeed(include_wakes=False)[0]
+        if self.scale_with_freestream:
+            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0]
+        else:
+            u_scale = u0
+
         TI = windTurbine.rotor_avg_ti()
 
         kwargs = dict(D_src_il=np.reshape(windTurbine.diameter(), (1, 1)),
-                      WS_ilk=np.reshape(self.u0 / u_scale, (1, 1, 1)),
+                      WS_ilk=np.reshape(u0 / u_scale, (1, 1, 1)),
                       WS_eff_ilk=np.reshape(1, (1, 1, 1)),
                       ct_ilk=np.reshape(windTurbine.ct(), (1, 1, 1)),
                       TI_ilk=np.reshape(TI, (1, 1, 1)),
