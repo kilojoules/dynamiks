@@ -1,0 +1,56 @@
+import numpy as np
+from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
+    ParticleDeficitProfile
+from jDWM import BoundaryCondition
+from jDWM import EddyViscosityModel
+from jDWM.Solvers import implicit
+
+
+class jDWMAinslieGenerator(ParticleDeficitGenerator):
+    def __init__(self, boundaryConditionModel=BoundaryCondition.madsen(),
+                 viscosity_model=EddyViscosityModel.madsen(TI=.2), solver=implicit(),
+                 scale_with_freestream=False):
+        self.viscosity_model = viscosity_model
+        self.solver = solver
+        self.boundaryConditionModel = boundaryConditionModel
+        self.scale_with_freestream = scale_with_freestream
+
+    def new_particle_deficit(self, windTurbine, particle_position_function):
+        u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+        r, a = windTurbine.axisymetric_induction()
+        U, V = self.boundaryConditionModel.function(r, a)
+        return AinslieDeficitProfile(generator=self, particle_position_function=particle_position_function,
+                                     u_scale=u_scale,
+                                     diameter=windTurbine.diameter(), r=r, U=U, V=V)
+
+
+class AinslieDeficitProfile(ParticleDeficitProfile):
+    def __init__(self, generator, particle_position_function, diameter, u_scale, r, U, V, dx=0.1):
+        ParticleDeficitProfile.__init__(self, generator=generator,
+                                        particle_position_function=particle_position_function,
+                                        u_scale=u_scale, spatial_unit=diameter / 2)
+        self.R = diameter / 2
+        self.r = r
+        self.dr = r[1] - r[0]
+        self.U = U
+        self.V = V
+        self.dx = dx
+        self.evolved_x_R = 0
+
+    def evolve_profile(self, dx):
+        self.evolved_x_R += dx
+        visc = self.generator.viscosity_model.function(self.evolved_x_R, self.r, self.U)
+        self.U, self.V = self.generator.solver.evolve(self.r, self.U, self.V, visc, dx, self.dr)
+        self.dUdr = np.gradient(self.U, self.dr)
+
+    def _get_profile(self, rel_x, rel_y, rel_z):
+        deficit = np.zeros(rel_x.shape)
+        for x in np.sort(np.unique(rel_x)):
+            m = rel_x == x
+            while (self.evolved_x_R + self.dx) < x:
+                self.evolve_profile(self.dx)
+            if x > self.evolved_x_R:
+                self.evolve_profile(x - self.evolved_x_R)
+
+            deficit[m] = np.interp(rel_y[m]**2 + rel_z[m]**2, self.r**2, 1 - self.U)
+        return deficit

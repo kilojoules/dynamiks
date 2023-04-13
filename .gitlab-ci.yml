@@ -1,0 +1,57 @@
+image: continuumio/anaconda3
+
+stages:
+  - test
+  - test_plugins
+  - build
+  - deploy
+
+# ===== TEST Dywake ubuntu =====
+test_DyWake:  # name the job what we like
+  image: continuumio/anaconda3
+  stage:  # build, test, deploy defined by default [2]
+    test
+  script:
+  - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
+  - pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
+  - pip install -e .[test] --timeout 3600 --default-timeout=3600
+  - pytest
+  tags:  # only runners with this tag can do the job [3]
+  - ci-ubuntu
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+
+
+# ===== Check code style =====
+check_code_style:  # name the job what we like
+  stage:  # build, test, deploy defined by default [2]
+    test
+  script:
+  - pip install -e . --user
+  - pycodestyle --ignore=E501,W504,E741 dy_wake
+  tags:  # only runners with this tag can do the job [3]
+  - ci-ubuntu
+  rules:
+  - if: $CI_COMMIT_BRANCH == "master"
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# ===== TEST DyWake on Windows =====
+test_DyWake_windows:  # name the job what we like
+  stage:  # build, test, deploy defined by default [2]
+    test
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  script:  # runs on windows machine due to tag below
+  - conda init powershell
+  - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
+  - conda activate py38
+  - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
+  - pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
+  - pip install -e .[test] --no-deps
+  - pytest --cov-report term-missing:skip-covered --cov=dy_wake --cov-config .coveragerc
+  tags:  # tag for shared runner on windows machine
+  - ANMH_old
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

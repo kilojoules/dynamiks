@@ -1,0 +1,55 @@
+from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
+    ParticleDeficitProfile
+import numpy as np
+from py_wake.utils.model_utils import check_model
+from numpy import newaxis as na
+
+
+class PyWakeDeficitGenerator(ParticleDeficitGenerator):
+    def __init__(self, deficitModel, u0, scale_with_freestream=False):
+        self.u0 = u0
+        self.scale_with_freestream = scale_with_freestream
+        from py_wake.deficit_models import DeficitModel
+        check_model(deficitModel, DeficitModel, arg_name='wake_deficitModel')
+        self.deficitModel = deficitModel
+
+    def new_particle_deficit(self, windTurbine, particle_position_function):
+        u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+        TI = windTurbine.rotor_avg_ti()
+
+        kwargs = dict(D_src_il=np.reshape(windTurbine.diameter(), (1, 1)),
+                      WS_ilk=np.reshape(self.u0 / u_scale, (1, 1, 1)),
+                      WS_eff_ilk=np.reshape(1, (1, 1, 1)),
+                      ct_ilk=np.reshape(windTurbine.ct(), (1, 1, 1)),
+                      TI_ilk=np.reshape(TI, (1, 1, 1)),
+                      TI_eff_ilk=np.reshape(TI, (1, 1, 1)),
+                      h_ilk=np.reshape(windTurbine.hub_height(), (1, 1, 1)),
+                      )
+        return PyWakeDeficitProfile(generator=self, particle_position=particle_position_function,
+                                    u_scale=u_scale, kwargs=kwargs)
+
+
+class PyWakeDeficitProfile(ParticleDeficitProfile):
+    def __init__(self, generator, particle_position, kwargs, u_scale, spatial_unit=1):
+        ParticleDeficitProfile.__init__(self, generator, particle_position,
+                                        u_scale, spatial_unit=spatial_unit)
+        self.kwargs = kwargs
+
+    def _get_profile(self, rel_x, rel_y, rel_z):
+
+        kwargs = {'dw_ijlk': np.reshape(rel_x, (1, len(rel_x), 1, 1)),
+                  'hcw_ijlk': np.reshape(rel_y, (1, len(rel_y), 1, 1)),
+                  'z_ijlk': np.reshape(rel_z, (1, len(rel_z), 1, 1)) + self.kwargs['h_ilk'][:, na],
+                  'dh_ijlk': np.reshape(rel_z, (1, len(rel_z), 1, 1)),
+                  'cw_ijlk': np.reshape(np.sqrt(rel_z**2 + rel_y**2), (1, len(rel_z), 1, 1)),
+                  ** self.kwargs}
+
+        kwargs_generator = {
+            'z_ijlk': lambda: np.reshape(rel_z, (1, len(rel_z), 1, 1)) + kwargs['h_ilk'][:, na],
+            'cw_ijlk': lambda: np.reshape(np.sqrt(rel_z**2 + rel_y**2), (1, len(rel_z), 1, 1)),
+            'wake_radius_ijl': lambda: self.generator.deficitModel.wake_radius(**kwargs)[:, :, :, 0]
+        }
+
+        kwargs.update({k: kwargs_generator[k]() for k in self.generator.deficitModel.args4deficit - set(kwargs.keys())})
+
+        return self.generator.deficitModel.calc_deficit(**kwargs).squeeze()
