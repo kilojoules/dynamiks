@@ -11,7 +11,7 @@ pip install dywake
 
 ## Quick start
 
-See (quickstart notebook)[docs/quickstart.ipynb]
+See [quickstart notebook](docs/QuickStart.ipynb)
 
 ## Project status
 
