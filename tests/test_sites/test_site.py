@@ -1,7 +1,7 @@
 import pytest
 
 from dy_wake.sites._site import TurbulenceFieldSite, Site
-from dy_wake.sites.turbulence_fields import TurbulenceField, RandomTurbulence, MannTurbulenceField
+from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dy_wake.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 from dy_wake.views import XYView, YZView
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer
@@ -30,25 +30,25 @@ def test_turbulenceFieldSite():
     site = TurbulenceFieldSite(ws=ws, ti=0.1, turbulenceField=tf)
 
     time = -np.arange(0, 25, .1)
-    u = [site.get_windspeed(0, 5, 3.5, t)[0][0] for t in time]
+    u = [site.get_windspeed(0, 5, 3.5, t)[0] for t in time]
 
     x = -time * ws
-    u_ref = tf.dataArray.sel(uvw='u').interp(x=x, y=5, z=3.5) + ws
+    u_ref = tf.to_xarray().sel(uvw='u').interp(x=x, y=5, z=3.5) + ws
     if 0:
         plt.plot(time, u)
         plt.plot(time, u_ref, ':')
         plt.show()
     npt.assert_array_almost_equal(u, u_ref)
-    da = tf.dataArray
+    da = tf.to_xarray()
     u, v, w = site.get_windspeed_grid(YZView(x=0, y=da.y.values, z=da.z.values, adaptive=False))
-    npt.assert_array_equal(da.sel(x=0, uvw='u').values + ws, u.squeeze())
-    npt.assert_array_equal(da.sel(x=0, uvw='v').values, v.squeeze())
-    npt.assert_array_equal(da.sel(x=0, uvw='w').values, w.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='u').values + ws, u.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='v').values, v.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='w').values, w.squeeze())
 
     u, v, w = site.get_windspeed_grid(YZView(x=0, adaptive=True))
-    npt.assert_array_equal(da.sel(x=0, uvw='u').values + ws, u.squeeze())
-    npt.assert_array_equal(da.sel(x=0, uvw='v').values, v.squeeze())
-    npt.assert_array_equal(da.sel(x=0, uvw='w').values, w.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='u').values + ws, u.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='v').values, v.squeeze())
+    npt.assert_array_almost_equal(da.sel(x=0, uvw='w').values, w.squeeze())
 
 
 def test_adaptive_incompatibility():

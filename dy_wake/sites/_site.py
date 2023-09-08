@@ -19,6 +19,8 @@ class TurbulenceFieldSite(Site):
         if time is None:
             time = self.time
         uvw = self.turbulenceField(*[np.atleast_1d(v) for v in [x, y, z, time]])
+        if np.shape(x) == ():
+            uvw = uvw[:, 0]
         return self.add_mean_wind(uvw)
 
     def add_mean_wind(self, uvw):
@@ -30,7 +32,7 @@ class TurbulenceFieldSite(Site):
 
             x, y, z = self.turbulenceField.get_axes(self.time)
             x_slice, y_slice, z_slice = grid.adapt_grid(x, y, z)
-            uvw = np.moveaxis(self.turbulenceField.values[x_slice, y_slice, z_slice], -1, 0).copy()
+            uvw = self.turbulenceField.uvw[:, x_slice, y_slice, z_slice].copy()
         else:
             x, y, z = grid.x, grid.y, grid.z
             if any([v is None for v in [x, y, z]]):

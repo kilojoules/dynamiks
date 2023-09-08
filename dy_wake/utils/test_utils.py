@@ -24,7 +24,7 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
             turbfield = MannTurbulenceField.from_netcdf(
                 tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
                 transport_speed=ws, offset=(-2500, -100, 20))
-            turbfield.scale(TI=ti, U=ws)
+            turbfield.scale_TI(ti=ti, U=ws)
             site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
 
         windTurbines = windTurbines or PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=V80())

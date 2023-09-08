@@ -19,12 +19,13 @@ def test_flow_visualizer():
     ws = 10
     ti = .06
     x, y = [0, 400], [0, 0]
+
     turbfield = MannTurbulenceField.from_netcdf(tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
                                                 transport_speed=ws, offset=(-2500, -100, 20))
-    turbfield.scale(TI=ti, U=ws)
-    turbfield.dataArray[:, :3] = 5
-    turbfield.dataArray[:, :, :3] = 5
-    turbfield.dataArray[:, :, :, :3] = 5
+    turbfield.scale_TI(ti=ti, U=ws)
+    turbfield.uvw[:, :3] = 5
+    turbfield.uvw[:, :, :3] = 5
+    turbfield.uvw[:, :, :, :3] = 5
     site = TurbulenceFieldSite(ws=ws, ti=.1, turbulenceField=turbfield)
 
     wt = PyWakeWindTurbines(x, y, V80())

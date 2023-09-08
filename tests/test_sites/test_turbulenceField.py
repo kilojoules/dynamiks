@@ -1,9 +1,10 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from dy_wake.sites.turbulence_fields import RandomTurbulence, TurbulenceField, MannTurbulenceField
+from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 import pytest
 from numpy import newaxis as na
 from dy_wake.utils.test_utils import npt, tfp
+import os
 
 
 def test_random_turbulence_field():
@@ -20,8 +21,9 @@ def test_random_turbulence_field():
     npt.assert_array_almost_equal(np.std(uvw, 1), [.8, .64, .4], 2)
 
 
-def test_turbulence_field_from_hipersim():
-    tf = MannTurbulenceField.from_hipersim(transport_speed=10, offset=(0, 0, 0), Nx=256, Ny=8, Nz=8)
+def test_turbulence_field_generate():
+
+    tf = MannTurbulenceField.generate(transport_speed=10, offset=(0, 0, 0), L=29.4, Nxyz=(256, 8, 8))
 
     # save for reference test
     # tf.save(tfp + 'mann_turb')
@@ -39,41 +41,26 @@ def test_turbulence_field_from_hipersim():
         plt.show()
 
     npt.assert_array_almost_equal(tf(x=x, y=np.full_like(x, 5), z=np.full_like(x, 3.5), time=0),
-                                  tf_ref.dataArray.interp(x=x, y=5, z=3.5))
+                                  tf_ref.to_xarray().interp(x=x, y=5, z=3.5))
 
-    tf.save(folder=tfp, name='tmp.nc')
+    if os.path.isfile(tfp + 'tmp.nc'):
+        os.remove(tfp + 'tmp.nc')
+    tf.to_netcdf(folder=tfp, filename='tmp.nc')
     tf_saved = MannTurbulenceField.from_netcdf(tfp + 'tmp.nc', transport_speed=10, offset=(0, 0, 0))
-    assert tf.dataArray.equals(tf_saved.dataArray)
+    assert tf.to_xarray().equals(tf_saved.to_xarray())
 
 
-@pytest.mark.parametrize('dx,dy,dz', [(1, 1, 1), (2, 4, 6)])
-def test_interpolation(dx, dy, dz):
-    Nx, Ny, Nz = (16, 8, 4)
+@pytest.mark.parametrize('dxyz', [(1, 1, 1), (2, 4, 6)])
+def test_interpolation(dxyz):
+    Nxyz = Nx, Ny, Nz = (16, 8, 4)
+    dx, dy, dz = dxyz
     u = np.arange(16)[:, na, na] * np.ones((Nx, Ny, Nz))
     v = np.arange(8)[na, :, na] * np.ones((Nx, Ny, Nz))
     w = np.arange(4)[na, na, :] * np.ones((Nx, Ny, Nz))
 
-    turb_field = TurbulenceField.from_args(u, v, w, Nx, Ny, Nz, dx, dy, dz)
+    turb_field = MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=[u, v, w], Nxyz=Nxyz, dxyz=dxyz,
+                                     alphaepsilon=1, L=1, Gamma=1)
 
     x, y, z = np.array([[3.1, 4.2, 2.3],
                         [4.4, 5.5, 2.6]]).T
-    npt.assert_array_almost_equal(turb_field(x * dx, y * dy, z * dz), [x, y, z])
-
-
-# def test_scale():
-#     tf = MannTurbulenceField.from_netcdf(
-#         tfp + 'mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_256x8x8_1.000x1.00x1.00_s0001.nc')
-
-# def test_mirror():
-#     def mirror(x, x_upper):
-#         return x_upper - np.abs(x % (x_upper * 2) - x_upper)
-#
-#     def repeat(x, x_upper):
-#         return x % (x_upper)
-#
-#     x = np.arange(-12, 12, .5)
-#     y = mirror(x, 4)
-#
-#     plt.plot(x, mirror(x, 4), '.-')
-#     plt.plot(x, repeat(x, 4), '.-')
-#     plt.show()
+    npt.assert_array_almost_equal(turb_field(x * dx, y * dy, z * dz, time=0), [x, y, z])

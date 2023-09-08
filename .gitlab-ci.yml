@@ -47,7 +47,8 @@ test_DyWake_windows:  # name the job what we like
   - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
   - conda activate py38
   - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
-  - pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
+  #- pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
+  - pip install hipersim --upgrade --force-reinstall
   - pip install -e .[test] --no-deps
   - pytest --cov-report term-missing:skip-covered --cov=dy_wake --cov-config .coveragerc
   tags:  # tag for shared runner on windows machine

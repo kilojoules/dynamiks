@@ -147,9 +147,12 @@ class DWMFlowSimulation():
 
     def _get_deficits_xi(self, x, y, z):
         x = float(x)
+
+        # find position of the particle before (emitted from each wt)
         px = self.particle_positions_xyz[0]
         i0 = np.argmax(px - (px > x) * 1e10, 1)
         x0, y0, z0 = self.particle_positions_xyz[:, range(self.n_wt), i0]
+        # find position of the particle after (emitted from each wt)
         i1 = np.argmin(px + (px < x) * 1e10, 1)
         x1, y1, z1 = self.particle_positions_xyz[:, range(self.n_wt), i1]
         dx = x1 - x0

@@ -8,7 +8,7 @@ from numpy import newaxis as na
 class PyWakeDeficitGenerator(ParticleDeficitGenerator):
     def __init__(self, deficitModel, scale_with_freestream=False):
         self.scale_with_freestream = scale_with_freestream
-        from py_wake.deficit_models import DeficitModel
+        from py_wake.deficit_models.deficit_model import DeficitModel
         check_model(deficitModel, DeficitModel, arg_name='wake_deficitModel')
         self.deficitModel = deficitModel
 
@@ -56,4 +56,4 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
 
         kwargs.update({k: kwargs_generator[k]() for k in self.generator.deficitModel.args4deficit - set(kwargs.keys())})
 
-        return self.generator.deficitModel.calc_deficit(**kwargs).squeeze()
+        return self.generator.deficitModel.calc_deficit(**kwargs).reshape(rel_x.shape)
