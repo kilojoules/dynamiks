@@ -5,8 +5,9 @@ from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
 
 
 def test_windspeed_and_production():
-    ws_dumper = DataDumper(data_dumper_function=lambda fs: [[fs.windTurbines.rotor_avg_windspeed(wt, wakes)[0]
-                                                             for wakes in [False, True]] for wt in [0, 1, 2]],
+    ws_dumper = DataDumper(data_dumper_function=lambda fs:
+                           [[fs.windTurbines.rotor_avg_windspeed(idx=wt, include_wakes=wakes)[0]
+                             for wakes in [False, True]] for wt in [0, 1, 2]],
                            coords={'wt': [0, 1, 2], 'wakes': [False, True]})
 
     power_dumper = DataDumper(data_dumper_function=lambda fs: [[fs.windTurbines.power(wt, wakes)
@@ -20,7 +21,7 @@ def test_windspeed_and_production():
     da = power_dumper.to_xarray()  # test to_xarray with only one time stamp
     assert da.shape == (1, 3, 2)
     # fs.visualize(100)
-    fs.run(100)
+    fs.run(101)
     fs.step()
 
     ws = ws_dumper.to_xarray()

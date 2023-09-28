@@ -2,6 +2,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
+class Grid3D():
+    def __init__(self, x_slice, y_slice, z_slice, axes):
+        self.x_slice = x_slice
+        self.y_slice = y_slice
+        self.z_slice = z_slice
+        self.x, self.y, self.z = [a[s] for a, s in zip(axes, [x_slice, y_slice, z_slice])]
+
+
 class View2D():
 
     def __init__(self, x, y, z, adaptive):

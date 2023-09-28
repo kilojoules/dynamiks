@@ -51,7 +51,8 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
         kwargs_generator = {
             'z_ijlk': lambda: np.reshape(rel_z, (1, len(rel_z), 1, 1)) + kwargs['h_ilk'][:, na],
             'cw_ijlk': lambda: np.reshape(np.sqrt(rel_z**2 + rel_y**2), (1, len(rel_z), 1, 1)),
-            'wake_radius_ijl': lambda: self.generator.deficitModel.wake_radius(**kwargs)[:, :, :, 0]
+            'wake_radius_ijl': lambda: self.generator.deficitModel.wake_radius(**kwargs)[:, :, :, 0],
+            'wake_radius_ijlk': lambda: self.generator.deficitModel.wake_radius(**kwargs)
         }
 
         kwargs.update({k: kwargs_generator[k]() for k in self.generator.deficitModel.args4deficit - set(kwargs.keys())})

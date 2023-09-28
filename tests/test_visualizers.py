@@ -13,9 +13,13 @@ from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import pytest
 from pathlib import Path
+import matplotlib
 
 
 def test_flow_visualizer():
+    if matplotlib.get_backend() == 'agg':
+        pytest.xfail("agg backend")
+
     ws = 10
     ti = .06
     x, y = [0, 400], [0, 0]
@@ -80,31 +84,35 @@ def test_flow_visualizer():
     fs.add_step_handlers(step_handlers, t0=50, dt=None)
     fs.run(53)
     if 0:
-        fs.run(100)
+        fs.run(153)
         plt.show()
     plt.close('all')
 
 
 def test_flowsimulation_visualize():
+    if matplotlib.get_backend() == 'agg':
+        pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
 
     fs.run(100)
-    fs.visualize(2)
+    fs.visualize(102)
     if 0:
-        fs.run(20)
+        fs.run(120)
         plt.show()
     plt.close('all')
 
 
 def test_animation():
+    if matplotlib.get_backend() == 'agg':
+        pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
     fs.run(100, True)
     f = Path(tfp + 'tmp.gif')
     f.unlink(missing_ok=True)
 
-    ani = fs.animate(3, filename=f)
+    ani = fs.animate(103, filename=f)
     assert f.exists()
     with pytest.raises(NotImplementedError):
         ani.save(tfp + 'tmp.avi')
@@ -128,6 +136,6 @@ def test_increase_coverage():
     ])
     fs.run(10)
     if 0:
-        fs.run(100)
+        fs.run(110)
         plt.show()
     plt.close('all')

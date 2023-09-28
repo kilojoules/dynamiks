@@ -12,9 +12,9 @@ test_DyWake:  # name the job what we like
   stage:  # build, test, deploy defined by default [2]
     test
   script:
-  - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
-  - pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
-  - pip install -e .[test] --timeout 3600 --default-timeout=3600
+  - pip install -e .[test]  --ignore-installed tbb
+  - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --force-reinstall --no-deps
+  - python -c "from h2lib_tests.utils import install_license; install_license()"
   - pytest
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
@@ -47,9 +47,9 @@ test_DyWake_windows:  # name the job what we like
   - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
   - conda activate py38
   - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
-  #- pip install git+https://gitlab.windenergy.dtu.dk/HiperSim/hipersim.git --upgrade
-  - pip install hipersim --upgrade --force-reinstall
+  - pip install hipersim --upgrade
   - pip install -e .[test] --no-deps
+  - python -c "from h2lib_tests.utils import install_license; install_license()"
   - pytest --cov-report term-missing:skip-covered --cov=dy_wake --cov-config .coveragerc
   tags:  # tag for shared runner on windows machine
   - ANMH_old

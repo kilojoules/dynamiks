@@ -23,6 +23,7 @@ dependencies = [
   "matplotlib",
   "tqdm",
   "hipersim"
+  
 ]
 
 [project.urls]
@@ -31,7 +32,8 @@ dependencies = [
 
 
 [project.optional-dependencies]
-jdwm = [  "jdwm",]
+jdwm = [  "jdwm@git+https://gitlab.windenergy.dtu.dk/HAWC2Public/jdwm.git",]
+test  = ["h2lib","h2lib_tests"]
 
 
 [tool.hatch.metadata]

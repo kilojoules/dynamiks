@@ -21,15 +21,15 @@ class InductionMatch():
     def _root_correction(self, x):
         return 1 - np.exp(-self.root_a * (x / self.delta) ** self._root_b)
 
-    def __call__(self, a_target, tsr):
+    def __call__(self, a_target, tsr, r=None):
         a_mean = a_target
         # Effect of varying fidelity turbine models on wake loss prediction
         func = (
             lambda x: (self._tip_correction(x, tsr) * self._root_correction(x)) * x
         )
         a_hat = a_mean / (2 * integrate.quad(func, 0, 1)[0])
-
-        r = np.linspace(0, self.r_max, self.Nr)
+        if r is None:
+            r = np.linspace(0, self.r_max, self.Nr)
         a = np.zeros_like(r)
         a[r <= 1] = (a_hat * self._tip_correction(r[r <= 1], tsr) * self._root_correction(r[r <= 1]))
 

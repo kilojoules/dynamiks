@@ -1,0 +1,148 @@
+from tqdm import tqdm
+
+from dy_wake.dwm.flow_simulation import DWMFlowSimulation
+
+from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dy_wake.sites._site import TurbulenceFieldSite
+from dy_wake.sites.turbulence_fields import MannTurbulenceField
+from dy_wake.utils.test_utils import npt, tfp
+from dy_wake.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_to_uvw, HAWC2FreeWindWindTurbines
+import matplotlib.pyplot as plt
+import numpy as np
+from py_wake.deficit_models.no_wake import NoWakeDeficit
+
+
+def test_gl2uvw():
+    xyz_wt = np.array([[100, -100],
+                       [50, 500],
+                       [-118, -150.]])
+
+    npt.assert_array_equal(hawc2gl_to_uvw(xyz_wt), [[50., 500.],
+                                                    [100., -100.],
+                                                    [118., 150.]])
+
+    npt.assert_array_equal(hawc2gl_to_uvw(xyz_wt.T, 1), [[50., 500.],
+                                                         [100., -100.],
+                                                         [118., 150.]])
+
+    npt.assert_array_equal(hawc2gl_to_uvw([100, 50, -118]), [50, 100, 118])
+
+
+def test_windturbines():
+    from h2lib_tests.test_files import tfp as h2lib_tfp
+    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
+                        h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore.htc"]
+    wt = HAWC2WindTurbines(x=[50, 500, 1000], y=[100, 0, -100], htc_filename_lst=htc_filename_lst, types=[0, 1, 0],
+                           suppress_output=False)
+
+    npt.assert_array_almost_equal(wt.rotor_position, [[50, 500, 1000],
+                                                      [100, 0, -100],
+                                                      [118.99880577, 150., 118.99880577]])
+    npt.assert_array_almost_equal(wt[0].rotor_position.squeeze(), [50, 100, 118.99880577])
+
+    npt.assert_array_almost_equal(wt.diameter() / 2, [88.95765294, 120.40297962, 88.95765294])
+    npt.assert_array_almost_equal(wt[1].diameter() / 2, 120.40297962)
+    npt.assert_array_almost_equal(wt.hub_height(), [118.99880577, 150., 118.99880577])
+    npt.assert_array_almost_equal(wt[2].hub_height(), 118.99880577)
+
+
+def test_set_windfield_1wt():
+    from h2lib_tests.test_files import tfp as h2lib_tfp
+    ws = 20
+    ti = .1
+    turbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
+        transport_speed=ws, offset=(-2500, -100, 20))
+    from numpy import newaxis as na
+    turbfield.uvw[0] = np.arange(1024)[:, na, na]
+    turbfield.uvw[1] = np.arange(128)[na, :, na]
+    turbfield.uvw[2] = np.arange(32)[na, na, :]
+    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+
+    wt = HAWC2FreeWindWindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
+                                   types=[0], site=site, suppress_output=False, windfield_update_interval=0.4)
+
+    fs = DWMFlowSimulation(site, windTurbines=wt, wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
+                           dt=.2, fc=.1)
+
+    for _ in range(5):
+        fs.step()
+        npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
+                                      wt.h2.get_uvw([0, 0, -100])[0])
+        npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
+                                      wt.get_windspeed(0, 50, 100)[:, 0])
+    r = np.linspace(0, 1, 10)
+    a = wt.axisymetric_induction(r)
+    if 0:
+        plt.plot(r, a)
+        plt.show()
+    # print(np.round(a, 2).tolist())
+    npt.assert_array_almost_equal(a, [0.11, 0.05, 0.04, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.0], 2)
+
+
+def test_set_windfield_3wt():
+    from h2lib_tests.test_files import tfp as h2lib_tfp
+    ws = 20
+    ti = .1
+    turbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
+        transport_speed=ws, offset=(-2500, -100, 10))
+    from numpy import newaxis as na
+    turbfield.uvw[0] = np.arange(1024)[:, na, na]
+    turbfield.uvw[1] = np.arange(128)[na, :, na]
+    turbfield.uvw[2] = np.arange(32)[na, na, :]
+    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
+                        h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore_simple.htc"]
+    wt = HAWC2FreeWindWindTurbines(x=[0, 500, 1000], y=[50, 100, 150], htc_filename_lst=htc_filename_lst,
+                                   types=[0, 1, 0], site=site, suppress_output=False, windfield_update_interval=0.4)
+
+    fs = DWMFlowSimulation(site, windTurbines=wt, wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
+                           dt=.2, fc=.1)
+
+    for _ in range(5):
+        fs.step()
+        xyz = wt.rotor_position
+        npt.assert_array_almost_equal(fs.get_windspeed(*xyz, include_wakes=False),
+                                      wt.get_windspeed(*xyz))
+
+
+#
+# def test_dwm_ainslie():
+#     from h2lib_tests.test_files import tfp as h2lib_tfp
+#     ws = 10
+#     ti = .1
+#     turbfield = MannTurbulenceField.from_netcdf(
+#         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
+#         transport_speed=ws, offset=(-2500, -100, 10))
+#     from numpy import newaxis as na
+#     turbfield.scale_TI(ti=ti, U=ws)
+#     site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+#     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
+#                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore.htc"]
+#     wt = HAWC2FreeWindWindTurbines(x=[0, 500, 1000], y=[100, 100, 100], htc_filename_lst=htc_filename_lst,
+#                                    types=[0, 1, 0], site=site, suppress_output=True, windfield_update_interval=5)
+#
+#     if 1:
+#         fig = InteractiveFigure()
+#
+#         axes = np.atleast_1d(fig.subplots(1, figsize=(10, 8))[1])
+#         xz_view = XZView(y=100, x=np.arange(-100, 1100))
+#         step_handlers = [
+#             AxesInitializer(ax=axes[0], axis='scaled', ylabel='y [m]', xlabel='x [m]', xlim=[-100, 1100]),
+#             Flow2DVisualizer(view=xz_view, ax=axes[0]),
+#             ParticleProfileVisualizer(axes[0], view=xz_view),
+#             xz_view.get_plot_windturbines(axes[0]),
+#             fig
+#         ]
+#     else:
+#         step_handlers = []
+#     fs = DWMFlowSimulation(site, windTurbines=wt,
+#                            wakeDeficitModel=jDWMAinslieGenerator(),
+#                            d_particle=.2, n_particles=50, dt=1, fc=.1, step_handlers=step_handlers)
+#
+#     for _ in tqdm(range(3)):
+#         fs.step(1)
+#
+#         print(fs.time, wt.ct())
+#         print(wt[0].axisymetric_induction())

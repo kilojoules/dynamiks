@@ -42,7 +42,7 @@ class AnimationFigure(Figure):
         Figure.__init__(self, **fig_kw)
 
     def animate(self, flowSimulation, frames=100, interval=10, repeat=False):
-        self.animation = FuncAnimation(self.figure, flowSimulation.step, frames=frames,
+        self.animation = FuncAnimation(self.figure, lambda step: flowSimulation.step(), frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
         return self.animation
 
@@ -109,22 +109,25 @@ class AxesInitializer():
 
 
 class ParticleProfileVisualizer():
-    def __init__(self, ax):
+    def __init__(self, ax, plane='xy'):
         self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
         self.ax = ax
+        self.xy_index = ['xyz'.index(c) for c in plane]
 
     def __call__(self, flowSimulation):
 
         fs = flowSimulation
+        # index of first, x, and second, y, axis
 
         for i, c in enumerate(self.colors[:fs.n_wt]):
-            xyz = fs.particle_positions_xyz[:, i]
+            xy = fs.particle_positions_xyz[self.xy_index, i]
 
-            for j, (x, y, z) in enumerate(xyz.T):
+            for j, (x, y) in enumerate(xy.T):
                 hcw = np.linspace(-5 * 40, 5 * 40)
                 deficit = fs.particle_profiles[i, j].get_profile(hcw, 0)
+
                 self.ax.plot(x + deficit * 10, y + hcw, color=c)
 
-            x, y, z = xyz[:, np.argsort(xyz[0])]
+            x, y = xy[:, np.argsort(xy[0])]
 
             self.ax.plot(x, y, '.-', color=c)

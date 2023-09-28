@@ -18,7 +18,7 @@ def test_superposition():
     ws = 8.1
     site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
 
-    windTurbines = PyWakeWindTurbines(x=[0, 40, 100], y=[0, 0, 0], windTurbine=NibeA0(), type=[0, 0, 1])
+    windTurbines = PyWakeWindTurbines(x=[0, 40, 100], y=[0, 0, 0], windTurbine=NibeA0(), types=[0, 0, 1])
     wakeDeficitModel = PyWakeDeficitGenerator(deficitModel=NOJDeficit(ct2a=ct2a_mom1d, rotorAvgModel=None),
                                               scale_with_freestream=True)
     data_dumper = DataDumper(lambda fs: fs.get_windspeed(x=100, y=0, z=50, include_wakes=True)[0])
@@ -28,7 +28,7 @@ def test_superposition():
     fs = DWMFlowSimulation(site, windTurbines, wakeDeficitModel, dt=.1, fc=.1, d_particle=.1,
                            n_particles=30, step_handlers=step_handlers)
     # fs.visualize(view=XYView(z=50, x=np.linspace(-50, 150, 100), y=np.linspace(-50, 50, 100), adaptive=False))
-    fs.run(150)
+    fs.run(15)
     if 0:
         plt.figure()
         data_dumper.to_xarray().plot()

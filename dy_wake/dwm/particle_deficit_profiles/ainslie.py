@@ -9,15 +9,18 @@ from jDWM.Solvers import implicit
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
     def __init__(self, boundaryConditionModel=BoundaryCondition.madsen(),
                  viscosity_model=EddyViscosityModel.madsen(TI=.2), solver=implicit(),
-                 scale_with_freestream=False):
+                 scale_with_freestream=False, r_max=3, n_r=51):
         self.viscosity_model = viscosity_model
         self.solver = solver
         self.boundaryConditionModel = boundaryConditionModel
         self.scale_with_freestream = scale_with_freestream
+        self.r_max = r_max
+        self.n_r = n_r
 
     def new_particle_deficit(self, windTurbine, particle_position_function):
         u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
-        r, a = windTurbine.axisymetric_induction()
+        r = np.linspace(0, self.r_max, self.n_r)
+        a = windTurbine.axisymetric_induction(r)
         U, V = self.boundaryConditionModel.function(r, a)
         return AinslieDeficitProfile(generator=self, particle_position_function=particle_position_function,
                                      u_scale=u_scale,

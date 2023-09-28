@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod, abstractstaticmethod
 import numpy as np
 from numpy import newaxis as na
+from dy_wake.views import Grid3D
 
 
 class Site(ABC):
@@ -28,8 +29,9 @@ class TurbulenceFieldSite(Site):
         return uvw
 
     def get_windspeed_grid(self, grid):
-        if grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):
-
+        if isinstance(grid, Grid3D):
+            uvw = self.turbulenceField.uvw[:, grid.x_slice, grid.y_slice, grid.z_slice].copy()
+        elif grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):
             x, y, z = self.turbulenceField.get_axes(self.time)
             x_slice, y_slice, z_slice = grid.adapt_grid(x, y, z)
             uvw = self.turbulenceField.uvw[:, x_slice, y_slice, z_slice].copy()

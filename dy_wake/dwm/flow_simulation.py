@@ -10,6 +10,8 @@ from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer,\
     AnimationFigure
 import numpy as np
+import time
+from dy_wake.dwm import step_handlers
 
 
 class DWMFlowSimulation():
@@ -30,11 +32,13 @@ class DWMFlowSimulation():
 
         self.site = site
         self.step_handlers.extend(site.step_handlers)
+        self.step_handlers.extend(windTurbines.step_handlers)
         self.dt = float(dt)
         self.fc = fc
+        self.time = 0
 
         self.particle_positions_xyz = (((np.arange(n_particles)[na] * d_particle[:, na])[na] * np.array([1., 0, 0])[:, na, na]) +
-                                       self.windTurbines.position[:, :, na])
+                                       self.windTurbines.rotor_position[:, :, na])
         self.particle_velocity_uvw = np.zeros((3, n_wt, n_particles), dtype=float)
         self.particle_velocity_uvw[0] = site.ws
         self.n_particles = n_particles
@@ -50,20 +54,21 @@ class DWMFlowSimulation():
                 windTurbine=self.windTurbines[i], particle_position_function=self.particle_position_function(i, 0))
 
         wc = self.fc * self.dt * 2 * np.pi
+
         self.alpha = np.cos(wc) - 1 + np.sqrt(np.cos(wc) ** 2 - 4 * np.cos(wc) + 3)
-        self.time = 0
 
     def particle_position_function(self, i, j):
         return lambda self=self, i=i, j=j: self.particle_positions_xyz[:, i, j].copy()
 
-    def run(self, time_steps, verbose=False):
-        it = range(time_steps)
+    def run(self, time_stop, verbose=False):
+        steps = int(np.ceil((time_stop - self.time) / self.dt))
+        it = range(steps)
         if verbose:
             it = tqdm(it)
         for _ in it:
             self.step()
 
-    def step(self, step=None):
+    def step(self):
         self.time += self.dt
 
         dx = (self.particle_positions_xyz[0, np.arange(self.n_wt), (self.boundary_particle_index + 1) % self.n_particles] -
@@ -86,9 +91,12 @@ class DWMFlowSimulation():
             (uvw - self.particle_velocity_uvw)  # low pass filter particle velocity
         self.particle_positions_xyz += self.particle_velocity_uvw * self.dt
 
-        # set boundary particle position to windTurbine positions
-        self.particle_positions_xyz[:, np.arange(self.n_wt), self.boundary_particle_index] = self.windTurbines.position
+        # set boundary particle position to windTurbine rotor positions
+        self.particle_positions_xyz[:,
+                                    np.arange(self.n_wt),
+                                    self.boundary_particle_index] = self.windTurbines.rotor_position
         for step_handler in self.step_handlers:
+            t = -time.time()
             if isinstance(step_handler, tuple):
                 (t0, dt), step_handler = step_handler
                 if self.time > t0 and np.round(self.time % dt, 6) == 0:
@@ -96,6 +104,9 @@ class DWMFlowSimulation():
                         sh(self)
             else:
                 step_handler(self)
+            t += time.time()
+            if t > .1:
+                print(step_handler, t)
 
     def add_step_handlers(self, step_handlers, t0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))
@@ -175,8 +186,8 @@ class DWMFlowSimulation():
     def _visualization_step_handlers(self, fig, xlim=None, ylim=None,
                                      view=None, particleProfileVisualizer=None, **fig_kw):
         ax = fig.gca()
-        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.type).mean())
-        xy_flow2DVisualizer = Flow2DVisualizer(ax=ax, grid=view, flow2d=Flow(uvw='u', include_wakes=True))
+        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
+        xy_flow2DVisualizer = Flow2DVisualizer(ax=ax, view=view, flow2d=Flow(uvw='u', include_wakes=True))
 
         step_handlers = [AxesInitializer(ax=ax, xlim=xlim, ylim=ylim, axis='scaled'), xy_flow2DVisualizer,
                          view.get_plot_windturbines(ax)]
@@ -188,25 +199,25 @@ class DWMFlowSimulation():
         step_handlers.append(fig)
         return step_handlers
 
-    def visualize(self, time_steps, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
+    def visualize(self, time, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
         fig = InteractiveFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
                                                           view=view, particleProfileVisualizer=particleProfileVisualizer)
 
         self.step_handlers += step_handlers
         try:
-            self.run(time_steps)
+            self.run(time)
         finally:
             for sh in step_handlers:
                 self.step_handlers.remove(sh)
         return fig
 
-    def animate(self, time_steps, filename=None, xlim=None, ylim=None,
+    def animate(self, time_stop, filename=None, xlim=None, ylim=None,
                 view=None, particleProfileVisualizer=None, **fig_kw):
         fig = AnimationFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
                                                           view=view, particleProfileVisualizer=particleProfileVisualizer)
-
+        time_steps = int(np.ceil((time_stop - self.time) / self.dt))
         self.step_handlers += step_handlers
         try:
             fig.animation = fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False)
