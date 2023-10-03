@@ -17,7 +17,7 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 
 class HAWC2WindTurbines(WindTurbines):
-    def __init__(self, x, y, htc_filename_lst, types, suppress_output=True):
+    def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
         WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst])
         self.step_handlers.append(self.step)
         assert len(x) == len(y)
@@ -27,7 +27,7 @@ class HAWC2WindTurbines(WindTurbines):
         htc_path_lst, model_path_lst = [], []
         for i, t in enumerate(types):
             htc = HTCFile(htc_filename_lst[t])
-            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{i}')
+            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{i}', case_name)
             htc.save()
             model_path_lst.append(htc.modelpath)
             htc_path_lst.append(htc.filename)
@@ -79,7 +79,7 @@ class HAWC2WindTurbines(WindTurbines):
 
     def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         if include_wakes and self.h2[0].get_time() > 0:
-            return np.array(self.h2[idx].get_rotor_avg_uvw()).T
+            return np.atleast_2d(self.h2[idx].get_rotor_avg_uvw()).T
         return WindTurbines.rotor_avg_windspeed(self, include_wakes, idx=idx)
 
     def ct(self, idx=slice(None)):
@@ -100,8 +100,10 @@ class HAWC2WindTurbines(WindTurbines):
 
 
 class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
-    def __init__(self, x, y, htc_filename_lst, types, site, windfield_update_interval=5, suppress_output=True):
-        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types, suppress_output=suppress_output)
+    def __init__(self, x, y, htc_filename_lst, types, site,
+                 case_name='', windfield_update_interval=5, suppress_output=True):
+        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types,
+                                   case_name=case_name, suppress_output=suppress_output)
         self.init_windfield(site, update_interval=windfield_update_interval)
 
     def init_windfield(self, site, update_interval=5):

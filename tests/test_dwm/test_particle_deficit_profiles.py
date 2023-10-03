@@ -44,7 +44,7 @@ def test_pywake_wrapper():
             AxesInitializer(ax=ax1, xlim=[-100, 800], ylim=None),
             AxesInitializer(ax=ax2, ylim=[5, 11]),
             AxesInitializer(ax=ax3, ylim=[-.1, 3]),
-            Flow1DVisualizer(grid=YView(x=500, z=70, y_min=-200, y_max=400, dy=10), ax=ax2),
+            Flow1DVisualizer(grid=YView(x=500, z=70, y=np.arange(-200, 400, 10)), ax=ax2),
             ParticleProfileVisualizer(ax1),
             draw,
             ifig,
@@ -64,9 +64,8 @@ def test_pywake_wrapper():
 
     # print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
     npt.assert_array_almost_equal(np.squeeze(tsd.data[::5]),
-                                  [0., 0., 0., 0., 0., 0.128, 0.435, 0.958, 1.699,
-                                   2.148, 2.471, 2.483, 2.483, 2.472, 2.492, 2.491, 2.479, 2.49,
-                                   2.492, 2.482], 3)
+                                  [0.0, 0.0, 0.0, 0.0, 0.0, 0.128, 0.435, 0.958, 1.699, 2.148, 2.471, 2.483, 2.482,
+                                  2.472, 2.493, 2.493, 2.482, 2.488, 2.492, 2.484], 3)
 
 
 def test_profiles():

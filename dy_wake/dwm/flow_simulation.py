@@ -19,7 +19,7 @@ class DWMFlowSimulation():
 
     def __init__(self, site, windTurbines,
                  wakeDeficitModel, dt, fc, d_particle=2, n_particles=100,
-                 step_handlers=None, superpositionModel=LinearSum()):
+                 step_handlers=None, superpositionModel=LinearSum(), particle_initial_speed=None):
         self.step_handlers = step_handlers or []
 
         windTurbines.flowSimulation = self
@@ -41,7 +41,10 @@ class DWMFlowSimulation():
         self.particle_positions_xyz = (((np.arange(n_particles)[na] * d_particle[:, na])[na] * np.array([1., 0, 0])[:, na, na]) +
                                        self.windTurbines.rotor_position[:, :, na])
         self.particle_velocity_uvw = np.zeros((3, n_wt, n_particles), dtype=float)
-        self.particle_velocity_uvw[0] = site.ws
+        self.particle_initial_speed = particle_initial_speed
+        if particle_initial_speed is None:
+            particle_initial_speed = site.ws
+        self.particle_velocity_uvw[0] = particle_initial_speed
         self.n_particles = n_particles
         self._last_particle_index = np.full(n_wt, -1, dtype=int)
         self.boundary_particle_index = np.zeros(n_wt, dtype=int)
@@ -62,7 +65,7 @@ class DWMFlowSimulation():
         return lambda self=self, i=i, j=j: self.particle_positions_xyz[:, i, j].copy()
 
     def run(self, time_stop, verbose=False):
-        steps = int(np.ceil((time_stop - self.time) / self.dt))
+        steps = int(np.ceil(np.round((time_stop - self.time) / self.dt, 6)))
         it = range(steps)
         if verbose:
             it = tqdm(it)
@@ -84,7 +87,10 @@ class DWMFlowSimulation():
                 if m[i]:
                     self.particle_profiles[i, j] = self.wakeDeficitModel.new_particle_deficit(
                         self.windTurbines[i], self.particle_position_function(i, j))
-                    self.particle_velocity_uvw[:, i, j] = [self.site.ws, 0, 0]
+                    particle_initial_speed = self.particle_initial_speed
+                    if particle_initial_speed is None:
+                        particle_initial_speed = self.windTurbines[i].rotor_avg_windspeed(include_wakes=True)[0, 0]
+                    self.particle_velocity_uvw[:, i, j] = [particle_initial_speed, 0, 0]
 
         # propagate active particles
         uvw = self.site.get_windspeed(*self.particle_positions_xyz)
@@ -106,8 +112,8 @@ class DWMFlowSimulation():
             else:
                 step_handler(self)
             t += time.time()
-            if t > .1:
-                print(step_handler, t)
+            # if t > .3:
+            #    print(step_handler, t)
 
     def add_step_handlers(self, step_handlers, t0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))

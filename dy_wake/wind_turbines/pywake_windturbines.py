@@ -6,6 +6,7 @@ from py_wake.wind_turbines._wind_turbines import WindTurbines as WindTurbinesPW
 from dy_wake.wind_turbines.axisymetric_induction import InductionMatch
 from py_wake.deficit_models.utils import ct2a_madsen
 from dy_wake.wind_turbines._windTurbines import WindTurbines
+from numpy import newaxis as na
 
 
 class PyWakeWindTurbines(WindTurbines):
@@ -38,7 +39,7 @@ class PyWakeWindTurbines(WindTurbines):
                     attr = getattr(self.windTurbines, name)
                     if inspect.ismethod(attr) and 'idx' in inspect.getfullargspec(attr).args:
                         def wrap(*args, **kwargs):
-                            return getattr(self.windTurbines, name)(*args, idx=self.idx, **kwargs)
+                            return getattr(self.windTurbines, name)(*args, idx=self.idx, **kwargs)[..., na]
                         return wrap
                     else:
                         return attr

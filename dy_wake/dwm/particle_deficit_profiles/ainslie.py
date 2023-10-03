@@ -20,7 +20,7 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
     def new_particle_deficit(self, windTurbine, particle_position_function):
         u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
         r = np.linspace(0, self.r_max, self.n_r)
-        a = windTurbine.axisymetric_induction(r)
+        a = windTurbine.axisymetric_induction(r)[:, 0]
         U, V = self.boundaryConditionModel.function(r, a)
         return AinslieDeficitProfile(generator=self, particle_position_function=particle_position_function,
                                      u_scale=u_scale,
