@@ -5,20 +5,21 @@ from py_wake.utils.grid_interpolator import GridInterpolator
 from tqdm import tqdm
 
 from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
-from dy_wake.views import XYView
+from dy_wake.views import XYView, Points
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer,\
     AnimationFigure
 import numpy as np
 import time
 from dy_wake.dwm import step_handlers
+from py_wake.superposition_models import LinearSum
 
 
 class DWMFlowSimulation():
 
     def __init__(self, site, windTurbines,
                  wakeDeficitModel, dt, fc, d_particle=2, n_particles=100,
-                 step_handlers=None):
+                 step_handlers=None, superpositionModel=LinearSum()):
         self.step_handlers = step_handlers or []
 
         windTurbines.flowSimulation = self
@@ -31,11 +32,11 @@ class DWMFlowSimulation():
         self.wakeDeficitModel = wakeDeficitModel
 
         self.site = site
-        self.step_handlers.extend(site.step_handlers)
-        self.step_handlers.extend(windTurbines.step_handlers)
+        self.step_handlers = site.step_handlers + windTurbines.step_handlers + self.step_handlers
         self.dt = float(dt)
         self.fc = fc
         self.time = 0
+        self.superpositionModel = superpositionModel
 
         self.particle_positions_xyz = (((np.arange(n_particles)[na] * d_particle[:, na])[na] * np.array([1., 0, 0])[:, na, na]) +
                                        self.windTurbines.rotor_position[:, :, na])
@@ -111,38 +112,42 @@ class DWMFlowSimulation():
     def add_step_handlers(self, step_handlers, t0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))
 
-    def get_windspeed(self, x, y, z, include_wakes):
-        uvw = self.site.get_windspeed(np.full_like(y, x), y, z)
-        if include_wakes:
-            uvw[0] -= self.get_deficit(x, y, z)
-        return uvw
+    def get_windspeed(self, x, y, z, include_wakes, exclude_wake_from=[], time=None):
+        return self.get_windspeed_grid(Points(x, y, z), include_wakes, exclude_wake_from, time)
 
-    def get_windspeed_grid(self, grid, include_wakes):
-        uvw = self.site.get_windspeed_grid(grid)
+    def get_windspeed_grid(self, grid, include_wakes, exclude_wake_from=[], time=None):
+        uvw = self.site.get_windspeed_grid(grid, time)
 
         if include_wakes:
-            uvw[0] -= self.get_deficit_grid(grid)
+            if isinstance(grid, Points):
+                uvw[0] -= self.get_deficit(grid.x, grid.y, grid.z, exclude_wake_from)
+            else:
+                uvw[0] -= self.get_deficit_grid(grid, exclude_wake_from)
         return uvw
 
     def get_turbulence_intensity(self, x, y, z, include_wake_turbulence):
         return self.site.get_turbulence_intensity(np.full_like(y, x), y, z)
 
-    def get_deficit(self, x, y, z):
+    def get_deficit(self, x, y, z, exclude_wake_from=[]):
         x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
         assert np.shape(x) == np.shape(y) == np.shape(z)
         deficit = np.zeros(x.shape, dtype=float)
-        for x_ in np.unique(x):
-            m = x == x_
-            deficit[m] = self.get_deficit_x(x_, y[m], z[m])
+        i = [i for i in np.arange(self.n_wt) if i not in exclude_wake_from]
+        if len(i):
+            for x_ in np.unique(x):
+                m = x == x_
+                deficit[m] = self.get_deficit_x(x_, y[m], z[m], i)
         return deficit
 
-    def get_deficit_grid(self, grid):
+    def get_deficit_grid(self, grid, exclude_wake_from):
         x, y, z = [np.atleast_1d(v) for v in [grid.x, grid.y, grid.z]]
         y_j, z_j = np.reshape(np.meshgrid(y, z, indexing='ij'), (2, -1))
-
+        i = [i for i in np.arange(self.n_wt) if i not in exclude_wake_from]
+        if len(i) == 0:
+            return np.zeros((len(x), len(y), len(z)))
         deficit_grid_ipyz = [np.array([p.get_profile(y_j - y0, z_j - z0)
                                        for p, y0, z0 in zip(p_profiles, y0s, z0s)])
-                             for p_profiles, y0s, z0s in zip(self.particle_profiles, *self.particle_positions_xyz[1:])]
+                             for p_profiles, y0s, z0s in zip(self.particle_profiles[i], *self.particle_positions_xyz[1:, i])]
 
         def get_interp(px, deficit_grid_pyz):
             i = np.argsort(px)
@@ -151,21 +156,23 @@ class DWMFlowSimulation():
         deficits_interp_i = [get_interp(px, deficit_grid_pyz)
                              for px, deficit_grid_pyz in zip(self.particle_positions_xyz[0], deficit_grid_ipyz)]
         deficit_i = np.array([deficit_interp(np.array([x]).T, bounds='limit') for deficit_interp in deficits_interp_i])
-        return np.sum(deficit_i, 0).reshape((len(x), len(y), len(z)))
+        return self.superpositionModel(deficit_i).reshape((len(x), len(y), len(z)))
 
-    def get_deficit_x(self, x, y, z):
-        return self._get_deficits_xi(x, y, z).sum(0)  # superposition deficit
+    def get_deficit_x(self, x, y, z, i):
+        """get sum of deficit from wind turbines, i, at single yz plane (x=x)"""
+        return self.superpositionModel(self._get_deficits_xi(x, y, z, i))  # superposition of deficits
 
-    def _get_deficits_xi(self, x, y, z):
+    def _get_deficits_xi(self, x, y, z, i):
+        """get deficit from wind turbines, i, at single yz plane (x=x)"""
         x = float(x)
 
         # find position of the particle before (emitted from each wt)
-        px = self.particle_positions_xyz[0]
+        px = self.particle_positions_xyz[0, i]
         i0 = np.argmax(px - (px > x) * 1e10, 1)
-        x0, y0, z0 = self.particle_positions_xyz[:, range(self.n_wt), i0]
+        x0, y0, z0 = self.particle_positions_xyz[:, i, i0]
         # find position of the particle after (emitted from each wt)
         i1 = np.argmin(px + (px < x) * 1e10, 1)
-        x1, y1, z1 = self.particle_positions_xyz[:, range(self.n_wt), i1]
+        x1, y1, z1 = self.particle_positions_xyz[:, i, i1]
         dx = x1 - x0
         with warnings.catch_warnings():
             # warnings.filterwarnings('ignore', r'divide by zero encountered in divide')
@@ -177,9 +184,9 @@ class DWMFlowSimulation():
         w1 = np.where(out, 0, 1 - w0)
 
         deficit0 = [p[i0_].get_profile(y - y0, z - z0)
-                    for p, i0_, y0, z0 in zip(self.particle_profiles, i0, y0, z0)]
+                    for p, i0_, y0, z0 in zip(self.particle_profiles[i], i0, y0, z0)]
         deficit1 = [p[i1_].get_profile(y - y1, z - z1)
-                    for p, i1_, y1, z1 in zip(self.particle_profiles, i1, y1, z1)]
+                    for p, i1_, y1, z1 in zip(self.particle_profiles[i], i1, y1, z1)]
         deficit = deficit0 * w0 + deficit1 * w1
         return deficit
 
@@ -199,14 +206,14 @@ class DWMFlowSimulation():
         step_handlers.append(fig)
         return step_handlers
 
-    def visualize(self, time, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
+    def visualize(self, time_stop, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
         fig = InteractiveFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig, xlim=xlim, ylim=ylim,
                                                           view=view, particleProfileVisualizer=particleProfileVisualizer)
 
         self.step_handlers += step_handlers
         try:
-            self.run(time)
+            self.run(time_stop)
         finally:
             for sh in step_handlers:
                 self.step_handlers.remove(sh)

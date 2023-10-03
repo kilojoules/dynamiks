@@ -1,4 +1,4 @@
-from dy_wake.dwm.step_handlers.data_dumper import DataDumper
+from dy_wake.utils.data_dumper import DataDumper
 import matplotlib.pyplot as plt
 from py_wake.utils.plotting import setup_plot
 from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
@@ -35,12 +35,12 @@ def test_windspeed_and_production():
             setup_plot(title=t)
             plt.show()
 
-    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'), [1., 0.678535, 0.676728], atol=0.001)
+    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'), [1., 0.680969, 0.674832], atol=0.001)
     npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False))
-                        [60:].max('time'), [1., 0.895248, 0.794417], atol=0.001)
+                        [60:].max('time'), [1., 0.895993, 0.785886], atol=0.001)
 
     # wake_loss (max, min and mean)
     eff = power.sel(wakes=True) / power.sel(wakes=False)
-    npt.assert_allclose(1 - eff.min('time'), [0., 0.701778, 0.688708], atol=0.001)
-    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.193824, 0.452643], atol=0.002)
-    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.449697, 0.608407], atol=0.001)
+    npt.assert_allclose(1 - eff.min('time'), [0., 0.698633, 0.691259], atol=0.001)
+    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.207416, 0.471439], atol=0.002)
+    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.452347, 0.609398], atol=0.001)

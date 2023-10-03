@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod, abstractstaticmethod
 import numpy as np
 from numpy import newaxis as na
-from dy_wake.views import Grid3D
+from dy_wake.views import Grid3D, Points
 
 
 class Site(ABC):
@@ -17,22 +17,21 @@ class TurbulenceFieldSite(Site):
         self.step_handlers = [self.step]
 
     def get_windspeed(self, x, y, z, time=None):
-        if time is None:
-            time = self.time
-        uvw = self.turbulenceField(*[np.atleast_1d(v) for v in [x, y, z, time]])
-        if np.shape(x) == ():
-            uvw = uvw[:, 0]
-        return self.add_mean_wind(uvw)
+        return self.get_windspeed_grid(Points(x, y, z), time)
 
     def add_mean_wind(self, uvw):
         uvw[0] += self.ws
         return uvw
 
-    def get_windspeed_grid(self, grid):
+    def get_windspeed_grid(self, grid, time=None):
+        if time is None:
+            time = self.time
         if isinstance(grid, Grid3D):
             uvw = self.turbulenceField.uvw[:, grid.x_slice, grid.y_slice, grid.z_slice].copy()
+        elif isinstance(grid, Points):
+            uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
         elif grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):
-            x, y, z = self.turbulenceField.get_axes(self.time)
+            x, y, z = self.turbulenceField.get_axes(time)
             x_slice, y_slice, z_slice = grid.adapt_grid(x, y, z)
             uvw = self.turbulenceField.uvw[:, x_slice, y_slice, z_slice].copy()
         else:
@@ -45,7 +44,7 @@ class TurbulenceFieldSite(Site):
             # x, y, z = x - ox, y - oy, z - oz
 
             X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
-            uvw = self.turbulenceField(X.ravel(), Y.ravel(), Z.ravel(), time=self.time).reshape((3,) + X.shape)
+            uvw = self.turbulenceField(X.ravel(), Y.ravel(), Z.ravel(), time=time).reshape((3,) + X.shape)
 
         return self.add_mean_wind(uvw)
 

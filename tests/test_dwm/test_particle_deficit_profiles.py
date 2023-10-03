@@ -1,4 +1,4 @@
-from dy_wake.dwm.step_handlers.data_dumper import DataDumper
+from dy_wake.utils.data_dumper import DataDumper
 from dy_wake.visualizers.visualizer_utils import ParticleProfileVisualizer,\
     AxesInitializer, InteractiveFigure
 from dy_wake.dwm.flow_simulation import DWMFlowSimulation
@@ -104,7 +104,7 @@ def test_profiles():
                                       step_handlers=step_handlers)
         fs.run(100)
 
-        deficit = fs.get_deficit_x(px, py, pz)
+        deficit = fs.get_deficit_x(px, py, pz, i=np.arange(len(x)))
         if plot:
             plt.xlim([-100, 800])
             c = plt.plot(deficit * 10 + px, py, label=l)[0].get_color()

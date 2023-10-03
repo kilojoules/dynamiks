@@ -67,10 +67,10 @@ def test_set_windfield_1wt():
 
     for _ in range(5):
         fs.step()
-        npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
+        npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False)[:, 0],
                                       wt.h2.get_uvw([0, 0, -100])[0])
         npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
-                                      wt.get_windspeed(0, 50, 100)[:, 0])
+                                      wt.get_windspeed(0, 50, 100))
     r = np.linspace(0, 1, 10)
     a = wt.axisymetric_induction(r)
     if 0:

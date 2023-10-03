@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from abc import ABC, abstractmethod
+import numpy as np
 
 
 class WindTurbines(ABC):
@@ -17,14 +18,13 @@ class WindTurbines(ABC):
         ""
 
     def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+        if not isinstance(idx, (int, np.integer)):
+            return np.array([WindTurbines.rotor_avg_windspeed(self, include_wakes, i)
+                            for i in np.arange(self.N)[idx]]).T
+
         x, y, z = self.rotor_position[:, idx]
-        uvw = self.flowSimulation.get_windspeed(x, y, z, include_wakes=False)
-        if include_wakes:
-            # subtract deficit from all other wind turbines
-            deficits_i = self.flowSimulation._get_deficits_xi(x, y, z)
-            deficits_i[idx] = 0
-            uvw[0] -= deficits_i.sum(0)
-        return uvw
+        # x,y,z is floats (not arrays) but get_windspeed returns a list, so extract for first position
+        return self.flowSimulation.get_windspeed(x, y, z, include_wakes=include_wakes, exclude_wake_from=[idx])[:, 0]
 
     @abstractmethod
     def rotor_avg_ti(self, idx=slice(None)):

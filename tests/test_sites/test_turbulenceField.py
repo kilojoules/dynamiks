@@ -50,17 +50,33 @@ def test_turbulence_field_generate():
     assert tf.to_xarray().equals(tf_saved.to_xarray())
 
 
+def get_linear_turbulence(Nxyz, dxyz):
+    u = np.arange(16)[:, na, na] * np.ones((Nxyz))
+    v = np.arange(8)[na, :, na] * np.ones((Nxyz))
+    w = np.arange(4)[na, na, :] * np.ones((Nxyz))
+
+    return MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=[u, v, w], Nxyz=Nxyz, dxyz=dxyz,
+                               alphaepsilon=1, L=1, Gamma=1, seed=-1)
+
+
 @pytest.mark.parametrize('dxyz', [(1, 1, 1), (2, 4, 6)])
 def test_interpolation(dxyz):
-    Nxyz = Nx, Ny, Nz = (16, 8, 4)
     dx, dy, dz = dxyz
-    u = np.arange(16)[:, na, na] * np.ones((Nx, Ny, Nz))
-    v = np.arange(8)[na, :, na] * np.ones((Nx, Ny, Nz))
-    w = np.arange(4)[na, na, :] * np.ones((Nx, Ny, Nz))
-
-    turb_field = MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=[u, v, w], Nxyz=Nxyz, dxyz=dxyz,
-                                     alphaepsilon=1, L=1, Gamma=1)
+    turb_field = get_linear_turbulence((16, 8, 4), dxyz)
 
     x, y, z = np.array([[3.1, 4.2, 2.3],
                         [4.4, 5.5, 2.6]]).T
     npt.assert_array_almost_equal(turb_field(x * dx, y * dy, z * dz, time=0), [x, y, z])
+
+
+def test_from_hawc2():
+    dx, dy, dz = dxyz = (2, 4, 6)
+    ref = get_linear_turbulence((16, 8, 4), dxyz)
+    ref.to_hawc2(tfp, 'tmp')
+    filenames = [os.path.join(tfp + f"tmp{uvw}.turb") for uvw in 'uvw']
+    turb_field = MannTurbulenceField.from_hawc2(filenames, transport_speed=0, offset=[0, 0, 0], Nxyz=ref.Nxyz, dxyz=dxyz,
+                                                alphaepsilon=1, L=1, Gamma=1, seed=-1)
+    attrs = [k for k in dir(turb_field)
+             if isinstance(getattr(turb_field, k), (int, float, np.integer, tuple, str, list, np.ndarray))]
+    for k in attrs:
+        npt.assert_array_equal(getattr(turb_field, k), getattr(ref, k))

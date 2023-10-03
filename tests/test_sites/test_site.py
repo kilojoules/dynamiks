@@ -30,7 +30,7 @@ def test_turbulenceFieldSite():
     site = TurbulenceFieldSite(ws=ws, ti=0.1, turbulenceField=tf)
 
     time = -np.arange(0, 25, .1)
-    u = [site.get_windspeed(0, 5, 3.5, t)[0] for t in time]
+    u = np.array([site.get_windspeed(0, 5, 3.5, t)[0] for t in time]).squeeze()
 
     x = -time * ws
     u_ref = tf.to_xarray().sel(uvw='u').interp(x=x, y=5, z=3.5) + ws

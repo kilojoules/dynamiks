@@ -110,3 +110,10 @@ class YZView(View2D):
 
     def plot_windturbines(self, fs, ax=None):
         fs.windTurbines.plot_yz(ax=ax)
+
+
+class Points(View2D):
+    def __init__(self, x, y, z):
+        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
+        assert len(x) == len(y) == len(z)
+        View2D.__init__(self, x, y, z, adaptive=False)

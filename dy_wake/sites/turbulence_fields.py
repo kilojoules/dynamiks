@@ -44,6 +44,15 @@ class MannTurbulenceField(hipersim.MannTurbulenceField):
                                    )
 
     @staticmethod
+    def from_hawc2(filenames, transport_speed, offset, Nxyz, dxyz,
+                   alphaepsilon, L, Gamma,  # used for scaling
+                   seed=1, HighFreqComp=False, double_xyz=(False, True, True)  # only used to generate name
+                   ):
+        uvw = np.reshape([np.fromfile(f, np.dtype('<f'), -1) for f in filenames], (3,) + tuple(Nxyz))
+        return MannTurbulenceField(transport_speed, offset, uvw, alphaepsilon, L, Gamma, Nxyz, dxyz,
+                                   seed, HighFreqComp, double_xyz)
+
+    @staticmethod
     def generate(transport_speed, offset, alphaepsilon=1, L=33.6, Gamma=3.9, Nxyz=(8192, 64, 64),
                  dxyz=(1, 1, 1), seed=1, HighFreqComp=0, double_xyz=(False, False, False),
                  n_cpu=1, verbose=0, random_generator=None, cache_spectral_tensor=False):
