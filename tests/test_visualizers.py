@@ -96,7 +96,7 @@ def test_flowsimulation_visualize():
     fs = DefaultDWMFlowSimulation(x=x, y=y)
 
     fs.run(100)
-    fs.visualize(102)
+    fs.visualize(102, dt=1)
     if 0:
         fs.run(120)
         plt.show()

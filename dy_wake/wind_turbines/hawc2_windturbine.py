@@ -61,7 +61,7 @@ class HAWC2WindTurbines(WindTurbines):
         h2_subset = HAWC2WindTurbinesSubset()
         for n in set(dir(self)) - set(dir(h2_subset)):
             v = getattr(self, n)
-            if hasattr(v, 'shape'):
+            if hasattr(v, 'shape') and len(v.shape) > 0:
                 if len(v.shape) == 2:
                     v_subset = v[:, slice]
                 else:
@@ -92,11 +92,12 @@ class HAWC2WindTurbines(WindTurbines):
         return ct_x
 
     def axisymetric_induction(self, r, idx=slice(None)):
+        assert self.N == 1 or isinstance(idx, int)
         R = np.array(self.diameter(idx)) / 2
         a, h2_r = self.h2[idx].get_bem_grid()
         induc = self.h2[idx].get_induction_axisymmetric()
         induc[-1] = 0
-        return np.interp(r, h2_r / R, induc)
+        return np.interp(r, h2_r / R, induc)[..., na]
 
 
 class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):

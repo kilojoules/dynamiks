@@ -50,13 +50,14 @@ def test_pywake_wrapper():
             ifig,
         ]
 
-    tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(500, 0, 70), coords={})
+    tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(500, 0, 70)[0], coords={})
     step_handlers.append(tsd)
 
     fs = DWMFlowSimulation(site, windTurbines=wt,
                            wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
                            d_particle=2,
                            dt=1, fc=.1, n_particles=10,
+                           addedTurbulenceModel=None,
                            step_handlers=step_handlers
                            )
 

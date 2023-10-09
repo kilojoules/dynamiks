@@ -32,7 +32,8 @@ def test_plot_windturbines():
     wt.plot_xy(axes[0])
     wt.plot_xz(axes[1])
     wt.plot_yz(axes[2])
-    plt.show()
+    if 0:
+        plt.show()
 
 
 if __name__ == '__main__':

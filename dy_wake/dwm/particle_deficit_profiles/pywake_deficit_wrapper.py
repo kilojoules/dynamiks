@@ -1,8 +1,9 @@
 from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
     ParticleDeficitProfile
-import numpy as np
+from py_wake import np
 from py_wake.utils.model_utils import check_model
 from numpy import newaxis as na
+from py_wake.utils.gradients import autograd
 
 
 class PyWakeDeficitGenerator(ParticleDeficitGenerator):
@@ -13,9 +14,9 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
         self.deficitModel = deficitModel
 
     def new_particle_deficit(self, windTurbine, particle_position_function):
-        u0 = windTurbine.rotor_avg_windspeed(include_wakes=False)[0]
+        u0 = windTurbine.rotor_avg_windspeed(include_wakes=False)[0, 0]
         if self.scale_with_freestream:
-            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0]
+            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0, 0]
         else:
             u_scale = u0
 
@@ -34,9 +35,9 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
 
 
 class PyWakeDeficitProfile(ParticleDeficitProfile):
-    def __init__(self, generator, particle_position, kwargs, u_scale, spatial_unit=1):
+    def __init__(self, generator, particle_position, kwargs, u_scale):
         ParticleDeficitProfile.__init__(self, generator, particle_position,
-                                        u_scale, spatial_unit=spatial_unit)
+                                        u_scale)
         self.kwargs = kwargs
 
     def _get_profile(self, rel_x, rel_y, rel_z):
@@ -58,3 +59,7 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
         kwargs.update({k: kwargs_generator[k]() for k in self.generator.deficitModel.args4deficit - set(kwargs.keys())})
 
         return self.generator.deficitModel.calc_deficit(**kwargs).reshape(rel_x.shape)
+
+    def _get_profile_gradient(self, rel_x, rel_y, rel_z):
+        dx, dy = autograd(self._get_profile, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)
+        return np.sqrt(dx**2 + dy**2)

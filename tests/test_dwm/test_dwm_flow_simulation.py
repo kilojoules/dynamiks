@@ -15,7 +15,8 @@ def test_windspeed_and_production():
                               coords={'wt': [0, 1, 2], 'wakes': [False, True]})
     step_handlers = [ws_dumper, power_dumper]
 
-    fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], site='mann', step_handlers=step_handlers)
+    fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], site='mann', step_handlers=step_handlers,
+                                  addedTurbulenceModel=None)
 
     fs.step()
     da = power_dumper.to_xarray()  # test to_xarray with only one time stamp

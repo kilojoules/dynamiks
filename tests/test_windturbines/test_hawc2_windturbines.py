@@ -72,7 +72,7 @@ def test_set_windfield_1wt():
         npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
     r = np.linspace(0, 1, 10)
-    a = wt.axisymetric_induction(r)
+    a = wt.axisymetric_induction(r)[:, 0]
     if 0:
         plt.plot(r, a)
         plt.show()
