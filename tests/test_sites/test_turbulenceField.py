@@ -5,6 +5,8 @@ import pytest
 from numpy import newaxis as na
 from dy_wake.utils.test_utils import npt, tfp
 import os
+from dy_wake.sites._site import TurbulenceFieldSite
+from dy_wake.views import Grid3D
 
 
 def test_random_turbulence_field():
@@ -51,11 +53,12 @@ def test_turbulence_field_generate():
 
 
 def get_linear_turbulence(Nxyz, dxyz):
-    u = np.arange(16)[:, na, na] * np.ones((Nxyz))
-    v = np.arange(8)[na, :, na] * np.ones((Nxyz))
-    w = np.arange(4)[na, na, :] * np.ones((Nxyz))
+    Nx, Ny, Nz = Nxyz
+    u = np.arange(Nx)[:, na, na] * np.ones((Nxyz))
+    v = np.arange(Ny)[na, :, na] * np.ones((Nxyz))
+    w = np.arange(Nz)[na, na, :] * np.ones((Nxyz))
 
-    return MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=[u, v, w], Nxyz=Nxyz, dxyz=dxyz,
+    return MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=np.array([u, v, w]), Nxyz=Nxyz, dxyz=dxyz,
                                alphaepsilon=1, L=1, Gamma=1, seed=-1)
 
 

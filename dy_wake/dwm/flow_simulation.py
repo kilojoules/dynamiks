@@ -99,7 +99,7 @@ class DWMFlowSimulation():
                             self.windTurbines[i])
 
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
-            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = self.windTurbines.position[:, m]
+            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = self.windTurbines[m].rotor_position
 
             for i, j in enumerate(self.boundary_particle_index):
                 if m[i]:

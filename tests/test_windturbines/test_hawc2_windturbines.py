@@ -35,10 +35,10 @@ def test_windturbines():
     wt = HAWC2WindTurbines(x=[50, 500, 1000], y=[100, 0, -100], htc_filename_lst=htc_filename_lst, types=[0, 1, 0],
                            suppress_output=False)
 
-    npt.assert_array_almost_equal(wt.rotor_position, [[50, 500, 1000],
-                                                      [100, 0, -100],
-                                                      [118.99880577, 150., 118.99880577]])
-    npt.assert_array_almost_equal(wt[0].rotor_position.squeeze(), [50, 100, 118.99880577])
+    npt.assert_array_almost_equal(wt.rotor_position, [[42.927018, 487.9687, 992.927018],
+                                                      [100., 0., -100.],
+                                                      [118.998806, 150., 118.998806]])
+    npt.assert_array_almost_equal(wt[0].rotor_position.squeeze(), [42.927018, 100, 118.99880577])
 
     npt.assert_array_almost_equal(wt.diameter() / 2, [88.95765294, 120.40297962, 88.95765294])
     npt.assert_array_almost_equal(wt[1].diameter() / 2, 120.40297962)
@@ -94,7 +94,7 @@ def test_set_windfield_3wt():
     site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore_simple.htc"]
-    wt = HAWC2FreeWindWindTurbines(x=[0, 500, 1000], y=[50, 100, 150], htc_filename_lst=htc_filename_lst,
+    wt = HAWC2FreeWindWindTurbines(x=[-2500, 500, 7330.4], y=[50, 100, 150], htc_filename_lst=htc_filename_lst,
                                    types=[0, 1, 0], site=site, suppress_output=False, windfield_update_interval=0.4)
 
     fs = DWMFlowSimulation(site, windTurbines=wt, wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),

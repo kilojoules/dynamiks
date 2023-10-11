@@ -38,7 +38,11 @@ class HAWC2WindTurbines(WindTurbines):
         self.h2.init()
         z = np.zeros_like(x)
         self.position = np.array([x, y, z], dtype=float)
-        self.rotor_position = np.array([x, y, z + self.hub_height()], dtype=float)
+
+    @property
+    def rotor_position(self):
+        x, y, z = [np.atleast_1d(v) for v in np.transpose(self.h2.get_rotor_position())]
+        return np.array([y, x, -z]) + self.position
 
     def hub_height(self, idx=slice(None)):
         return -np.atleast_2d(self.h2[idx].get_rotor_position())[:, 2]
@@ -139,10 +143,17 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         for i, (x, x_offset, Nx, y_slice, z_slice) in enumerate(zip(self.position[0], self.x_offset, self.Nxyz[0],
                                                                     self.y_slice_lst, self.z_slice_lst)):
             axes = site.turbulenceField.get_axes(self.h2.get_time()[i])
-            xi = np.maximum(np.searchsorted(axes[0], x - x_offset) - 1, 0)
-            x_slice = slice(xi, xi + Nx)
+            x0 = axes[0][0]
+            dx = axes[0][1] - x0
+            xi = int(np.floor((x - x_offset - x0) / dx))
+            N = len(axes[0])
+            if xi < 0 or xi + Nx > N:
+                # repeat box
+                x_slice = np.arange(xi, xi + Nx) % N
+            else:
+                x_slice = slice(xi, xi + Nx)
             grid = Grid3D(x_slice, y_slice, z_slice, axes)
-            box_offset_x = axes[0][xi] - x
+            box_offset_x = xi * dx + x0 - x
             grid_offset_lst.append((grid, box_offset_x))
         return grid_offset_lst
 

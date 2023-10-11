@@ -7,6 +7,7 @@ class Grid3D():
         self.x_slice = x_slice
         self.y_slice = y_slice
         self.z_slice = z_slice
+        self.slices = [x_slice, y_slice, z_slice]
         self.x, self.y, self.z = [a[s] for a, s in zip(axes, [x_slice, y_slice, z_slice])]
 
 

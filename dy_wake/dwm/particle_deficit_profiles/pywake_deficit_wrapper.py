@@ -25,19 +25,18 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
         kwargs = dict(D_src_il=np.reshape(windTurbine.diameter(), (1, 1)),
                       WS_ilk=np.reshape(u0 / u_scale, (1, 1, 1)),
                       WS_eff_ilk=np.reshape(1, (1, 1, 1)),
-                      ct_ilk=np.reshape(windTurbine.ct(), (1, 1, 1)),
+                      ct_ilk=np.reshape(windTurbine.ct(), (1, 1, 1)),  # TODO: use u_scale
                       TI_ilk=np.reshape(TI, (1, 1, 1)),
                       TI_eff_ilk=np.reshape(TI, (1, 1, 1)),
                       h_ilk=np.reshape(windTurbine.hub_height(), (1, 1, 1)),
                       )
-        return PyWakeDeficitProfile(generator=self, particle_position=particle_position_function,
+        return PyWakeDeficitProfile(generator=self, particle_position_function=particle_position_function,
                                     u_scale=u_scale, kwargs=kwargs)
 
 
 class PyWakeDeficitProfile(ParticleDeficitProfile):
-    def __init__(self, generator, particle_position, kwargs, u_scale):
-        ParticleDeficitProfile.__init__(self, generator, particle_position,
-                                        u_scale)
+    def __init__(self, generator, particle_position_function, kwargs, u_scale):
+        ParticleDeficitProfile.__init__(self, generator, particle_position_function, u_scale)
         self.kwargs = kwargs
 
     def _get_profile(self, rel_x, rel_y, rel_z):
