@@ -190,7 +190,7 @@ class DWMFlowSimulation():
                 return interp(np.array([x]).T, bounds='limit')
             return np.array([interp_x(x, px_lst, grid_pyz)
                              for px_lst, grid_pyz in
-                             zip(self.particle_positions_xyz[0], grid_ipyz)])
+                             zip(self.particle_positions_xyz[0, i], grid_ipyz)])
 
         deficit_norm_i = get(ParticleDeficitProfile.get_profile)
         scale_i = get(ParticleDeficitProfile.u_scale)

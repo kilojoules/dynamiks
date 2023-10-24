@@ -33,8 +33,8 @@ class HAWC2WindTurbines(WindTurbines):
             htc_path_lst.append(htc.filename)
 
         self.h2.read_input(htc_path_lst, model_path_lst)
-        self.power_sensor = self.h2.add_sensor('aero power')
-        self.thrust_sensor = self.h2.add_sensor('aero thrust')
+        self.power_sensor = np.array(self.h2.add_sensor('aero power'))[:, 0]
+        self.thrust_sensor = np.array(self.h2.add_sensor('aero thrust'))[:, 0]
         self.h2.init()
         z = np.zeros_like(x)
         self.position = np.array([x, y, z], dtype=float)
@@ -89,7 +89,7 @@ class HAWC2WindTurbines(WindTurbines):
     def ct(self, idx=slice(None)):
         # Tn = 1/2 rho ctn A (U cos theta)^2
         # ctx = ctn (cos theta)^2 = 2 Tn / (rho A U^2)
-        T = np.array(self.h2[idx].get_sensor_value(self.thrust_sensor)) * 1000
+        T = np.array(self.h2[idx].get_sensor_values(self.thrust_sensor)) * 1000
         A = np.pi * (self.diameter()[idx] / 2)**2
         U = np.array(self.rotor_avg_windspeed(include_wakes=True, idx=idx))[0]
         ct_x = 2 * T / (1.225 * A * U**2)

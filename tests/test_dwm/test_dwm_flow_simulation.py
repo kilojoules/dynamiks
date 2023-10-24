@@ -2,6 +2,8 @@ from dy_wake.utils.data_dumper import DataDumper
 import matplotlib.pyplot as plt
 from py_wake.utils.plotting import setup_plot
 from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
+from dy_wake.views import Grid3D
+import xarray as xr
 
 
 def test_windspeed_and_production():
@@ -45,3 +47,17 @@ def test_windspeed_and_production():
     npt.assert_allclose(1 - eff.min('time'), [0., 0.698633, 0.691259], atol=0.001)
     npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.207416, 0.471439], atol=0.002)
     npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.452347, 0.609398], atol=0.001)
+
+
+def test_no_upstream_deficit():
+    fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], site='mann', addedTurbulenceModel=None)
+    fs.run(10)
+    ref_uvw = fs.get_windspeed(0, 0, 70, include_wakes=False, exclude_wake_from=[])
+    npt.assert_array_equal(ref_uvw, fs.get_windspeed(0, 0, 70, include_wakes=True, exclude_wake_from=[0]))
+
+    grid = Grid3D(x_slice=slice(749, 752), y_slice=slice(31, 33), z_slice=slice(15, 17),
+                  axes=fs.site.turbulenceField.get_axes(fs.time))
+    uvw = fs.get_windspeed_grid(grid, include_wakes=True, exclude_wake_from=[0])
+    da = xr.DataArray(uvw, dims=['uvw', 'x', 'y', 'z'],
+                      coords={'uvw': ['u', 'v', 'w'], 'x': grid.x, 'y': grid.y, 'z': grid.z})
+    npt.assert_array_almost_equal(ref_uvw[:, 0], da.interp(x=0, y=0, z=70))
