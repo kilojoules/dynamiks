@@ -13,13 +13,23 @@ class ParticleDeficitProfile(ABC):
 
     def __init__(self, generator, particle_position_function, u_scale):
         self.generator = generator
-        self.initial_position = particle_position_function()
+        self._initial_position = None
         self._u_scale = u_scale
         self.particle_position_function = particle_position_function
 
     @property
     def x(self):
         return self.particle_position_function()[0]
+
+    @property
+    def initial_position(self):
+        if self._initial_position is None:
+            return self.particle_position_function()
+        else:
+            return self._initial_position
+
+    def emit(self):
+        self._initial_position = self.particle_position_function()
 
     def u_scale(self, rel_y, rel_z):
         return np.atleast_1d(self._u_scale)

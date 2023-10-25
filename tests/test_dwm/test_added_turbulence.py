@@ -40,12 +40,19 @@ def test_IsotropicMannTurbulence(atm):
 
     fs.run(100)
     view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=True)
+    # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
+    ref = [2.72, 3.05, 3.34, 3.78, 3.56, 3.23, 3.39, 3.16, 3.07, 3.12]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
+        plt.plot(view1d.y, ref, label='ref')
+        plt.legend()
         plt.show()
-    # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
+
     npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(),
                                   [2.72, 3.05, 3.34, 3.78, 3.56, 3.23, 3.39, 3.16, 3.07, 3.12], 2)
+
+    npt.assert_array_almost_equal([fs.get_windspeed(x=200, z=70, y=y_, include_wakes=True)[0, 0] for y_ in view1d.y],
+                                  ref, 2)
 
 
 def test_IsotropicMannTurbulence_ainslie():
@@ -81,9 +88,15 @@ def test_IsotropicMannTurbulence_ainslie():
 
     fs.run(100)
     view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=True)
+    # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
+    ref = [3.03, 3.48, 3.86, 4.44, 4.11, 3.61, 3.77, 3.4, 3.22, 3.22]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
+        plt.plot(view1d.y, ref, label='ref')
+        plt.legend()
         plt.show()
-    # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
-    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(),
-                                  [2.63, 3.08, 3.45, 4.01, 3.68, 3.2, 3.35, 2.99, 2.81, 2.8], 2)
+    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), ref, 2)
+
+
+if __name__ == '__main__':
+    test_IsotropicMannTurbulence(AutoScalingIsotropicMannTurbulence())

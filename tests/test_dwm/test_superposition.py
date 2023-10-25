@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.noj import NOJDeficit
 from py_wake.deficit_models.utils import ct2a_mom1d
-from py_wake.superposition_models import LinearSum, SuperpositionModel, SquaredSum, MaxSum
+from py_wake.superposition_models import LinearSum, SquaredSum, MaxSum
 from py_wake.tests.test_deficit_models.test_noj import NibeA0
 d02 = 8.1 - 5.7
 d12 = 8.1 - 4.90473373

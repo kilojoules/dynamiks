@@ -14,6 +14,8 @@ from py_wake.examples.data.hornsrev1 import V80
 from dy_wake.views import XYView, YView
 from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dy_wake.visualizers.flow_visualizers import Flow1DVisualizer
+from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
+import pytest
 
 
 def test_pywake_wrapper():
@@ -118,6 +120,31 @@ def test_profiles():
         plt.axvline(px, color='k', ls=':')
         plt.legend()
         plt.show()
+
+
+def test_ainslie():
+    try:
+        import jDWM
+    except ModuleNotFoundError:
+        pytest.xfail("jDWM not present")
+    from jDWM import EddyViscosityModel
+    from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+
+    fs = DefaultDWMFlowSimulation(
+        x=[0, 400], y=[0, 0],
+        dt=0.01,
+        wakeDeficitModel=jDWMAinslieGenerator(viscosity_model=EddyViscosityModel.madsen(TI=0.1)),
+        addedTurbulenceModel=AutoScalingIsotropicMannTurbulence(),
+
+    )
+    # new boundary particle 1m downstream of wt1
+    fs.windTurbines.rotor_position[0, 1] = 401
+    fs.d_particle = 0
+    fs.step()
+    fs.windTurbines.rotor_position[0, 1] = 400
+    fs.d_particle = 160
+    # failed previously when trying to calculate deficit profile upstream of boundary particle initial position
+    fs.run(20)
 
 
 if __name__ == '__main__':

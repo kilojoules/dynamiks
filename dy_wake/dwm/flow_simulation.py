@@ -87,20 +87,25 @@ class DWMFlowSimulation():
         self.time = np.round(self.time + self.dt, 6)
 
         dx = (self.particle_positions_xyz[0, np.arange(self.n_wt), (self.boundary_particle_index + 1) % self.n_particles] -
-              self.windTurbines.position[0])
+              self.windTurbines.position[0])  # could also be rotor_position
         m = (dx >= self.d_particle)
+        rotor_positions = self.windTurbines.rotor_position
         if any(m):
-            # emit/restart new particle
-            if not self.particleSpeedModel.update_initial_speed:
-                # reset particle speed to initial speed just before emiting
-                for i, j in enumerate(self.boundary_particle_index):
-                    if m[i]:
+
+            # emit old boundary particle
+            for i, j in enumerate(self.boundary_particle_index):
+                if m[i]:
+                    if not self.particleSpeedModel.update_initial_speed:
+                        # reset particle speed to initial speed
                         self.particle_velocity_uvw[:, i, j] = self.particleSpeedModel.initial_speed(
                             self.windTurbines[i])
+                    self.particle_profiles[i, j].emit()
 
+            # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
-            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = self.windTurbines[m].rotor_position
 
+            # reset new boundary particle
+            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
             for i, j in enumerate(self.boundary_particle_index):
                 if m[i]:
                     wt = self.windTurbines[i]
@@ -113,10 +118,11 @@ class DWMFlowSimulation():
         self.particle_velocity_uvw = self.particleSpeedModel(self.particle_positions_xyz, self.particle_velocity_uvw)
         self.particle_positions_xyz += self.particle_velocity_uvw * self.dt
 
-        # set boundary particle position to windTurbine rotor positions
+        # reset boundary particle position to windTurbine rotor positions
         self.particle_positions_xyz[:,
                                     np.arange(self.n_wt),
-                                    self.boundary_particle_index] = self.windTurbines.rotor_position
+                                    self.boundary_particle_index] = rotor_positions
+
         for step_handler in self.step_handlers:
 
             if isinstance(step_handler, tuple):
@@ -246,12 +252,12 @@ class DWMFlowSimulation():
             deficit_norm_gradient1 = [p[i1_].get_profile_gradient(y - y1_, z - z1_)
                                       for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)]
             deficit_norm = deficit_norm0 * w0 + deficit_norm1 * w1
-            R = self.windTurbines.diameter(i)
+            R = self.windTurbines.diameter(i) / 2
             deficit_norm_gradient_norm = (deficit_norm_gradient0 * w0 + deficit_norm_gradient1 * w1) * R[:, na]
 
             rel_xyz = (np.array([np.full_like(y, x), y, z])[:, na] - self.windTurbines.rotor_position[:, i, na])
             add_turb_uvw = self.addedTurbulenceModel(*rel_xyz, deficit_norm, deficit_norm_gradient_norm)
-            return self.superpositionModel(deficit)[na] - [self.superpositionModel(at) for at in add_turb_uvw]
+            return self.superpositionModel(deficit)[na] + [self.superpositionModel(at) for at in add_turb_uvw]
         else:
             return self.superpositionModel(deficit)[na]
 
