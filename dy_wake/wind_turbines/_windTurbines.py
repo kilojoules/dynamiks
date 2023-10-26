@@ -5,7 +5,8 @@ import numpy as np
 
 
 class WindTurbines(ABC):
-    def __init__(self, names):
+    def __init__(self, names, N):
+        self.N = N
         self._names = names
         self.step_handlers = []
 
@@ -26,9 +27,10 @@ class WindTurbines(ABC):
         # x,y,z is floats (not arrays) but get_windspeed returns a list, so extract for first position
         return self.flowSimulation.get_windspeed(x, y, z, include_wakes=include_wakes, exclude_wake_from=[idx])[:, 0]
 
-    @abstractmethod
     def rotor_avg_ti(self, idx=slice(None)):
-        ""
+        # TODO: Change to effective TI instead of ambient???
+        x, y, z = self.rotor_position[:, idx]
+        return self.flowSimulation.get_turbulence_intensity(x, y, z, False)
 
     @abstractmethod
     def ct(self, idx=slice(None)):

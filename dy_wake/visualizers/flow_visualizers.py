@@ -11,13 +11,15 @@ class Flow():
 
 
 class Flow2DVisualizer():
-    def __init__(self, view, flow2d=Flow(), ax=None, levels=50, color_bar=True):
-
-        self.ax = ax or plt.gca()
+    def __init__(self, flow2d=Flow(), levels=50, color_bar=True, view=None, ax=None):
         self.levels = levels
         self.color_bar = color_bar
-        self.view = view
         self.flow2d = flow2d
+        self.initialize(view, ax)
+
+    def initialize(self, view, ax=None):
+        self.ax = ax or plt.gca()
+        self.view = view
 
     def __call__(self, flowSimulation):
         flow = self.flow2d(flowSimulation, self.view).T
@@ -29,10 +31,10 @@ class Flow2DVisualizer():
             self.cb = plt.colorbar(c)
 
 
-class Flow1DVisualizer():
-    def __init__(self, grid, flow=Flow(), ax=None):
+class Flow1DVisualizer(Flow2DVisualizer):
+    def __init__(self, flow=Flow(), view=None, ax=None):
         self.ax = ax or plt.gca()
-        self.view = grid
+        self.initialize(view, ax)
         self.flow = flow
 
     def __call__(self, flowSimulation):

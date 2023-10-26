@@ -40,18 +40,18 @@ def test_flow_visualizer():
     ax1, ax2, ax3, ax4, ax5 = fig.subplots(5, figsize=(10, 8))[1]
 
     xy_view = XYView(z=70)
-    xy_flow2DVisualizer = Flow2DVisualizer(xy_view, flow2d=Flow(uvw='u', include_wakes=True), ax=ax1)
+    xy_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=xy_view, ax=ax1)
 
     xz_view = XZView(y=0)
-    xz_flow2DVisualizer = Flow2DVisualizer(xz_view, flow2d=Flow(uvw='u', include_wakes=True), ax=ax2)
+    xz_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=xz_view, ax=ax2)
 
     yz_view = YZView(x=200)
-    yz_flow2DVisualizer = Flow2DVisualizer(yz_view, flow2d=Flow(uvw='u', include_wakes=True), ax=ax3)
+    yz_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=yz_view, ax=ax3)
 
     x_view = XView(y=0, z=70)
-    x_flow1DVisualizer = Flow1DVisualizer(x_view, flow=Flow(uvw='u', include_wakes=True), ax=ax4)
+    x_flow1DVisualizer = Flow1DVisualizer(flow=Flow(uvw='u', include_wakes=True), view=x_view, ax=ax4)
     y_view = YView(x=200, z=70)
-    y_flow1DVisualizer = Flow1DVisualizer(y_view, flow=Flow(uvw='u', include_wakes=True), ax=ax5)
+    y_flow1DVisualizer = Flow1DVisualizer(flow=Flow(uvw='u', include_wakes=True), view=y_view, ax=ax5)
 
     step_handlers = [
         AxesInitializer(ax=ax1, axis='scaled', ylabel='y [m]', xlabel='x [m]'),
@@ -109,13 +109,11 @@ def test_animation():
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
     fs.run(100, True)
-    f = Path(tfp + 'tmp.gif')
-    f.unlink(missing_ok=True)
-
-    ani = fs.animate(103, filename=f)
-    assert f.exists()
-    with pytest.raises(NotImplementedError):
-        ani.save(tfp + 'tmp.avi')
+    for ext in ['.gif', '.avi']:
+        f = Path(tfp + f'tmp{ext}')
+        f.unlink(missing_ok=True)
+        ani = fs.animate(fs.time + 3, filename=f)
+        assert f.exists()
 
     plt.close('all')
 
@@ -131,7 +129,7 @@ def test_increase_coverage():
 
     fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0], site='mann', step_handlers=[
         AxesInitializer(title='y=0, z=70', ylabel='u [m/s]', xlabel='x [m]', xlim=[-500, 1000], ylim=[-3, 13]),
-        Flow1DVisualizer(XView(y=0, z=70)),
+        Flow1DVisualizer(view=XView(y=0, z=70)),
         update
     ])
     fs.run(10)

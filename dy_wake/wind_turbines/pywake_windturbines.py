@@ -11,8 +11,8 @@ from numpy import newaxis as na
 
 class PyWakeWindTurbines(WindTurbines):
     def __init__(self, x, y, windTurbine, types=0, z=0, inductionModel=None):
-        WindTurbines.__init__(self, windTurbine._names)
         assert len(x) == len(y)
+        WindTurbines.__init__(self, windTurbine._names, N=len(x))
         assert isinstance(windTurbine, WindTurbinesPW)
         z = np.zeros_like(x) + z
         self.position = np.array([x, y, z])
@@ -51,17 +51,13 @@ class PyWakeWindTurbines(WindTurbines):
     def hub_height(self, idx=slice(None)):
         return self.windTurbine.hub_height(self.types[idx])
 
-    def rotor_avg_ti(self, idx=slice(None)):
-        x, y, z = self.rotor_position[:, idx]
-        return self.flowSimulation.get_turbulence_intensity(x, y, z, False)
-
-    def ct(self, idx):
+    def ct(self, idx=slice(None)):
         options = {'type': self.types[idx]}
         kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
 
         return self.windTurbine.ct(self.rotor_avg_windspeed(include_wakes=True, idx=idx)[0], **kwargs)
 
-    def power(self, idx, include_wakes=True):
+    def power(self, idx=slice(None), include_wakes=True):
         options = {'type': self.types[idx]}
         kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
 

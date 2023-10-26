@@ -32,7 +32,7 @@ class TurbulenceFieldSite(Site):
             uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
         elif grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):
             x, y, z = self.turbulenceField.get_axes(time)
-            x_slice, y_slice, z_slice = grid.adapt_grid(x, y, z)
+            x_slice, y_slice, z_slice = grid.get_slices(x, y, z)
             uvw = self.turbulenceField.uvw[:, x_slice, y_slice, z_slice].copy()
         else:
             x, y, z = grid.x, grid.y, grid.z

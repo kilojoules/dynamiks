@@ -18,9 +18,9 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 class HAWC2WindTurbines(WindTurbines):
     def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst])
-        self.step_handlers.append(self.step)
         assert len(x) == len(y)
+        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], N=len(x))
+        self.step_handlers.append(self.step)
         self.types = types = np.zeros(len(x), dtype=int) + types
         self.N = N = len(x)
         self.h2 = MultiH2Lib(N, suppress_output=suppress_output)
@@ -78,9 +78,6 @@ class HAWC2WindTurbines(WindTurbines):
 
         return h2_subset
 
-    def rotor_avg_ti(self, idx=slice(None)):
-        return np.zeros(self.N)[idx]
-
     def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         if include_wakes and self.h2[0].get_time() > 0:
             return np.atleast_2d(self.h2[idx].get_rotor_avg_uvw()).T
@@ -99,6 +96,9 @@ class HAWC2WindTurbines(WindTurbines):
         assert self.N == 1 or isinstance(idx, int)
         R = np.array(self.diameter(idx)) / 2
         a, h2_r = self.h2[idx].get_bem_grid()
+        if h2_r[-1] == 0:
+            self.h2[idx].step()
+            return self.axisymetric_induction(r, idx)
         induc = self.h2[idx].get_induction_axisymmetric()
         induc[-1] = 0
         return np.interp(r, h2_r / R, induc)[..., na]

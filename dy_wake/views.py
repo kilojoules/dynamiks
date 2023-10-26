@@ -18,23 +18,18 @@ class View2D():
         if any([v is None for v in [x, y, z]]) and not adaptive:
             raise TypeError(
                 f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
-        self.x = x
-        self.y = y
-        self.z = z
+        self.x = self.desired_x = x
+        self.y = self.desired_y = y
+        self.z = self.desired_z = z
 
     @property
     def XY(self):
         return np.meshgrid(*[getattr(self, n) for n in self.plane])
 
-    def adapt_grid(self, x, y, z):
-        slices = self.get_slices(x, y, z)
-        self.x, self.y, self.z = x[slices[0]], y[slices[1]], z[slices[2]]
-        return slices
-
     def get_slices(self, x, y, z):
         def get_slice(actual, xyz):
             dactual = actual[1] - actual[0]
-            desired = getattr(self, xyz)
+            desired = getattr(self, f'desired_{xyz}')
             if desired is None:
                 desired = actual
             ddesired = desired[1] - desired[0]
@@ -50,6 +45,7 @@ class View2D():
                 i = np.argmin(np.abs(xyz - getattr(self, n)))
                 slices.append(slice(i, i + 1))
 
+        self.x, self.y, self.z = x[slices[0]], y[slices[1]], z[slices[2]]
         return slices
 
     def get_plot_windturbines(self, ax=None):

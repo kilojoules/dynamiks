@@ -55,16 +55,16 @@ def test_adaptive_incompatibility():
     fs = DefaultDWMFlowSimulation(site='random')
 
     with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly when instantiating XYView'):
-        Flow2DVisualizer(XYView(z=70))(fs)
+        Flow2DVisualizer(view=XYView(z=70))(fs)
 
     with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly when instantiating XYView or set adaptive to True'):
-        Flow2DVisualizer(XYView(z=70, adaptive=False))(fs)
+        Flow2DVisualizer(view=XYView(z=70, adaptive=False))(fs)
 
     fs.site.turbulenceField.x = np.arange(10)
     with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly or set adaptive to True when instantiating XYView'):
-        Flow2DVisualizer(XYView(z=70))(fs)
+        Flow2DVisualizer(view=XYView(z=70))(fs)
 
     fs.site.turbulenceField.y = np.arange(10)
     fs.site.turbulenceField.z = np.arange(10)
     with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly when instantiating XYView or set adaptive to True'):
-        Flow2DVisualizer(XYView(z=70, adaptive=False))(fs)
+        Flow2DVisualizer(view=XYView(z=70, adaptive=False))(fs)

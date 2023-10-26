@@ -7,12 +7,15 @@ from jDWM.Solvers import implicit
 
 
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
-    def __init__(self, boundaryConditionModel=BoundaryCondition.madsen(),
-                 viscosity_model=EddyViscosityModel.madsen(TI=.2), solver=implicit(),
+    def __init__(self, boundaryConditionModel_cls=BoundaryCondition.madsen,
+                 viscosity_model_cls=EddyViscosityModel.madsen, solver=implicit(),
                  scale_with_freestream=False, r_max=3, n_r=51):
-        self.viscosity_model = viscosity_model
+        assert issubclass(viscosity_model_cls, EddyViscosityModel.EddyViscosityModel)
+        assert issubclass(boundaryConditionModel_cls, BoundaryCondition.BoundaryCondition)
+
+        self.viscosity_model_cls = viscosity_model_cls
         self.solver = solver
-        self.boundaryConditionModel = boundaryConditionModel
+        self.boundaryConditionModel = boundaryConditionModel_cls()
         self.scale_with_freestream = scale_with_freestream
         self.r_max = r_max
         self.n_r = n_r
@@ -22,13 +25,14 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
         r = np.linspace(0, self.r_max, self.n_r)
         a = windTurbine.axisymetric_induction(r)[:, 0]
         U, V = self.boundaryConditionModel.function(r, a)
+        TI = windTurbine.rotor_avg_ti()
         return AinslieDeficitProfile(generator=self, particle_position_function=particle_position_function,
                                      u_scale=u_scale,
-                                     diameter=windTurbine.diameter(), r=r, U=U, V=V)
+                                     diameter=windTurbine.diameter(), r=r, U=U, V=V, TI=TI)
 
 
 class AinslieDeficitProfile(ParticleDeficitProfile):
-    def __init__(self, generator, particle_position_function, diameter, u_scale, r, U, V, dx=0.1):
+    def __init__(self, generator, particle_position_function, diameter, u_scale, r, U, V, TI, dx=0.1):
         ParticleDeficitProfile.__init__(self, generator=generator,
                                         particle_position_function=particle_position_function,
                                         u_scale=u_scale)
@@ -40,10 +44,11 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         self.dx = dx
         self.evolved_x_R = 0
         self.dUdr = U * 0
+        self.viscosity_model = self.generator.viscosity_model_cls(TI=TI).function
 
     def evolve_profile(self, dx):
         self.evolved_x_R += dx
-        visc = self.generator.viscosity_model.function(self.evolved_x_R, self.r, self.U)
+        visc = self.viscosity_model(self.evolved_x_R, self.r, self.U)
         self.U, self.V = self.generator.solver.evolve(self.r, self.U, self.V, visc, dx, self.dr)
         self.dUdr = np.gradient(self.U, self.dr)
 

@@ -34,7 +34,6 @@ def test_windturbines():
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore.htc"]
     wt = HAWC2WindTurbines(x=[50, 500, 1000], y=[100, 0, -100], htc_filename_lst=htc_filename_lst, types=[0, 1, 0],
                            suppress_output=False)
-
     npt.assert_array_almost_equal(wt.rotor_position, [[42.927018, 487.9687, 992.927018],
                                                       [100., 0., -100.],
                                                       [118.998806, 150., 118.998806]])
@@ -44,6 +43,8 @@ def test_windturbines():
     npt.assert_array_almost_equal(wt[1].diameter() / 2, 120.40297962)
     npt.assert_array_almost_equal(wt.hub_height(), [118.99880577, 150., 118.99880577])
     npt.assert_array_almost_equal(wt[2].hub_height(), 118.99880577)
+    npt.assert_array_almost_equal(wt[0].axisymetric_induction([0, .5, 1])[:, 0],
+                                  [1.45886460e-01, 6.94619126e-02, 2.09019468e-11])
 
 
 def test_set_windfield_1wt():

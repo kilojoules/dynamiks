@@ -3,9 +3,15 @@ from dy_wake.utils.test_utils import DefaultDWMFlowSimulation, npt
 from dy_wake.views import XYView, YView
 import numpy as np
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
-from dy_wake.visualizers.flow_visualizers import Flow1DVisualizer
+from dy_wake.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
 import pytest
 import matplotlib.pyplot as plt
+from pathlib import Path
+
+
+@pytest.fixture(scope="session")
+def delete_cache():
+    Path('Hipersim_mann_l5.0_ae1.0000_g0.0_h0_128x128x128_1.562x0.62x0.62_s0001.nc').unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize("atm", [AutoScalingIsotropicMannTurbulence(),
@@ -13,7 +19,7 @@ import matplotlib.pyplot as plt
                                  AutoScalingIsotropicMannTurbulence(cache_field=False),
                                  IsotropicMannTurbulence.generate(D=80),
                                  IsotropicMannTurbulence])
-def test_IsotropicMannTurbulence(atm):
+def test_IsotropicMannTurbulence(atm, delete_cache):
     D = 80
     U = 10
     if atm == IsotropicMannTurbulence:
@@ -69,8 +75,7 @@ def test_IsotropicMannTurbulence_ainslie():
     atm = IsotropicMannTurbulence.generate(D)
     step_handlers = []
     fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], ws=U, ti=ti, site='uniform',
-                                  wakeDeficitModel=jDWMAinslieGenerator(
-                                      viscosity_model=EddyViscosityModel.madsen(TI=ti)),
+                                  wakeDeficitModel=jDWMAinslieGenerator(),
                                   addedTurbulenceModel=atm,
                                   step_handlers=step_handlers)
     if 0:
@@ -96,6 +101,25 @@ def test_IsotropicMannTurbulence_ainslie():
         plt.legend()
         plt.show()
     npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), ref, 2)
+
+
+def test_deficit():
+    U = 10
+    ti = 0.1
+    D = 80
+    fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], ws=U, ti=ti, site='uniform',
+                                  addedTurbulenceModel=IsotropicMannTurbulence.generate(D),
+                                  )
+    fs.run(100)
+    if 0:
+        fs.visualize(time_stop=200, dt=1,
+                     view=XYView(z=70, x=np.linspace(-200, 500), y=np.linspace(-200, 200), adaptive=False),
+                     flowVisualizer=Flow2DVisualizer(flow2d=Flow(uvw='v')))
+    grid = YView(x=-100, z=70, y=np.linspace(-100, 100), adaptive=False)
+    uvw = fs.get_windspeed_grid(grid=grid, include_wakes=True).squeeze()
+    if 0:
+        plt.plot(grid.y, uvw[1])
+    npt.assert_allclose(uvw.mean(1), [8.54, 0, 0], atol=0.06)
 
 
 if __name__ == '__main__':

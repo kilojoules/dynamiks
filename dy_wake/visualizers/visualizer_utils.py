@@ -3,6 +3,7 @@ import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 import os
 from abc import abstractmethod, ABC
+from tqdm import tqdm
 
 
 class Figure():
@@ -42,7 +43,14 @@ class AnimationFigure(Figure):
         Figure.__init__(self, **fig_kw)
 
     def animate(self, flowSimulation, frames=100, interval=10, repeat=False):
-        self.animation = FuncAnimation(self.figure, lambda step: flowSimulation.step(), frames=frames,
+        pbar = tqdm(total=frames)
+
+        def step(index):
+            if pbar.n <= index:
+                pbar.update()
+            flowSimulation.step()
+
+        self.animation = FuncAnimation(self.figure, step, frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
         return self.animation
 
@@ -55,7 +63,7 @@ class AnimationFigure(Figure):
             writergif = PillowWriter()
             self.animation.save(filename, writer=writergif)
         else:
-            raise NotImplementedError()
+            self.animation.save(filename, dpi=300)
 
     def show(self):
         plt.show()  # pragma: no cover
@@ -108,11 +116,14 @@ class AxesInitializer():
         self.set_lim()
 
 
-class ParticleProfileVisualizer():
-    def __init__(self, ax, plane='xy'):
+class ParticleVisualizer():
+    def __init__(self, deficit_profile=False, plane='xy'):
+        self.deficit_profile = deficit_profile
         self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
-        self.ax = ax
         self.xy_index = ['xyz'.index(c) for c in plane]
+
+    def initialize(self, ax):
+        self.ax = ax
 
     def __call__(self, flowSimulation):
 
@@ -121,13 +132,20 @@ class ParticleProfileVisualizer():
 
         for i, c in enumerate(self.colors[:fs.n_wt]):
             xy = fs.particle_positions_xyz[self.xy_index, i]
+            if self.deficit_profile:
+                for j, (x, y) in enumerate(xy.T):
+                    # TODO: 5x max(R)???
+                    hcw = np.linspace(-5 * 40, 5 * 40)
+                    deficit = fs.particle_profiles[i, j].get_profile(hcw, 0)
 
-            for j, (x, y) in enumerate(xy.T):
-                hcw = np.linspace(-5 * 40, 5 * 40)
-                deficit = fs.particle_profiles[i, j].get_profile(hcw, 0)
-
-                self.ax.plot(x + deficit * 10, y + hcw, color=c)
+                    self.ax.plot(x + deficit * 10, y + hcw, color=c)
 
             x, y = xy[:, np.argsort(xy[0])]
 
             self.ax.plot(x, y, '.-', color=c)
+
+
+class ParticleProfileVisualizer(ParticleVisualizer):
+    def __init__(self, ax, plane='xy'):
+        ParticleVisualizer.__init__(self, deficit_profile=True, plane=plane)
+        self.initialize(ax)

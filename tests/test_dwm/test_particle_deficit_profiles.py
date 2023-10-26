@@ -95,7 +95,7 @@ def test_profiles():
         from jDWM import EddyViscosityModel
         from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
         deficit_generator_lst.append(
-            ('ainslie', jDWMAinslieGenerator(viscosity_model=EddyViscosityModel.madsen(TI=ti)),
+            ('ainslie', jDWMAinslieGenerator(),
              [0.0, 0.0, 0.0, 0.0, 0.06, 1.13, 3.82, 6.2, 6.32, 4.01, 1.02, 0.23, 2.0, 4.22, 3.72, 2.25, 3.77, 4.19, 1.92, 0.18]))
     except ModuleNotFoundError:
         pass
@@ -133,7 +133,7 @@ def test_ainslie():
     fs = DefaultDWMFlowSimulation(
         x=[0, 400], y=[0, 0],
         dt=0.01,
-        wakeDeficitModel=jDWMAinslieGenerator(viscosity_model=EddyViscosityModel.madsen(TI=0.1)),
+        wakeDeficitModel=jDWMAinslieGenerator(),
         addedTurbulenceModel=AutoScalingIsotropicMannTurbulence(),
 
     )

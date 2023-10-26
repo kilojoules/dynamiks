@@ -8,7 +8,7 @@ from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import Parti
 from dy_wake.views import XYView, Points
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer,\
-    AnimationFigure
+    AnimationFigure, ParticleVisualizer
 import numpy as np
 import time
 from dy_wake.dwm import step_handlers
@@ -17,7 +17,14 @@ from py_wake.utils.model_utils import check_model
 from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
 from dy_wake.dwm.particle_speed_models import ParticleSpeedModel
 
-
+"""
+suffixes:
+u: uvw component
+x: xyz component
+i: wt
+g: 1,2 or 3 grid dimensions
+p: particle
+"""
 step_handler_time = {}
 
 
@@ -198,8 +205,8 @@ class DWMFlowSimulation():
                              for px_lst, grid_pyz in
                              zip(self.particle_positions_xyz[0, i], grid_ipyz)])
 
-        deficit_norm_i = get(ParticleDeficitProfile.get_profile)
-        scale_i = get(ParticleDeficitProfile.u_scale)
+        u_norm_deficit_ig = get(ParticleDeficitProfile.get_profile)
+        scale_ig = get(ParticleDeficitProfile.u_scale)
         shape_ixyz = (len(i), len(x), len(y), len(z))
         shape_xyz = shape_ixyz[1:]
 
@@ -208,13 +215,15 @@ class DWMFlowSimulation():
             deficit_norm_gradient_i = get(ParticleDeficitProfile.get_profile_gradient)
             rel_xyz = np.array(np.meshgrid(x, y, z, indexing='ij'))[:, na] - \
                 self.windTurbines.rotor_position[:, i, na, na, na]
-            add_turb_uvw = self.addedTurbulenceModel(*rel_xyz, deficit_norm_i.reshape(shape_ixyz),
+            add_turb_uig = self.addedTurbulenceModel(*rel_xyz, u_norm_deficit_ig.reshape(shape_ixyz),
                                                      deficit_norm_gradient_i.reshape(shape_ixyz) * R[:, na, na, na])
-            return (self.superpositionModel(deficit_norm_i * scale_i).reshape(shape_xyz)[na] +
-                    [self.superpositionModel(v) for v in add_turb_uvw])
+
+            deficit_ug = np.array([self.superpositionModel(v) for v in add_turb_uig])
+            deficit_ug[0] += self.superpositionModel(u_norm_deficit_ig * scale_ig).reshape(shape_xyz)
+            return deficit_ug
 
         else:
-            return self.superpositionModel(deficit_norm_i * scale_i).reshape((1, len(x), len(y), len(z)))
+            return self.superpositionModel(u_norm_deficit_ig * scale_ig).reshape((1, len(x), len(y), len(z)))
 
     def get_deficit_x(self, x, y, z, i):
         """get sum of deficit from wind turbines, i, at single yz plane (x=x)"""
@@ -262,27 +271,28 @@ class DWMFlowSimulation():
             return self.superpositionModel(deficit)[na]
 
     def _visualization_step_handlers(self, ax, xlim=None, ylim=None,
-                                     view=None, particleProfileVisualizer=None,
-                                     flow_visualizer=None, **fig_kw):
+                                     view=None,
+                                     flowVisualizer=Flow2DVisualizer(flow2d=Flow(uvw='v', include_wakes=True)),
+                                     particleVisualizer=ParticleVisualizer()):
 
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
-        flow_visualizer = flow_visualizer or Flow2DVisualizer(
-            ax=ax, view=view, flow2d=Flow(uvw='u', include_wakes=True))
+        flowVisualizer.initialize(view, ax)
 
-        step_handlers = [AxesInitializer(ax=ax, xlim=xlim, ylim=ylim, axis='scaled'), flow_visualizer,
+        step_handlers = [AxesInitializer(ax=ax, xlim=xlim, ylim=ylim, axis='scaled'), flowVisualizer,
                          view.get_plot_windturbines(ax)]
-
-        if particleProfileVisualizer is None:
-            particleProfileVisualizer = ParticleProfileVisualizer(ax)
-        if particleProfileVisualizer:
-            step_handlers.append(particleProfileVisualizer)
+        if particleVisualizer:
+            particleVisualizer.initialize(ax)
+            step_handlers.append(particleVisualizer)
 
         return step_handlers
 
-    def visualize(self, time_stop, dt=None, xlim=None, ylim=None, view=None, particleProfileVisualizer=None, **fig_kw):
+    def visualize(self, time_stop, dt=None, xlim=None, ylim=None, view=None,
+                  flowVisualizer=Flow2DVisualizer(),
+                  particleVisualizer=ParticleVisualizer(), **fig_kw):
         fig = InteractiveFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
-                                                          view=view, particleProfileVisualizer=particleProfileVisualizer)
+                                                          view=view, flowVisualizer=flowVisualizer,
+                                                          particleVisualizer=particleVisualizer)
         step_handlers.append(fig)
         if dt is not None:
             step_handlers = [((0, dt), step_handlers)]
@@ -295,10 +305,12 @@ class DWMFlowSimulation():
         return fig
 
     def animate(self, time_stop, filename=None, xlim=None, ylim=None,
-                view=None, particleProfileVisualizer=None, **fig_kw):
+                view=None, flowVisualizer=Flow2DVisualizer(), particleVisualizer=ParticleVisualizer(), **fig_kw):
         fig = AnimationFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
-                                                          view=view, particleProfileVisualizer=particleProfileVisualizer)
+                                                          view=view, flowVisualizer=flowVisualizer,
+
+                                                          particleVisualizer=particleVisualizer)
         time_steps = int(np.ceil((time_stop - self.time) / self.dt))
         self.step_handlers += step_handlers
         try:
