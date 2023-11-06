@@ -52,7 +52,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         self.U, self.V = self.generator.solver.evolve(self.r, self.U, self.V, visc, dx, self.dr)
         self.dUdr = np.gradient(self.U, self.dr)
 
-    def _get_profile(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm(self, rel_x, rel_y, rel_z):
         rel_x, rel_y, rel_z = [v / self.R for v in [rel_x, rel_y, rel_z]]
         deficit = np.zeros(rel_x.shape)
         for x in np.sort(np.unique(rel_x)):
@@ -65,7 +65,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
             deficit[m] = np.interp(rel_y[m]**2 + rel_z[m]**2, self.r**2, 1 - self.U)
         return deficit
 
-    def _get_profile_gradient(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         rel_x, rel_y, rel_z = [v / self.R for v in [rel_x, rel_y, rel_z]]
         assert len(np.unique(rel_x)) == 1
         assert np.unique(rel_x) == self.evolved_x_R  # Call get_profile first

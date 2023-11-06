@@ -7,9 +7,9 @@ from tqdm import tqdm
 from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, ParticleDeficitProfile
 from dy_wake.views import XYView, Points
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
-from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer,\
-    AnimationFigure, ParticleVisualizer
+from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
 import numpy as np
+import xarray as xr
 import time
 from dy_wake.dwm import step_handlers
 from py_wake.superposition_models import LinearSum
@@ -150,7 +150,7 @@ class DWMFlowSimulation():
     def get_windspeed(self, x, y, z, include_wakes, exclude_wake_from=[], time=None):
         return self.get_windspeed_grid(Points(x, y, z), include_wakes, exclude_wake_from, time)
 
-    def get_windspeed_grid(self, grid, include_wakes, exclude_wake_from=[], time=None):
+    def get_windspeed_grid(self, grid, include_wakes, exclude_wake_from=[], time=None, xarray=False):
         uvw = self.site.get_windspeed_grid(grid, time)
 
         if include_wakes:
@@ -159,7 +159,11 @@ class DWMFlowSimulation():
             else:
                 deficit = self.get_deficit_grid(grid, exclude_wake_from)
             uvw -= deficit
-        return uvw
+        if xarray:
+            return xr.DataArray(uvw, dims=('uvw', 'x', 'y', 'z'),
+                                coords={'uvw': ['u', 'v', 'w'], 'x': grid.x, 'y': grid.y, 'z': grid.z})
+        else:
+            return uvw
 
     def get_turbulence_intensity(self, x, y, z, include_wake_turbulence):
         return self.site.get_turbulence_intensity(np.full_like(y, x), y, z)
@@ -187,47 +191,62 @@ class DWMFlowSimulation():
         if len(i) == 0:
             return np.zeros((len(x), len(y), len(z)))
 
+        def get_mask(i):
+            px = self.particle_positions_xyz[0, i]
+            j = np.argsort(px)
+            idx = np.searchsorted(px[j], x)
+            low = np.minimum(np.maximum(np.unique(idx) - 1, 0), len(px) - 2)
+            high = np.minimum(np.maximum(np.unique(idx), 1), len(px) - 1)
+            idx = sorted(np.unique(np.r_[low, high]))
+            return j[idx]
+        mask_ip = [get_mask(i) for i in i]
+
         def get(cls_method):
-            # 1) get method result at (y,z) for each particle for each turbine
+            # 1) get method result at (y,z) for needed particles for each turbine
+
             grid_ipyz = [
                 np.array([cls_method(p, y_j - y0, z_j - z0)
-                          for p, y0, z0 in zip(p_profiles, y0s, z0s)])  # loop over particles
-                for p_profiles, y0s, z0s in zip(self.particle_profiles[i], *self.particle_positions_xyz[1:, i])]  # loop over wt
+                          for p, y0, z0 in zip(p_profiles[mask_p], y0s[mask_p], z0s[mask_p])])  # loop over particles
+                for p_profiles, mask_p, y0s, z0s in zip(self.particle_profiles[i],
+                                                        mask_ip,
+                                                        *self.particle_positions_xyz[1:, i])]  # loop over wt
 
             # 2) interpolate to x
             def interp_x(x, px_lst, grid_pyz):
                 # interpolator to interpolate between particles
-                i = np.argsort(px_lst)
-                interp = GridInterpolator([np.r_[px_lst.min() - 1e-6, px_lst[i]]],
-                                          np.concatenate([grid_pyz[:1] * 0, grid_pyz[i]]))
+                interp = GridInterpolator([np.r_[px_lst.min() - 1e-6, px_lst]],
+                                          np.concatenate([grid_pyz[:1] * 0, grid_pyz]))
                 return interp(np.array([x]).T, bounds='limit')
-            return np.array([interp_x(x, px_lst, grid_pyz)
-                             for px_lst, grid_pyz in
-                             zip(self.particle_positions_xyz[0, i], grid_ipyz)])
+            return np.array([interp_x(x, px_lst[mask_p], grid_pyz)
+                             for px_lst, grid_pyz, mask_p in
+                             zip(self.particle_positions_xyz[0, i], grid_ipyz, mask_ip)])
 
-        u_norm_deficit_ig = get(ParticleDeficitProfile.get_profile)
-        scale_ig = get(ParticleDeficitProfile.u_scale)
+        u_deficit_ig = get(ParticleDeficitProfile.get_profile)
         shape_ixyz = (len(i), len(x), len(y), len(z))
         shape_xyz = shape_ixyz[1:]
 
         if self.addedTurbulenceModel:
             R = self.windTurbines.diameter(i) / 2
-            deficit_norm_gradient_i = get(ParticleDeficitProfile.get_profile_gradient)
+            deficit_norm_gradient_i = get(ParticleDeficitProfile.get_profile_norm_gradient)
             rel_xyz = np.array(np.meshgrid(x, y, z, indexing='ij'))[:, na] - \
                 self.windTurbines.rotor_position[:, i, na, na, na]
+            u_norm_deficit_ig = get(ParticleDeficitProfile.get_profile_norm)
             add_turb_uig = self.addedTurbulenceModel(*rel_xyz, u_norm_deficit_ig.reshape(shape_ixyz),
                                                      deficit_norm_gradient_i.reshape(shape_ixyz) * R[:, na, na, na])
 
             deficit_ug = np.array([self.superpositionModel(v) for v in add_turb_uig])
-            deficit_ug[0] += self.superpositionModel(u_norm_deficit_ig * scale_ig).reshape(shape_xyz)
+            deficit_ug[0] += self.superpositionModel(u_deficit_ig).reshape(shape_xyz)
             return deficit_ug
 
         else:
-            return self.superpositionModel(u_norm_deficit_ig * scale_ig).reshape((1, len(x), len(y), len(z)))
+            deficit = np.zeros((3, len(x), len(y), len(z)))
+            deficit[0] = self.superpositionModel(u_deficit_ig).reshape((1, len(x), len(y), len(z)))
+            return deficit
 
     def get_deficit_x(self, x, y, z, i):
         """get sum of deficit from wind turbines, i, at single yz plane (x=x)"""
         x = float(x)
+        assert len(y) == len(z)
 
         # find position of the particle before (emitted from each wt)
         px = self.particle_positions_xyz[0, i]
@@ -246,29 +265,27 @@ class DWMFlowSimulation():
         w0[out] = 0
         w1 = np.where(out, 0, 1 - w0)
 
-        deficit_norm0 = np.array([p[i0_].get_profile(y - y0_, z - z0_)
-                                  for p, i0_, y0_, z0_ in zip(self.particle_profiles[i], i0, y0, z0)])
-        deficit_norm1 = np.array([p[i1_].get_profile(y - y1_, z - z1_)
-                                  for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)])
-        scale0 = [p[i0_].u_scale(y - y0_, z - z0_)
-                  for p, i0_, y0_, z0_ in zip(self.particle_profiles[i], i0, y0, z0)]
-        scale1 = [p[i1_].u_scale(y - y1_, z - z1_)
-                  for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)]
-        deficit = np.array(deficit_norm0) * scale0 * w0 + deficit_norm1 * scale1 * w1
-        if self.addedTurbulenceModel:
-            deficit_norm_gradient0 = [p[i0_].get_profile_gradient(y - y0_, z - z0_)
-                                      for p, i0_, y0_, z0_ in zip(self.particle_profiles[i], i0, y0, z0)]
-            deficit_norm_gradient1 = [p[i1_].get_profile_gradient(y - y1_, z - z1_)
-                                      for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)]
-            deficit_norm = deficit_norm0 * w0 + deficit_norm1 * w1
-            R = self.windTurbines.diameter(i) / 2
-            deficit_norm_gradient_norm = (deficit_norm_gradient0 * w0 + deficit_norm_gradient1 * w1) * R[:, na]
+        def get(particle_method):
+            v0 = np.array([particle_method(p[i0_], y - y0_, z - z0_)
+                           for p, i0_, y0_, z0_ in zip(self.particle_profiles[i], i0, y0, z0)])
+            v1 = np.array([particle_method(p[i1_], y - y1_, z - z1_)
+                           for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)])
+            return v0 * w0 + v1 * w1
+        deficit = get(ParticleDeficitProfile.get_profile)
 
-            rel_xyz = (np.array([np.full_like(y, x), y, z])[:, na] - self.windTurbines.rotor_position[:, i, na])
-            add_turb_uvw = self.addedTurbulenceModel(*rel_xyz, deficit_norm, deficit_norm_gradient_norm)
-            return self.superpositionModel(deficit)[na] + [self.superpositionModel(at) for at in add_turb_uvw]
+        if self.addedTurbulenceModel:
+            deficit_norm_gradient = get(ParticleDeficitProfile.get_profile_norm_gradient)
+            deficit_norm = get(ParticleDeficitProfile.get_profile_norm)
+            R = self.windTurbines.diameter(i) / 2
+            deficit_norm_gradient_norm = deficit_norm_gradient * R[:, na]
+
+            rel_xiy = (np.array([np.full_like(y, x), y, z])[:, na] - self.windTurbines.rotor_position[:, i, na])
+            add_turb_uvw = self.addedTurbulenceModel(*rel_xiy, deficit_norm, deficit_norm_gradient_norm)
+            deficit_u = np.array([self.superpositionModel(at) for at in add_turb_uvw])
         else:
-            return self.superpositionModel(deficit)[na]
+            deficit_u = np.zeros((3, len(y)))
+        deficit_u[0] += self.superpositionModel(deficit)
+        return deficit_u
 
     def _visualization_step_handlers(self, ax, xlim=None, ylim=None,
                                      view=None,

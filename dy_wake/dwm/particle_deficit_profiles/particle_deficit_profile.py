@@ -39,20 +39,23 @@ class ParticleDeficitProfile(ABC):
         shape = [np.shape(np.atleast_1d(v)) for v in [rel_y, rel_z]][isinstance(rel_y, (int, float))]
         return [(np.zeros(shape) + xyz) for xyz in [rel_x, rel_y, rel_z]]
 
-    def get_profile(self, rel_y, rel_z):
+    def get_profile_norm(self, rel_y, rel_z):
         xyz = self.get_rel_xyz(rel_y, rel_z)
-        return self._get_profile(*xyz)
+        return self._get_profile_norm(*xyz)
 
-    def get_profile_gradient(self, rel_y, rel_z):
+    def get_profile(self, rel_y, rel_z):
+        return self.get_profile_norm(rel_y, rel_z) * self.u_scale(rel_y, rel_z)
+
+    def get_profile_norm_gradient(self, rel_y, rel_z):
         xyz = self.get_rel_xyz(rel_y, rel_z)
-        return self._get_profile_gradient(*xyz)
+        return self._get_profile_norm_gradient(*xyz)
 
     @abstractmethod
-    def _get_profile(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm(self, rel_x, rel_y, rel_z):
         ""
 
     @abstractmethod
-    def _get_profile_gradient(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         ""
 
 
@@ -60,8 +63,8 @@ class ParticleNoWakeProfile(ParticleDeficitProfile):
     def __init__(self, generator, particle_position):
         ParticleDeficitProfile.__init__(self, generator, particle_position, u_scale=0)
 
-    def _get_profile(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm(self, rel_x, rel_y, rel_z):
         return np.zeros_like(rel_y)
 
-    def _get_profile_gradient(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         return np.zeros_like(rel_y)

@@ -39,7 +39,7 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
         ParticleDeficitProfile.__init__(self, generator, particle_position_function, u_scale)
         self.kwargs = kwargs
 
-    def _get_profile(self, rel_x, rel_y, rel_z):
+    def _get_profile_norm(self, rel_x, rel_y, rel_z):
 
         kwargs = {'dw_ijlk': np.reshape(rel_x, (1, len(rel_x), 1, 1)),
                   'hcw_ijlk': np.reshape(rel_y, (1, len(rel_y), 1, 1)),
@@ -59,6 +59,6 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
 
         return self.generator.deficitModel.calc_deficit(**kwargs).reshape(rel_x.shape)
 
-    def _get_profile_gradient(self, rel_x, rel_y, rel_z):
-        dx, dy = autograd(self._get_profile, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)
+    def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
+        dx, dy = autograd(self._get_profile_norm, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)
         return np.sqrt(dx**2 + dy**2)

@@ -4,6 +4,9 @@ from py_wake.utils.plotting import setup_plot
 from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dy_wake.views import Grid3D
 import xarray as xr
+import numpy as np
+import pytest
+from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 
 
 def test_windspeed_and_production():
@@ -61,3 +64,19 @@ def test_no_upstream_deficit():
     da = xr.DataArray(uvw, dims=['uvw', 'x', 'y', 'z'],
                       coords={'uvw': ['u', 'v', 'w'], 'x': grid.x, 'y': grid.y, 'z': grid.z})
     npt.assert_array_almost_equal(ref_uvw[:, 0], da.interp(x=0, y=0, z=70))
+
+
+@pytest.mark.parametrize('addedTurbulenceModel', [None, AutoScalingIsotropicMannTurbulence()])
+def test_windspeed_grid(addedTurbulenceModel):
+    fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], ti=0.05, site='mann',
+                                  addedTurbulenceModel=addedTurbulenceModel)
+    fs.run(100)
+    for exclude_wake_from in [[], [0], [1], [0, 1]]:
+        for x in [-200, 200, 700]:
+            x_idx = np.searchsorted(fs.site.turbulenceField.get_axes(fs.time)[0], x)
+            grid = Grid3D(x_slice=slice(x_idx - 2, x_idx + 2), y_slice=slice(30, 33), z_slice=slice(14, 17),
+                          axes=fs.site.turbulenceField.get_axes(fs.time))
+            uvw = fs.get_windspeed_grid(grid, include_wakes=True, exclude_wake_from=exclude_wake_from, xarray=True)
+            xp, yp, zp = grid.x[0], grid.y[0], grid.z[0]
+            ref_uvw = fs.get_windspeed(xp, yp, zp, include_wakes=True, exclude_wake_from=exclude_wake_from)
+            npt.assert_array_almost_equal(ref_uvw[:, 0], uvw.interp(x=xp, y=yp, z=zp))
