@@ -8,7 +8,17 @@ class Grid3D():
         self.y_slice = y_slice
         self.z_slice = z_slice
         self.slices = [x_slice, y_slice, z_slice]
-        self.x, self.y, self.z = [a[s] for a, s in zip(axes, [x_slice, y_slice, z_slice])]
+
+        def get(ax, s):
+            if isinstance(s, slice):
+                return ax[s]
+            else:
+                x0, dx = ax[0], ax[1] - ax[0]
+                assert np.allclose(np.diff(ax), dx), "axes must be equidistant"
+                return s * dx + x0
+
+        self.x, self.y, self.z = [get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])]
+        self.int_slices = any([not isinstance(s, slice) for s in self.slices])
 
 
 class View2D():

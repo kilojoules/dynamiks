@@ -66,6 +66,21 @@ class MannTurbulenceField(hipersim.MannTurbulenceField):
     def get_axes(self, time):
         return self.x + self.offset[0] + self.transport_speed * time, self.y + self.offset[1], self.z + self.offset[2]
 
+    def get_slice(self, values, axis, time):
+        values = np.atleast_1d(values)
+        ax = self.get_axes(time)[axis]
+        x0 = ax[0]
+        dx = ax[1] - x0
+        xi = int(np.floor((values.min() - x0) / dx))
+        Nx = int((values.max() - values.min()) // dx) + 1
+        N = len(ax)
+        if xi < 0 or xi + Nx > N:
+            # repeat box
+            assert self.double_xyz[axis] == 0, "Not implement for mirrored axes"
+            return np.arange(xi, xi + Nx + 1)  # % N
+        else:
+            return slice(xi, xi + Nx + 1)
+
     def __call__(self, x, y, z, time):
         x = x - self.offset[0] - self.transport_speed * time
         y = y - self.offset[1]

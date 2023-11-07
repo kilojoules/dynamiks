@@ -143,13 +143,13 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         for i, (x, x_offset, Nx, y_slice, z_slice) in enumerate(zip(self.position[0], self.x_offset, self.Nxyz[0],
                                                                     self.y_slice_lst, self.z_slice_lst)):
             axes = site.turbulenceField.get_axes(self.h2.get_time()[i])
-            x0 = axes[0][0]
-            dx = axes[0][1] - x0
+            x_ax = axes[0]
+            x0, dx = x_ax[0], x_ax[1] - x_ax[0]
             xi = int(np.floor((x - x_offset - x0) / dx))
-            N = len(axes[0])
+            N = len(x_ax)
             if xi < 0 or xi + Nx > N:
                 # repeat box
-                x_slice = np.arange(xi, xi + Nx) % N
+                x_slice = np.arange(xi, xi + Nx)
             else:
                 x_slice = slice(xi, xi + Nx)
             grid = Grid3D(x_slice, y_slice, z_slice, axes)

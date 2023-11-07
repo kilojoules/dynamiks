@@ -27,7 +27,17 @@ class TurbulenceFieldSite(Site):
         if time is None:
             time = self.time
         if isinstance(grid, Grid3D):
-            uvw = self.turbulenceField.uvw[:, grid.x_slice, grid.y_slice, grid.z_slice].copy()
+            if grid.int_slices:
+                def get_slice(s, N):
+                    if isinstance(s, slice):
+                        return s
+                    else:
+                        return s % N
+                x_slice, y_slice, z_slice = [get_slice(s, N)
+                                             for s, N in zip(grid.slices, self.turbulenceField.uvw.shape[1:])]
+                uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].copy()
+            else:
+                uvw = self.turbulenceField.uvw[:, grid.x_slice, grid.y_slice, grid.z_slice].copy()
         elif isinstance(grid, Points):
             uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
         elif grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):

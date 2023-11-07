@@ -3,10 +3,11 @@ import numpy as np
 from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 import pytest
 from numpy import newaxis as na
-from dy_wake.utils.test_utils import npt, tfp
+from dy_wake.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
 from dy_wake.sites._site import TurbulenceFieldSite
 from dy_wake.views import Grid3D
+from py_wake.utils.grid_interpolator import GridInterpolator
 
 
 def test_random_turbulence_field():
@@ -83,3 +84,24 @@ def test_from_hawc2():
              if isinstance(getattr(turb_field, k), (int, float, np.integer, tuple, str, list, np.ndarray))]
     for k in attrs:
         npt.assert_array_equal(getattr(turb_field, k), getattr(ref, k))
+
+
+def test_get_slices():
+    fs = DefaultDWMFlowSimulation()
+    site = fs.site
+    tf = site.turbulenceField
+
+    y_slice = tf.get_slice(0, 1, 0)
+    z_slice = tf.get_slice(70, 2, 0)
+    for t in [0, 30]:
+        site.time = t
+        for x in [-3000, 0, 1000]:
+            ref = site.get_windspeed(x, 0, 70)
+            grid = Grid3D(
+                tf.get_slice(x, 0, site.time), y_slice, z_slice,
+                axes=tf.get_axes(site.time))
+            uvw_g = site.get_windspeed_grid(grid)
+            x_ax = tf.get_axes(site.time)[0]
+
+            uvw = GridInterpolator([grid.x, grid.y, grid.z], np.moveaxis(uvw_g, 0, -1))((x, 0, 70)).T
+            npt.assert_array_almost_equal(ref, uvw)

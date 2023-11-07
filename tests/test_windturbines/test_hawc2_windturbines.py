@@ -10,6 +10,7 @@ from dy_wake.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_t
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit
+import pytest
 
 
 def test_gl2uvw():
@@ -47,13 +48,14 @@ def test_windturbines():
                                   [1.45886460e-01, 6.94619126e-02, 2.09019468e-11])
 
 
-def test_set_windfield_1wt():
+@pytest.mark.parametrize('offset', [-500, -2500, -10000])
+def test_set_windfield_1wt(offset):
     from h2lib_tests.test_files import tfp as h2lib_tfp
     ws = 20
     ti = .1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
-        transport_speed=ws, offset=(-2500, -100, 20))
+        transport_speed=ws, offset=(offset, -100, 20))
     from numpy import newaxis as na
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
     turbfield.uvw[1] = np.arange(128)[na, :, na]
@@ -72,13 +74,18 @@ def test_set_windfield_1wt():
                                       wt.h2.get_uvw([0, 0, -100])[0])
         npt.assert_array_almost_equal(fs.get_windspeed(0, 50, 100, include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
-    r = np.linspace(0, 1, 10)
-    a = wt.axisymetric_induction(r)[:, 0]
-    if 0:
-        plt.plot(r, a)
-        plt.show()
-    # print(np.round(a, 2).tolist())
-    npt.assert_array_almost_equal(a, [0.11, 0.05, 0.04, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.0], 2)
+
+    if offset == -2500:
+        r = np.linspace(0, 1, 10)
+        a = wt.axisymetric_induction(r)[:, 0]
+        ref = [0.11, 0.05, 0.04, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.0]
+        if 0:
+            plt.plot(r, np.round(a, 2), label='actual')
+            plt.plot(r, ref, label='ref')
+            plt.legend()
+            plt.show()
+        # print(np.round(a, 2).tolist())
+        npt.assert_array_almost_equal(a, ref, 2)
 
 
 def test_set_windfield_3wt():
