@@ -1,10 +1,11 @@
 import warnings
 
 from numpy import newaxis as na
-from py_wake.utils.grid_interpolator import GridInterpolator
 from tqdm import tqdm
 
+from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
 from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, ParticleDeficitProfile
+from dy_wake.dwm.particle_motion_models import ParticleMotionModel
 from dy_wake.views import XYView, Points
 from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
 from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
@@ -13,9 +14,8 @@ import xarray as xr
 import time
 from dy_wake.dwm import step_handlers
 from py_wake.superposition_models import LinearSum
+from py_wake.utils.grid_interpolator import GridInterpolator
 from py_wake.utils.model_utils import check_model
-from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
-from dy_wake.dwm.particle_speed_models import ParticleSpeedModel
 
 """
 suffixes:
@@ -34,7 +34,7 @@ class DWMFlowSimulation():
                  wakeDeficitModel, dt, fc, d_particle=2, n_particles=100,
                  step_handlers=None, superpositionModel=LinearSum(),
                  addedTurbulenceModel=AutoScalingIsotropicMannTurbulence(),
-                 particleSpeedModel=ParticleSpeedModel()):
+                 particleMotionModel=ParticleMotionModel()):
         self.step_handlers = step_handlers or []
 
         windTurbines.flowSimulation = self
@@ -55,9 +55,9 @@ class DWMFlowSimulation():
 
         self.particle_positions_xyz = (((np.arange(n_particles)[na] * d_particle[:, na])[na] * np.array([1., 0, 0])[:, na, na]) +
                                        self.windTurbines.rotor_position[:, :, na])
-        self.add_model(particleSpeedModel, ParticleSpeedModel, "particleSpeedModel")
-        self.particleSpeedModel = particleSpeedModel  # to enable autocomplete
-        self.particle_velocity_uvw = particleSpeedModel.initial_speed()[:, na, na] + np.zeros((3, n_wt, n_particles))
+        self.add_model(particleMotionModel, ParticleMotionModel, "particleMotionModel")
+        self.particleMotionModel = particleMotionModel  # to enable autocomplete
+        self.particle_velocity_uvw = particleMotionModel.initial_speed()[:, na, na] + np.zeros((3, n_wt, n_particles))
         self.n_particles = n_particles
         self.add_model(addedTurbulenceModel, AddedTurbulenceModel, "addedTurbulenceModel")
         self.addedTurbulenceModel = addedTurbulenceModel  # enable autocomplete
@@ -102,9 +102,9 @@ class DWMFlowSimulation():
             # emit old boundary particle
             for i, j in enumerate(self.boundary_particle_index):
                 if m[i]:
-                    if not self.particleSpeedModel.update_initial_speed:
+                    if not self.particleMotionModel.update_initial_speed:
                         # reset particle speed to initial speed
-                        self.particle_velocity_uvw[:, i, j] = self.particleSpeedModel.initial_speed(
+                        self.particle_velocity_uvw[:, i, j] = self.particleMotionModel.initial_speed(
                             self.windTurbines[i])
                     self.particle_profiles[i, j].emit()
 
@@ -119,11 +119,11 @@ class DWMFlowSimulation():
                     self.particle_profiles[i, j] = self.wakeDeficitModel.new_particle_deficit(
                         wt, self.particle_position_function(i, j))
                     # set new boundary particle speed (will update if update_initial_speed=True)
-                    self.particle_velocity_uvw[:, i, j] = self.particleSpeedModel.initial_speed(wt)
+                    self.particle_velocity_uvw[:, i, j] = self.particleMotionModel.initial_speed(wt)
 
         # propagate active particles
-        self.particle_velocity_uvw = self.particleSpeedModel(self.particle_positions_xyz, self.particle_velocity_uvw)
-        self.particle_positions_xyz += self.particle_velocity_uvw * self.dt
+        self.particle_positions_xyz, self.particle_velocity_uvw = self.particleMotionModel(
+            self.particle_positions_xyz, self.particle_velocity_uvw)
 
         # reset boundary particle position to windTurbine rotor positions
         self.particle_positions_xyz[:,
@@ -278,7 +278,6 @@ class DWMFlowSimulation():
             deficit_norm = get(ParticleDeficitProfile.get_profile_norm)
             R = self.windTurbines.diameter(i) / 2
             deficit_norm_gradient_norm = deficit_norm_gradient * R[:, na]
-
             rel_xiy = (np.array([np.full_like(y, x), y, z])[:, na] - self.windTurbines.rotor_position[:, i, na])
             add_turb_uvw = self.addedTurbulenceModel(*rel_xiy, deficit_norm, deficit_norm_gradient_norm)
             deficit_u = np.array([self.superpositionModel(at) for at in add_turb_uvw])
@@ -336,7 +335,7 @@ class DWMFlowSimulation():
                 fig.save(filename)
             else:  # pragma: no cover
                 try:
-                    assert get_ipython().__class__.__name__ == 'ZMQInteractiveShell'
+                    assert get_ipython().__class__.__name__ == 'ZMQInteractiveShell'  # @UndefinedVariable
                     fig = fig.animation.to_jshtml()
                 except (NameError, AssertionError):
                     fig.show()

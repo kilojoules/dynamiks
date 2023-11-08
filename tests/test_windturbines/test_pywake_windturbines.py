@@ -36,5 +36,15 @@ def test_plot_windturbines():
         plt.show()
 
 
+def test_yaw_tilt():
+    wt = PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
+                            windTurbine=V80())
+    wt.yaw = [10, 20, 30]
+    wt.tilt = [1, 2, 3]
+    npt.assert_array_equal(wt.yaw_tilt(), [[10., 20., 30.], [1., 2., 3.]])
+    npt.assert_array_equal(wt[0].yaw_tilt(), [[10.], [1.]])
+    npt.assert_array_equal(wt[1:].yaw_tilt(), [[20., 30.], [2., 3.]])
+
+
 if __name__ == '__main__':
     test_windturbines()

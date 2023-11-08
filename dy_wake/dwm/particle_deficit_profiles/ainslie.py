@@ -71,3 +71,8 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         assert np.unique(rel_x) == self.evolved_x_R  # Call get_profile first
         deficit_gradient_norm = np.interp(rel_y**2 + rel_z**2, self.r**2, self.dUdr)
         return deficit_gradient_norm / self.R
+
+    def deficit_norm_magnitude(self, rel_x):
+        if rel_x > self.evolved_x_R * self.R:
+            self._get_profile_norm(rel_x, rel_y=0, rel_z=0)
+        return self.u_scale(0, 0) * (1 - self.U.min())

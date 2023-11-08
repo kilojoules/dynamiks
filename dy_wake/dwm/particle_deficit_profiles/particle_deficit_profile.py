@@ -31,7 +31,7 @@ class ParticleDeficitProfile(ABC):
     def emit(self):
         self._initial_position = self.particle_position_function()
 
-    def u_scale(self, rel_y, rel_z):
+    def u_scale(self, rel_y=0, rel_z=0):
         return np.atleast_1d(self._u_scale)
 
     def get_rel_xyz(self, rel_y, rel_z):
@@ -55,6 +55,10 @@ class ParticleDeficitProfile(ABC):
         ""
 
     @abstractmethod
+    def deficit_norm_magnitude(self, rel_x):
+        ""
+
+    @abstractmethod
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         ""
 
@@ -68,3 +72,6 @@ class ParticleNoWakeProfile(ParticleDeficitProfile):
 
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         return np.zeros_like(rel_y)
+
+    def deficit_norm_magnitude(self, rel_x):
+        return np.zeros_like(rel_x)

@@ -8,7 +8,7 @@ from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeD
 from dy_wake.sites._site import TurbulenceFieldSite
 from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
-from dy_wake.dwm.particle_speed_models import ParticleSpeedModel
+from dy_wake.dwm.particle_motion_models import ParticleMotionModel
 
 
 tfp = os.path.abspath(os.path.dirname(dy_wake.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
@@ -18,7 +18,7 @@ npt = numpy.testing
 class DefaultDWMFlowSimulation(DWMFlowSimulation):
     def __init__(self, x=[0], y=[0], z=0, ws=10, ti=.1, site='mann', windTurbines=None,
                  wakeDeficitModel=None, addedTurbulenceModel=None, dt=1, fc=.1, d_particle=2, n_particles=10, step_handlers=[],
-                 particleSpeedModel=ParticleSpeedModel()):
+                 ParticleMotionModel=ParticleMotionModel()):
 
         if site == 'random':
             site = TurbulenceFieldSite(ws=10, ti=ti, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
@@ -37,4 +37,4 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
         DWMFlowSimulation.__init__(self, site, windTurbines, wakeDeficitModel, dt, fc, d_particle=d_particle,
                                    n_particles=n_particles, step_handlers=step_handlers,
                                    addedTurbulenceModel=addedTurbulenceModel,
-                                   particleSpeedModel=particleSpeedModel)
+                                   particleMotionModel=ParticleMotionModel)

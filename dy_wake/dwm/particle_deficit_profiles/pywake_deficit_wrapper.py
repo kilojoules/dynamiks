@@ -38,16 +38,17 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
     def __init__(self, generator, particle_position_function, kwargs, u_scale):
         ParticleDeficitProfile.__init__(self, generator, particle_position_function, u_scale)
         self.kwargs = kwargs
+        self.kwargs_generator_keys = (self.generator.deficitModel.args4deficit -
+                                      {'dw_ijlk', 'hcw_ijlk', 'z_ijlk', 'dh_ijlk', 'cw_ijlk'} - set(self.kwargs.keys()))
 
     def _get_profile_norm(self, rel_x, rel_y, rel_z):
 
-        kwargs = {'dw_ijlk': np.reshape(rel_x, (1, len(rel_x), 1, 1)),
-                  'hcw_ijlk': np.reshape(rel_y, (1, len(rel_y), 1, 1)),
-                  'z_ijlk': np.reshape(rel_z, (1, len(rel_z), 1, 1)) + self.kwargs['h_ilk'][:, na],
-                  'dh_ijlk': np.reshape(rel_z, (1, len(rel_z), 1, 1)),
-                  'cw_ijlk': np.reshape(np.sqrt(rel_z**2 + rel_y**2), (1, len(rel_z), 1, 1)),
+        kwargs = {'dw_ijlk': rel_x[na, :, na, na],
+                  'hcw_ijlk': rel_y[na, :, na, na],
+                  'z_ijlk': rel_z[na, :, na, na] + self.kwargs['h_ilk'][:, na],
+                  'dh_ijlk': rel_z[na, :, na, na],
+                  'cw_ijlk': np.sqrt(rel_z**2 + rel_y**2)[na, :, na, na],
                   ** self.kwargs}
-
         kwargs_generator = {
             'z_ijlk': lambda: np.reshape(rel_z, (1, len(rel_z), 1, 1)) + kwargs['h_ilk'][:, na],
             'cw_ijlk': lambda: np.reshape(np.sqrt(rel_z**2 + rel_y**2), (1, len(rel_z), 1, 1)),
@@ -55,10 +56,14 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
             'wake_radius_ijlk': lambda: self.generator.deficitModel.wake_radius(**kwargs)
         }
 
-        kwargs.update({k: kwargs_generator[k]() for k in self.generator.deficitModel.args4deficit - set(kwargs.keys())})
+        kwargs.update({k: kwargs_generator[k]() for k in self.kwargs_generator_keys})
 
         return self.generator.deficitModel.calc_deficit(**kwargs).reshape(rel_x.shape)
 
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         dx, dy = autograd(self._get_profile_norm, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)
         return np.sqrt(dx**2 + dy**2)
+
+    def deficit_norm_magnitude(self, rel_x):
+        return self._get_profile_norm(np.atleast_1d(rel_x), np.array(
+            [0]), np.array([0])) * self.u_scale(rel_y=0, rel_z=0)

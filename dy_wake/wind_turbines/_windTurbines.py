@@ -46,6 +46,10 @@ class WindTurbines(ABC):
     def axisymetric_induction(self, idx=slice(None)):
         ""
 
+    @abstractmethod
+    def yaw_tilt(self):
+        ""
+
     def plot_xy(self, ax=None):
         ax = ax or plt.gca()
         x, y = self.position[:2]

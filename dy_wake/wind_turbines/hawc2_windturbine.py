@@ -41,8 +41,8 @@ class HAWC2WindTurbines(WindTurbines):
 
     @property
     def rotor_position(self):
-        x, y, z = [np.atleast_1d(v) for v in np.transpose(self.h2.get_rotor_position())]
-        return np.array([y, x, -z]) + self.position
+        xyz = [np.atleast_1d(v) for v in np.transpose(self.h2.get_rotor_position())]
+        return hawc2gl_to_uvw(xyz, axis=0) + self.position
 
     def hub_height(self, idx=slice(None)):
         return -np.atleast_2d(self.h2[idx].get_rotor_position())[:, 2]
@@ -102,6 +102,9 @@ class HAWC2WindTurbines(WindTurbines):
         induc = self.h2[idx].get_induction_axisymmetric()
         induc[-1] = 0
         return np.interp(r, h2_r / R, induc)[..., na]
+
+    def yaw_tilt(self, idx=slice(None)):
+        return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T.tolist()
 
 
 class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
@@ -164,6 +167,7 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
             print('set new wind field')
             for i, (grid, box_offset_x) in enumerate(self.get_grid(site)):
                 uvw = flowSimulation.get_windspeed_grid(grid, include_wakes=True, exclude_wake_from=[i])
+                # da = xr.DataArray(uvw,dims=['uvw', 'x','y','z'], coords={'uvw':['u','v','w'], 'x':grid.x, 'y':grid.y,'z':grid.z})
                 self.h2[i].set_windfield(uvw, box_offset_x=box_offset_x)
             self.last_windfield_update = time
         self.h2.run(time)
