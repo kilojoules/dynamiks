@@ -1,7 +1,7 @@
-from dy_wake.wind_turbines.axisymetric_induction import InductionMatch
+from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
 import matplotlib.pyplot as plt
 import numpy as np
-from dy_wake.utils.test_utils import npt
+from dynamiks.utils.test_utils import npt
 
 
 def test_InductionMatch():

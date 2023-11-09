@@ -1,15 +1,15 @@
 from py_wake.deficit_models.gaussian import NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
 
-from dy_wake.dwm.flow_simulation import DWMFlowSimulation
-from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dy_wake.sites._site import TurbulenceFieldSite
-from dy_wake.sites.turbulence_fields import MannTurbulenceField
-from dy_wake.utils.test_utils import tfp, DefaultDWMFlowSimulation
-from dy_wake.views import XYView, XZView, YView, YZView, XView
-from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1DVisualizer
-from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer
-from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
+from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites.turbulence_fields import MannTurbulenceField
+from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation
+from dynamiks.views import XYView, XZView, YView, YZView, XView
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1DVisualizer
+from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleProfileVisualizer
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import pytest
 from pathlib import Path

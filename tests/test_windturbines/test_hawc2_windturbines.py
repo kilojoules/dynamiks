@@ -1,12 +1,12 @@
 from tqdm import tqdm
 
-from dy_wake.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 
-from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dy_wake.sites._site import TurbulenceFieldSite
-from dy_wake.sites.turbulence_fields import MannTurbulenceField
-from dy_wake.utils.test_utils import npt, tfp
-from dy_wake.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_to_uvw, HAWC2FreeWindWindTurbines
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites.turbulence_fields import MannTurbulenceField
+from dynamiks.utils.test_utils import npt, tfp
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_to_uvw, HAWC2FreeWindWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit

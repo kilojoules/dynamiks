@@ -7,7 +7,7 @@ stages:
   - deploy
 
 # ===== TEST Dywake ubuntu =====
-test_DyWake:  # name the job what we like
+test_Dynamiks:  # name the job what we like
   image: continuumio/anaconda3
   stage:  # build, test, deploy defined by default [2]
     test
@@ -30,15 +30,15 @@ check_code_style:  # name the job what we like
     test
   script:
   - pip install -e . --user
-  - pycodestyle --ignore=E501,W504,E741 dy_wake
+  - pycodestyle --ignore=E501,W504,E741 dynamiks
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
   rules:
   - if: $CI_COMMIT_BRANCH == "master"
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-# ===== TEST DyWake on Windows =====
-test_DyWake_windows:  # name the job what we like
+# ===== TEST Dynamiks on Windows with plots =====
+test_Dynamiks_windows:  # name the job what we like
   stage:  # build, test, deploy defined by default [2]
     test
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
@@ -50,7 +50,7 @@ test_DyWake_windows:  # name the job what we like
   - pip install hipersim --upgrade
   - pip install -e .[test] --no-deps
   - python -c "from h2lib_tests.utils import install_license; install_license()"
-  - pytest --cov-report term-missing:skip-covered --cov=dy_wake --cov-config .coveragerc
+  - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc
   tags:  # tag for shared runner on windows machine
   - ANMH_old
   rules:

@@ -1,12 +1,12 @@
-from dy_wake.utils.data_dumper import DataDumper
+from dynamiks.utils.data_dumper import DataDumper
 import matplotlib.pyplot as plt
 from py_wake.utils.plotting import setup_plot
-from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
-from dy_wake.views import Grid3D
+from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
+from dynamiks.views import Grid3D
 import xarray as xr
 import numpy as np
 import pytest
-from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
+from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 
 
 def test_windspeed_and_production():

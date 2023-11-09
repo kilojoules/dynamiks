@@ -1,9 +1,9 @@
-from dy_wake.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence
-from dy_wake.utils.test_utils import DefaultDWMFlowSimulation, npt
-from dy_wake.views import XYView, YView
+from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence
+from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
+from dynamiks.views import XYView, YView
 import numpy as np
-from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
-from dy_wake.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
+from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
+from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
 import pytest
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -65,7 +65,7 @@ def test_IsotropicMannTurbulence_ainslie():
     try:
         import jDWM
         from jDWM import EddyViscosityModel
-        from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
     except ModuleNotFoundError:
         pytest.xfail('jDWM not found')
     D = 80

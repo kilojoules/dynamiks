@@ -1,5 +1,5 @@
-from dy_wake.sites.turbulence_fields import MannTurbulenceField
-from dy_wake.utils.test_utils import tfp
+from dynamiks.sites.turbulence_fields import MannTurbulenceField
+from dynamiks.utils.test_utils import tfp
 import hipersim
 
 if __name__ == '__main__':

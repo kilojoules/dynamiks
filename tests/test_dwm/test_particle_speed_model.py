@@ -1,7 +1,7 @@
-from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dy_wake.dwm.particle_motion_models import ParticleMotionModel, HillVortexParticleMotion
-from dy_wake.utils.test_utils import DefaultDWMFlowSimulation, npt
-from dy_wake.views import XYView
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel, HillVortexParticleMotion
+from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
+from dynamiks.views import XYView
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit
@@ -51,7 +51,7 @@ def test_deflection_pywake_deficit():
 def test_deflection_ainslie_deficit():
     try:
         import jDWM
-        from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
     except ModuleNotFoundError:
         pytest.xfail('jDWM not installed')
 

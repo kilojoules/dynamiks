@@ -3,16 +3,16 @@ import warnings
 from numpy import newaxis as na
 from tqdm import tqdm
 
-from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
-from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, ParticleDeficitProfile
-from dy_wake.dwm.particle_motion_models import ParticleMotionModel
-from dy_wake.views import XYView, Points
-from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer, Flow
-from dy_wake.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
+from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, ParticleDeficitProfile
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel
+from dynamiks.views import XYView, Points
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow
+from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
 import numpy as np
 import xarray as xr
 import time
-from dy_wake.dwm import step_handlers
+from dynamiks.dwm import step_handlers
 from py_wake.superposition_models import LinearSum
 from py_wake.utils.grid_interpolator import GridInterpolator
 from py_wake.utils.model_utils import check_model
@@ -293,9 +293,10 @@ class DWMFlowSimulation():
 
     def _visualization_step_handlers(self, ax, xlim=None, ylim=None,
                                      view=None,
-                                     flowVisualizer=Flow2DVisualizer(flow2d=Flow(uvw='v', include_wakes=True)),
-                                     particleVisualizer=ParticleVisualizer()):
-
+                                     flowVisualizer=None,
+                                     particleVisualizer=None):
+        flowVisualizer = flowVisualizer or Flow2DVisualizer(flow2d=Flow(uvw='v', include_wakes=True))
+        particleVisualizer = particleVisualizer or ParticleVisualizer()
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
         flowVisualizer.initialize(view, ax)
 
@@ -308,8 +309,10 @@ class DWMFlowSimulation():
         return step_handlers
 
     def visualize(self, time_stop, dt=None, xlim=None, ylim=None, view=None,
-                  flowVisualizer=Flow2DVisualizer(),
-                  particleVisualizer=ParticleVisualizer(), **fig_kw):
+                  flowVisualizer=None,
+                  particleVisualizer=None, **fig_kw):
+        flowVisualizer = flowVisualizer or Flow2DVisualizer()
+        particleVisualizer = particleVisualizer or ParticleVisualizer()
         fig = InteractiveFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
                                                           view=view, flowVisualizer=flowVisualizer,
@@ -326,7 +329,9 @@ class DWMFlowSimulation():
         return fig
 
     def animate(self, time_stop, filename=None, xlim=None, ylim=None,
-                view=None, flowVisualizer=Flow2DVisualizer(), particleVisualizer=ParticleVisualizer(), **fig_kw):
+                view=None, flowVisualizer=None, particleVisualizer=None, **fig_kw):
+        flowVisualizer = flowVisualizer or Flow2DVisualizer()
+        particleVisualizer = particleVisualizer or ParticleVisualizer()
         fig = AnimationFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
                                                           view=view, flowVisualizer=flowVisualizer,

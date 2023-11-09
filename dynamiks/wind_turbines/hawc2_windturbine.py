@@ -2,9 +2,9 @@ import numpy as np
 from h2lib._h2lib import MultiH2Lib
 from wetb.hawc2.htc_file import HTCFile
 import os
-from dy_wake.wind_turbines._windTurbines import WindTurbines
+from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
-from dy_wake.views import Grid3D
+from dynamiks.views import Grid3D
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):

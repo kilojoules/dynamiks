@@ -1,4 +1,4 @@
-from dy_wake.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
     ParticleDeficitProfile
 from py_wake import np
 from py_wake.utils.model_utils import check_model

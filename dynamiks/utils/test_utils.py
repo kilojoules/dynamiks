@@ -1,17 +1,17 @@
 import os
 import numpy
-import dy_wake
+import dynamiks
 from py_wake.deficit_models.gaussian import NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dy_wake.dwm.flow_simulation import DWMFlowSimulation
-from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dy_wake.sites._site import TurbulenceFieldSite
-from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
-from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
-from dy_wake.dwm.particle_motion_models import ParticleMotionModel
+from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 
 
-tfp = os.path.abspath(os.path.dirname(dy_wake.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
+tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
 npt = numpy.testing
 
 

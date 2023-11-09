@@ -1,20 +1,20 @@
-from dy_wake.utils.data_dumper import DataDumper
-from dy_wake.visualizers.visualizer_utils import ParticleProfileVisualizer,\
+from dynamiks.utils.data_dumper import DataDumper
+from dynamiks.visualizers.visualizer_utils import ParticleProfileVisualizer,\
     AxesInitializer, InteractiveFigure
-from dy_wake.dwm.flow_simulation import DWMFlowSimulation
-from dy_wake.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dy_wake.sites._site import TurbulenceFieldSite
-from dy_wake.sites.turbulence_fields import RandomTurbulence
-from dy_wake.wind_turbines.pywake_windturbines import PyWakeWindTurbines
+from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites.turbulence_fields import RandomTurbulence
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.fuga import FugaDeficit
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dy_wake.views import XYView, YView
-from dy_wake.utils.test_utils import npt, DefaultDWMFlowSimulation
-from dy_wake.visualizers.flow_visualizers import Flow1DVisualizer
-from dy_wake.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
+from dynamiks.views import XYView, YView
+from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
+from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
+from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
 
 
@@ -97,7 +97,7 @@ def test_profiles():
     try:
         import jDWM
         from jDWM import EddyViscosityModel
-        from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
         deficit_generator_lst.append(
             ('ainslie', jDWMAinslieGenerator(),
              [0.0, 0.0, 0.0, 0.0, 0.06, 1.13, 3.82, 6.2, 6.32, 4.01, 1.02, 0.23, 2.0, 4.22, 3.72, 2.25, 3.77, 4.19, 1.92, 0.18]))
@@ -132,7 +132,7 @@ def test_ainslie():
     except ModuleNotFoundError:
         pytest.xfail("jDWM not present")
     from jDWM import EddyViscosityModel
-    from dy_wake.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+    from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 
     fs = DefaultDWMFlowSimulation(
         x=[0, 400], y=[0, 0],

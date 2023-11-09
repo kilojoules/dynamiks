@@ -1,7 +1,7 @@
 from abc import ABC
 import numpy as np
 from numpy import newaxis as na
-from dy_wake.views import Grid3D, Points
+from dynamiks.views import Grid3D, Points
 
 
 class Site(ABC):

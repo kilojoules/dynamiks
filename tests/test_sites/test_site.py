@@ -1,10 +1,10 @@
 import pytest
 
-from dy_wake.sites._site import TurbulenceFieldSite, Site
-from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
-from dy_wake.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
-from dy_wake.views import XYView, YZView
-from dy_wake.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.sites._site import TurbulenceFieldSite, Site
+from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
+from dynamiks.views import XYView, YZView
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 import matplotlib.pyplot as plt
 import numpy as np
 

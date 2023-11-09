@@ -1,12 +1,12 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from dy_wake.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
+from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 import pytest
 from numpy import newaxis as na
-from dy_wake.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
-from dy_wake.sites._site import TurbulenceFieldSite
-from dy_wake.views import Grid3D
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.views import Grid3D
 from py_wake.utils.grid_interpolator import GridInterpolator
 
 
