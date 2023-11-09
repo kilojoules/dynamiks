@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod, abstractstaticmethod
+from abc import ABC
 import numpy as np
 from numpy import newaxis as na
 from dy_wake.views import Grid3D, Points
@@ -26,24 +26,23 @@ class TurbulenceFieldSite(Site):
     def get_windspeed_grid(self, grid, time=None):
         if time is None:
             time = self.time
-        if isinstance(grid, Grid3D):
-            if grid.int_slices:
-                def get_slice(s, N):
-                    if isinstance(s, slice):
-                        return s
-                    else:
-                        return s % N
-                x_slice, y_slice, z_slice = [get_slice(s, N)
-                                             for s, N in zip(grid.slices, self.turbulenceField.uvw.shape[1:])]
-                uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].copy()
+        if isinstance(grid, Grid3D) or (grid.adaptive and hasattr(self.turbulenceField, 'get_axes')):
+            def slice_repeat(s, N):
+                if isinstance(s, np.ndarray):
+                    s = s % N
+                return s
+
+            if isinstance(grid, Grid3D):
+                slices = grid.slices
             else:
-                uvw = self.turbulenceField.uvw[:, grid.x_slice, grid.y_slice, grid.z_slice].copy()
+                slices = grid.get_slices(*self.turbulenceField.get_axes(time))
+            x_slice, y_slice, z_slice = [slice_repeat(s, N)
+                                         for s, N in zip(slices, self.turbulenceField.uvw.shape[1:])]
+
+            uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].copy()
+
         elif isinstance(grid, Points):
             uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
-        elif grid.adaptive and hasattr(self.turbulenceField, 'get_axes'):
-            x, y, z = self.turbulenceField.get_axes(time)
-            x_slice, y_slice, z_slice = grid.get_slices(x, y, z)
-            uvw = self.turbulenceField.uvw[:, x_slice, y_slice, z_slice].copy()
         else:
             x, y, z = grid.x, grid.y, grid.z
             if any([v is None for v in [x, y, z]]):

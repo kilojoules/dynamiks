@@ -112,7 +112,6 @@ class DWMFlowSimulation():
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
 
             # reset new boundary particle
-            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
             for i, j in enumerate(self.boundary_particle_index):
                 if m[i]:
                     wt = self.windTurbines[i]
@@ -120,6 +119,7 @@ class DWMFlowSimulation():
                         wt, self.particle_position_function(i, j))
                     # set new boundary particle speed (will update if update_initial_speed=True)
                     self.particle_velocity_uvw[:, i, j] = self.particleMotionModel.initial_speed(wt)
+            self.particle_positions_xyz[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
 
         # propagate active particles
         self.particle_positions_xyz, self.particle_velocity_uvw = self.particleMotionModel(
@@ -173,7 +173,7 @@ class DWMFlowSimulation():
         x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
         assert np.shape(x) == np.shape(y) == np.shape(z)
         deficit = np.zeros((3,) + x.shape, dtype=float)
-        i = [i for i in np.arange(self.n_wt) if i not in exclude_wake_from]
+        i = np.array([i for i in np.arange(self.n_wt) if i not in exclude_wake_from])
         if len(i):
             for x_ in np.unique(x):
                 m = x == x_
@@ -248,12 +248,21 @@ class DWMFlowSimulation():
         x = float(x)
         assert len(y) == len(z)
 
-        # find position of the particle before (emitted from each wt)
+        # for each wt, find index of the particle before and after x
         px = self.particle_positions_xyz[0, i]
+        # index of most downstream particle (particles downstream of x are set far upstream)
         i0 = np.argmax(px - (px > x) * 1e10, 1)
-        x0, y0, z0 = self.particle_positions_xyz[:, i, i0]
-        # find position of the particle after (emitted from each wt)
         i1 = np.argmin(px + (px < x) * 1e10, 1)
+
+        # exclude wt if first particle is downstream of x or last particle is upstream of x
+        i_ = np.arange(len(i))
+        m = (px[i_, i0] <= x) & (px[i_, i1] >= x)
+        if np.any(m):
+            i = i[m]
+            i0, i1 = i0[m], i1[m]
+        else:
+            return np.zeros((3, len(y)))
+        x0, y0, z0 = self.particle_positions_xyz[:, i, i0]
         x1, y1, z1 = self.particle_positions_xyz[:, i, i1]
         dx = x1 - x0
         with warnings.catch_warnings():
@@ -261,16 +270,12 @@ class DWMFlowSimulation():
             warnings.filterwarnings('ignore', r'invalid value encountered in divide')
             w0 = np.where(dx != 0, ((x1 - x) / dx), 1)[:, na]
 
-        out = ((x < px.min(1)) | (x > px.max(1)))[:, na]
-        w0[out] = 0
-        w1 = np.where(out, 0, 1 - w0)
-
         def get(particle_method):
             v0 = np.array([particle_method(p[i0_], y - y0_, z - z0_)
                            for p, i0_, y0_, z0_ in zip(self.particle_profiles[i], i0, y0, z0)])
             v1 = np.array([particle_method(p[i1_], y - y1_, z - z1_)
                            for p, i1_, y1_, z1_ in zip(self.particle_profiles[i], i1, y1, z1)])
-            return v0 * w0 + v1 * w1
+            return v0 * w0 + v1 * (1 - w0)
         deficit = get(ParticleDeficitProfile.get_profile)
 
         if self.addedTurbulenceModel:

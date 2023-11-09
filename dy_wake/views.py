@@ -31,6 +31,7 @@ class View2D():
         self.x = self.desired_x = x
         self.y = self.desired_y = y
         self.z = self.desired_z = z
+        self.int_slices = True
 
     @property
     def XY(self):
@@ -39,13 +40,16 @@ class View2D():
     def get_slices(self, x, y, z):
         def get_slice(actual, xyz):
             dactual = actual[1] - actual[0]
+
             desired = getattr(self, f'desired_{xyz}')
             if desired is None:
                 desired = actual
             ddesired = desired[1] - desired[0]
-            return slice(np.searchsorted(actual, desired.min()),
-                         np.searchsorted(actual, desired.max()) + 1,
-                         np.maximum(int(np.floor(ddesired / dactual)), 1))
+            actual[0]
+            return np.arange(int(np.floor((desired.min() - actual[0]) / dactual)),
+                             int(np.floor((desired.max() - actual[0]) / dactual) + 1),
+                             np.maximum(int(np.floor(ddesired / dactual)), 1)
+                             )
 
         slices = []
         for xyz, n in zip([x, y, z], 'xyz'):
@@ -53,9 +57,9 @@ class View2D():
                 slices.append(get_slice(xyz, n))
             else:
                 i = np.argmin(np.abs(xyz - getattr(self, n)))
-                slices.append(slice(i, i + 1))
+                slices.append(np.array([i]))
 
-        self.x, self.y, self.z = x[slices[0]], y[slices[1]], z[slices[2]]
+        self.x, self.y, self.z = [(x[1] - x[0]) * s + x[0] for x, s in zip([x, y, z], slices)]
         return slices
 
     def get_plot_windturbines(self, ax=None):
