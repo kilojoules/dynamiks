@@ -1,6 +1,6 @@
-# DyWake
+# Dynamiks
 
-Dynamic wind farm flow simulations
+Dynamic wind system simulator
 
 ## Installation
 ```
