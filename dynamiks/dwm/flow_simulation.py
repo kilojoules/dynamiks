@@ -293,26 +293,22 @@ class DWMFlowSimulation():
 
     def _visualization_step_handlers(self, ax, xlim=None, ylim=None,
                                      view=None,
-                                     flowVisualizer=None,
-                                     particleVisualizer=None):
-        flowVisualizer = flowVisualizer or Flow2DVisualizer(flow2d=Flow(uvw='v', include_wakes=True))
-        particleVisualizer = particleVisualizer or ParticleVisualizer()
+                                     flowVisualizer=Flow2DVisualizer(),
+                                     particleVisualizer=ParticleVisualizer):
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
         flowVisualizer.initialize(view, ax)
 
         step_handlers = [AxesInitializer(ax=ax, xlim=xlim, ylim=ylim, axis='scaled'), flowVisualizer,
                          view.get_plot_windturbines(ax)]
         if particleVisualizer:
-            particleVisualizer.initialize(ax)
+            particleVisualizer.initialize(view, ax)
             step_handlers.append(particleVisualizer)
 
         return step_handlers
 
     def visualize(self, time_stop, dt=None, xlim=None, ylim=None, view=None,
-                  flowVisualizer=None,
-                  particleVisualizer=None, **fig_kw):
-        flowVisualizer = flowVisualizer or Flow2DVisualizer()
-        particleVisualizer = particleVisualizer or ParticleVisualizer()
+                  flowVisualizer=Flow2DVisualizer(),
+                  particleVisualizer=ParticleVisualizer(), **fig_kw):
         fig = InteractiveFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
                                                           view=view, flowVisualizer=flowVisualizer,
@@ -329,9 +325,7 @@ class DWMFlowSimulation():
         return fig
 
     def animate(self, time_stop, filename=None, xlim=None, ylim=None,
-                view=None, flowVisualizer=None, particleVisualizer=None, **fig_kw):
-        flowVisualizer = flowVisualizer or Flow2DVisualizer()
-        particleVisualizer = particleVisualizer or ParticleVisualizer()
+                view=None, flowVisualizer=Flow2DVisualizer(), particleVisualizer=ParticleVisualizer(), **fig_kw):
         fig = AnimationFigure(**fig_kw)
         step_handlers = self._visualization_step_handlers(fig.gca(), xlim=xlim, ylim=ylim,
                                                           view=view, flowVisualizer=flowVisualizer,

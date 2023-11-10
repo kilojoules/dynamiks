@@ -27,7 +27,7 @@ class TurbulenceFieldSite(Site):
         if isinstance(self.shear, PyWakeShear):
             class LocalWind():
                 coords = {}
-            U = self.shear(localWind=LocalWind(), WS_ilk=U, h=xyz[2])[:, 0, 0]
+            U = self.shear(localWind=LocalWind(), WS_ilk=U, h=np.maximum(xyz[2], 0))[:, 0, 0]
         uvw[0] += U
         return uvw
 

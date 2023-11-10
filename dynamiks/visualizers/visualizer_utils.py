@@ -4,6 +4,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 import os
 from abc import abstractmethod, ABC
 from tqdm import tqdm
+from dynamiks.views import XYView
 
 
 class Figure():
@@ -117,13 +118,13 @@ class AxesInitializer():
 
 
 class ParticleVisualizer():
-    def __init__(self, deficit_profile=False, plane='xy'):
+    def __init__(self, deficit_profile=False):
         self.deficit_profile = deficit_profile
-        self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
-        self.xy_index = ['xyz'.index(c) for c in plane]
 
-    def initialize(self, ax):
-        self.ax = ax
+    def initialize(self, view, ax):
+        self.ax = ax or plt.gca()
+        self.xy_index = ['xyz'.index(c) for c in view.plane]
+        self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
 
     def __call__(self, flowSimulation):
 
@@ -146,6 +147,6 @@ class ParticleVisualizer():
 
 
 class ParticleProfileVisualizer(ParticleVisualizer):
-    def __init__(self, ax, plane='xy'):
-        ParticleVisualizer.__init__(self, deficit_profile=True, plane=plane)
-        self.initialize(ax)
+    def __init__(self, ax, view=XYView(z=0)):
+        ParticleVisualizer.__init__(self, deficit_profile=True)
+        self.initialize(view, ax)
