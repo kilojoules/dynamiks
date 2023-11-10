@@ -30,6 +30,7 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
             site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
         elif site == 'uniform':
             site = TurbulenceFieldSite(ws=10, ti=ti, turbulenceField=RandomTurbulence(ti=0, ws=ws))
+
         windTurbines = windTurbines or PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=V80())
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(
             deficitModel=NiayifarGaussianDeficit(use_effective_ws=True))

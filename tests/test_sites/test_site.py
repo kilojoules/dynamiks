@@ -3,10 +3,11 @@ import pytest
 from dynamiks.sites._site import TurbulenceFieldSite, Site
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
-from dynamiks.views import XYView, YZView
+from dynamiks.views import XYView, YZView, Grid3D, Points, XZView, ZView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 import matplotlib.pyplot as plt
 import numpy as np
+from py_wake.site.shear import PowerShear, LogShear
 
 
 def test_site():
@@ -68,3 +69,29 @@ def test_adaptive_incompatibility():
     fs.site.turbulenceField.z = np.arange(10)
     with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly when instantiating XYView or set adaptive to True'):
         Flow2DVisualizer(view=XYView(z=70, adaptive=False))(fs)
+
+
+@pytest.mark.parametrize('shear_cls,f', [(PowerShear, lambda z, U:(z / 100)**0.1 * U),
+                                         (LogShear, lambda z, U: np.log(z / .03) / np.log(100 / .03) * U)])
+def test_shear(shear_cls, f):
+    U = 10
+
+    mannturbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
+        transport_speed=U, offset=(-2500, -100, 20))
+    mannturbfield.scale_TI(ti=0, U=U)
+    for turbfield in [mannturbfield, RandomTurbulence(ti=0, ws=10)]:
+        site = TurbulenceFieldSite(ws=U, ti=0.1, turbulenceField=turbfield, shear=shear_cls())
+        if hasattr(turbfield, 'get_axes'):
+            z = turbfield.get_axes(0)[2]
+        else:
+            z = np.linspace(0, 100)
+        for grid in [ZView(0, 0, z, adaptive=False),
+                     Points(x=z * 0, y=z * 0, z=z),
+                     Grid3D(slice(1), slice(1), slice(None), axes=[[0], [0], z])
+                     ]:
+            uvw = site.get_windspeed_grid(grid)
+            if 0:
+                plt.plot(uvw[0], z)
+                plt.show()
+            npt.assert_array_almost_equal(uvw[0].squeeze(), f(z, U))

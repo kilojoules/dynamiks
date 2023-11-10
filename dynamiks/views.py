@@ -18,7 +18,6 @@ class Grid3D():
                 return s * dx + x0
 
         self.x, self.y, self.z = [get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])]
-        self.int_slices = any([not isinstance(s, slice) for s in self.slices])
 
 
 class View2D():
@@ -31,7 +30,6 @@ class View2D():
         self.x = self.desired_x = x
         self.y = self.desired_y = y
         self.z = self.desired_z = z
-        self.int_slices = True
 
     @property
     def XY(self):
@@ -87,6 +85,13 @@ class YView(View1D):
     plane = 'y'
 
     def __init__(self, x, z, y=None, adaptive=True):
+        View1D.__init__(self, x, y, z, adaptive)
+
+
+class ZView(View1D):
+    plane = 'Z'
+
+    def __init__(self, x, y, z=None, adaptive=True):
         View1D.__init__(self, x, y, z, adaptive)
 
 
