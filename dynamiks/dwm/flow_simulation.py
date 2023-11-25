@@ -138,11 +138,12 @@ class DWMFlowSimulation():
                     for sh in np.atleast_1d(step_handler):
                         sh(self)
             else:
-                # t = step_handler_time.get(step_handler, 0) - time.time()
-                step_handler(self)
-                # step_handler_time[step_handler] = t + time.time()
-            # if t > .3:
-            #    print(step_handler, t)
+                if hasattr(self, 'step_handler_time'):
+                    t = time.time()
+                    step_handler(self)
+                    self.step_handler_time[step_handler] = time.time() - t + self.step_handler_time.get(step_handler, 0)
+                else:
+                    step_handler(self)
 
     def add_step_handlers(self, step_handlers, t0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))

@@ -44,7 +44,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         self.dx = dx
         self.evolved_x_R = 0
         self.dUdr = U * 0
-        self.viscosity_model = self.generator.viscosity_model_cls(TI=TI).function
+        self.viscosity_model = self.generator.viscosity_model_cls(TI=TI)
 
     def evolve_profile(self, dx):
         self.evolved_x_R += dx

@@ -110,7 +110,7 @@ def test_profiles():
                                       step_handlers=step_handlers)
         fs.run(100)
 
-        deficit = fs.get_deficit_x(px, py, pz, i=np.arange(len(x)))
+        deficit = fs.get_deficit_x(px, py, pz, i=np.arange(len(x)))[0]
         if plot:
             plt.xlim([-100, 800])
             c = plt.plot(deficit * 10 + px, py, label=l)[0].get_color()

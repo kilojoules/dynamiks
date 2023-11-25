@@ -131,7 +131,8 @@ class ParticleVisualizer():
         fs = flowSimulation
         # index of first, x, and second, y, axis
 
-        for i, c in enumerate(self.colors[:fs.n_wt]):
+        for i in range(fs.n_wt):
+            c = self.colors[i % len(self.colors)]
             xy = fs.particle_positions_xyz[self.xy_index, i]
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):

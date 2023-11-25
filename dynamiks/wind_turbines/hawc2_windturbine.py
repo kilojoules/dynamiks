@@ -114,6 +114,16 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
                                    case_name=case_name, suppress_output=suppress_output)
         self.init_windfield(site, update_interval=windfield_update_interval)
 
+    def get_slice(self, ax, start, N):
+        x0, dx = ax[0], ax[1] - ax[0]
+        xi = int(np.floor((start - x0) / dx))
+
+        if xi < 0 or xi + N > len(ax):
+            # repeat box
+            return np.arange(xi, xi + N)
+        else:
+            return slice(xi, xi + N)
+
     def init_windfield(self, site, update_interval=5):
         self.update_interval = update_interval
         Xs, Ys, Zs = site.turbulenceField.get_axes(0)
@@ -124,14 +134,16 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         Lz[:] = Zs[-1] - Zs[0]  # full box
         self.x_offset = update_interval * site.ws + Lx / 2
         Lx = update_interval * site.ws + Lx
-        self.Nxyz = Nxyz = np.ceil([Lx, Ly, Lz] / dxyz + 1).astype(int)
+        self.Nxyz = Nxyz = np.ceil(np.round([Lx, Ly, Lz] / dxyz + 1, 6)).astype(int)
 
         y, z = self.position[1:]
         yi = np.maximum(np.searchsorted(Ys, y - Ly / 2) - 1, 0)
         zi = np.maximum(np.searchsorted(Zs, z - Lz / 2) - 1, 0)
         box_offset_yz = np.array([Ys[yi] - y, Zs[:1] - z])
         self.y_slice_lst = [slice(yi_, yi_ + Ny) for yi_, Ny in zip(yi, Nxyz[1])]
-        self.z_slice_lst = [slice(None) for zi_, Nz in zip(zi, Nxyz[2])]
+        self.y_slice_lst = [self.get_slice(Ys, start, N) for start, N in zip(y - Ly / 2, Nxyz[1])]
+        self.z_slice_lst = [slice(None)] * self.N
+
         self.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
                                box_offset_yz=box_offset_yz.T.tolist(), transport_speed=site.ws)
 
@@ -146,6 +158,7 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         for i, (x, x_offset, Nx, y_slice, z_slice) in enumerate(zip(self.position[0], self.x_offset, self.Nxyz[0],
                                                                     self.y_slice_lst, self.z_slice_lst)):
             axes = site.turbulenceField.get_axes(self.h2.get_time()[i])
+
             x_ax = axes[0]
             x0, dx = x_ax[0], x_ax[1] - x_ax[0]
             xi = int(np.floor((x - x_offset - x0) / dx))
@@ -155,6 +168,7 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
                 x_slice = np.arange(xi, xi + Nx)
             else:
                 x_slice = slice(xi, xi + Nx)
+            x_slice = self.get_slice(axes[0], x - x_offset, Nx)
             grid = Grid3D(x_slice, y_slice, z_slice, axes)
             box_offset_x = xi * dx + x0 - x
             grid_offset_lst.append((grid, box_offset_x))

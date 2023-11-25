@@ -7,6 +7,7 @@ import xarray as xr
 import numpy as np
 import pytest
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
+import time
 
 
 def test_windspeed_and_production():
@@ -18,18 +19,27 @@ def test_windspeed_and_production():
     power_dumper = DataDumper(data_dumper_function=lambda fs: [[fs.windTurbines.power(wt, wakes)
                                                                 for wakes in [False, True]] for wt in [0, 1, 2]],
                               coords={'wt': [0, 1, 2], 'wakes': [False, True]})
-    step_handlers = [ws_dumper, power_dumper]
+
+    def sleep_step_handler(fs):
+        time.sleep(0.1)
+
+    step_handlers = [ws_dumper, power_dumper, sleep_step_handler]
 
     fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], site='mann', step_handlers=step_handlers,
                                   addedTurbulenceModel=None)
 
+    fs.step_handler_time = {}
     fs.step()
     da = power_dumper.to_xarray()  # test to_xarray with only one time stamp
     assert da.shape == (1, 3, 2)
     # fs.visualize(100)
+
+    fs.run(10)
+    npt.assert_allclose(fs.step_handler_time[sleep_step_handler], fs.time * 0.1, atol=0.1)
+    fs.step_handlers.remove(sleep_step_handler)
+
     fs.run(101)
     fs.step()
-
     ws = ws_dumper.to_xarray()
     power = power_dumper.to_xarray() / 1000
     if 0:
