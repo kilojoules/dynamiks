@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from abc import ABC, abstractmethod
 import numpy as np
+from dynamiks.utils.geometry import get_xyz
 
 
 class WindTurbines(ABC):
@@ -17,6 +18,12 @@ class WindTurbines(ABC):
     @abstractmethod
     def hub_height(self, idx=slice(None)):
         ""
+
+    def rotor_positions_xyz(self, wind_direction):
+        return get_xyz(self.rotor_position, wind_direction)
+
+    def positions_xyz(self, wind_direction):
+        return get_xyz(self.position, wind_direction)
 
     def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         if not isinstance(idx, (int, np.integer)):
@@ -50,17 +57,17 @@ class WindTurbines(ABC):
     def yaw_tilt(self):
         ""
 
-    def plot_xy(self, ax=None):
+    def plot_xy(self, wind_direction, ax=None):
         ax = ax or plt.gca()
-        x, y = self.position[:2]
+        x, y = self.positions_xyz(wind_direction)[:2]
         WindTurbinesPW.plot_xy(self, x, y, types=self.types, wd=270, ax=ax)
 
-    def plot_xz(self, ax=None):
+    def plot_xz(self, wind_direction, ax=None):
         ax = ax or plt.gca()
-        x, _, z = self.position
+        x, _, z = self.positions_xyz(wind_direction)
         WindTurbinesPW.plot_yz(self, x, z, types=self.types, wd=180, ax=ax)
 
-    def plot_yz(self, ax=None):
+    def plot_yz(self, wind_direction, ax=None):
         ax = ax or plt.gca()
-        _, y, z = self.position
+        _, y, z = self.positions_xyz(wind_direction)
         WindTurbinesPW.plot_yz(self, y, z, types=self.types, wd=270, ax=ax)

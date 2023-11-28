@@ -16,7 +16,7 @@ npt = numpy.testing
 
 
 class DefaultDWMFlowSimulation(DWMFlowSimulation):
-    def __init__(self, x=[0], y=[0], z=0, ws=10, ti=.1, site='mann', windTurbines=None,
+    def __init__(self, x=[0], y=[0], z=0, ws=10, ti=.1, wd=270, site='mann', windTurbines=None,
                  wakeDeficitModel=None, addedTurbulenceModel=None, dt=1, fc=.1, d_particle=2, n_particles=10, step_handlers=[],
                  ParticleMotionModel=ParticleMotionModel()):
 
@@ -35,7 +35,7 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(
             deficitModel=NiayifarGaussianDeficit(use_effective_ws=True))
 
-        DWMFlowSimulation.__init__(self, site, windTurbines, wakeDeficitModel, dt, fc, d_particle=d_particle,
+        DWMFlowSimulation.__init__(self, site, windTurbines, wakeDeficitModel, dt, fc, wd, d_particle=d_particle,
                                    n_particles=n_particles, step_handlers=step_handlers,
                                    addedTurbulenceModel=addedTurbulenceModel,
                                    particleMotionModel=ParticleMotionModel)

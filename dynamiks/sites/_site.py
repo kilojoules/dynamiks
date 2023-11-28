@@ -34,7 +34,10 @@ class TurbulenceFieldSite(Site):
     def get_windspeed_grid(self, grid, time=None):
         if time is None:
             time = self.time
-        if (isinstance(grid, Grid3D) or grid.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
+        if isinstance(grid, Points):
+            xyz = grid.x, grid.y, grid.z
+            uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
+        elif (isinstance(grid, Grid3D) or grid.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
             def slice_repeat(s, N):
                 if isinstance(s, np.ndarray):
                     s = s % N
@@ -48,9 +51,6 @@ class TurbulenceFieldSite(Site):
             x_slice, y_slice, z_slice = [slice_repeat(s, N) for s, N in zip(slices, shape)]
             xyz = np.meshgrid(grid.x, grid.y, grid.z, indexing='ij')
             uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].copy()
-        elif isinstance(grid, Points):
-            xyz = grid.x, grid.y, grid.z
-            uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
         else:
             x, y, z = grid.x, grid.y, grid.z
             if any([v is None for v in [x, y, z]]):

@@ -6,7 +6,7 @@ from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt
-from dynamiks.views import XYView, View1D
+from dynamiks.views import XYView, View1D, XView
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
@@ -49,7 +49,7 @@ def test_superposition(superpositionModel, res, u_ref):
         fs.run(15)
 
     npt.assert_allclose(data_dumper.data[-1], res, rtol=0.001)
-    u = fs.get_windspeed_grid(View1D(x=np.arange(0, 80, 10), y=0, z=50, adaptive=False),
+    u = fs.get_windspeed_grid(XView(x=np.arange(0, 80, 10), y=0, z=50, adaptive=False),
                               include_wakes=True)[0].squeeze()
     # print(np.round(u,2).tolist())
     npt.assert_array_almost_equal(u, u_ref, 2)

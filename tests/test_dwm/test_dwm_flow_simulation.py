@@ -90,3 +90,11 @@ def test_windspeed_grid(addedTurbulenceModel):
             xp, yp, zp = grid.x[0], grid.y[0], grid.z[0]
             ref_uvw = fs.get_windspeed(xp, yp, zp, include_wakes=True, exclude_wake_from=exclude_wake_from)
             npt.assert_array_almost_equal(ref_uvw[:, 0], uvw.interp(x=xp, y=yp, z=zp))
+
+
+@pytest.mark.parametrize('wd,ref_xy', [(270, [(100, 0), (0, 100)]),
+                                       (0, [(0, -100), (100, 0)]),
+                                       (240, [(86.60, 50), (-50, 86.60)])])
+def test_wind_direction(wd, ref_xy):
+    fs = DefaultDWMFlowSimulation(x=[100, 0], y=[0, 100], wd=wd)
+    npt.assert_array_almost_equal(fs.rotor_positions[:2, :], ref_xy, 2)

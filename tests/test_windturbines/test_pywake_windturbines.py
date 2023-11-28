@@ -29,9 +29,9 @@ def test_plot_windturbines():
     wt = PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
                             windTurbine=wt_lst, types=[0, 1, 0])
     axes = plt.subplots(3, 1)[1]
-    wt.plot_xy(axes[0])
-    wt.plot_xz(axes[1])
-    wt.plot_yz(axes[2])
+    wt.plot_xy(270, axes[0])
+    wt.plot_xz(270, axes[1])
+    wt.plot_yz(270, axes[2])
     if 0:
         plt.show()
 

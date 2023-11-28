@@ -4,44 +4,62 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 import os
 from abc import abstractmethod, ABC
 from tqdm import tqdm
-from dynamiks.views import XYView
+from dynamiks.views import XYView, EastNorthView
+from dynamiks.utils.geometry import get_east_north_height
+from matplotlib.figure import Figure
+
+# [plt.plot([])[0].get_color() for _ in range(10)]
+color_lst = [
+    '#1f77b4',
+    '#ff7f0e',
+    '#2ca02c',
+    '#d62728',
+    '#9467bd',
+    '#8c564b',
+    '#e377c2',
+    '#7f7f7f',
+    '#bcbd22',
+    '#17becf']
 
 
-class Figure():
-    def __init__(self, **fig_kw):
-        self.fig_kw = fig_kw
+# class Figure():
+#     def __init__(self, **fig_kw):
+#         self.fig_kw = fig_kw
+#
+#     @property
+#     def figure(self):
+#         if not hasattr(self, '_figure'):
+#             self._figure = plt.figure(**self.fig_kw)
+#         return self._figure
+#
+#     @property
+#     def axes(self):
+#         return self.figure.axes
+#
+#     def __getattr__(self, name):
+#         try:
+#             return object.__getattr__(self, name)
+#         except AttributeError:
+#             if name == '_figure':
+#                 raise
+#             return getattr(self.figure, name)
+#
+#     def subplots(self, nrows=1, ncols=1, **fig_kw):
+#         if hasattr(self, '_figure'):
+#             plt.close(self._figure)
+#         self._figure, axes = plt.subplots(nrows=nrows, ncols=ncols, **fig_kw)
+#         return self._figure, axes
+#
+#         ""
 
-    @property
-    def figure(self):
-        if not hasattr(self, '_figure'):
-            self._figure = plt.figure(**self.fig_kw)
-        return self._figure
 
-    @property
-    def axes(self):
-        return self.figure.axes
-
-    def __getattr__(self, name):
-        try:
-            return object.__getattr__(self, name)
-        except AttributeError:
-            if name == '_figure':
-                raise
-            return getattr(self.figure, name)
-
-    def subplots(self, nrows=1, ncols=1, **fig_kw):
-        if hasattr(self, '_figure'):
-            plt.close(self._figure)
-        self._figure, axes = plt.subplots(nrows=nrows, ncols=ncols, **fig_kw)
-        return self._figure, axes
-
-        ""
-
-
-class AnimationFigure(Figure):
-    def __init__(self, **fig_kw):
+class AnimationFigure():
+    def __init__(self, fig=None, **fig_kw):
         plt.ioff()
-        Figure.__init__(self, **fig_kw)
+        self.fig = fig or plt.figure(**fig_kw)
+        self.gca = self.fig.gca
+        self.subplots = self.fig.subplots
+        self.clf = self.fig.clf
 
     def animate(self, flowSimulation, frames=100, interval=10, repeat=False):
         pbar = tqdm(total=frames)
@@ -51,7 +69,7 @@ class AnimationFigure(Figure):
                 pbar.update()
             flowSimulation.step()
 
-        self.animation = FuncAnimation(self.figure, step, frames=frames,
+        self.animation = FuncAnimation(self.fig, step, frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
         return self.animation
 
@@ -70,18 +88,21 @@ class AnimationFigure(Figure):
         plt.show()  # pragma: no cover
 
 
-class InteractiveFigure(Figure):
-    def __init__(self, **fig_kw):
+class InteractiveFigure():
+    def __init__(self, fig=None, **fig_kw):
         plt.ion()
-        Figure.__init__(self, **fig_kw)
+        self.fig = fig or plt.figure(**fig_kw)
+        self.gca = self.fig.gca
+        self.subplots = self.fig.subplots
+        self.clf = self.fig.clf
 
     def __call__(self, flowSimulation):
-        for ax in self.axes:
-            if ax.get_xlim() == ax.get_ylim() == (-0.05500000000000001, 0.05500000000000001):
-                ax.axis('scaled')
+        # for ax in self.fig.axes:
+        #     if ax.get_xlim() == ax.get_ylim() == (-0.05500000000000001, 0.05500000000000001):
+        #         ax.axis('scaled')
 
-        self.figure.canvas.draw()
-        self.figure.canvas.flush_events()
+        self.fig.canvas.draw()
+        self.fig.canvas.flush_events()
 
 
 class AxesInitializer():
@@ -118,36 +139,33 @@ class AxesInitializer():
 
 
 class ParticleVisualizer():
-    def __init__(self, deficit_profile=False):
+    def __init__(self, deficit_profile=False, view=None):
         self.deficit_profile = deficit_profile
+        if view:
+            self.initialize(view)
 
-    def initialize(self, view, ax):
-        self.ax = ax or plt.gca()
+    def initialize(self, view):
         self.xy_index = ['xyz'.index(c) for c in view.plane]
-        self.colors = [plt.plot([])[0].get_color() for _ in range(10)]
+        self.view = view
 
     def __call__(self, flowSimulation):
 
         fs = flowSimulation
         # index of first, x, and second, y, axis
-
+        ax = self.view.ax
         for i in range(fs.n_wt):
-            c = self.colors[i % len(self.colors)]
+            c = color_lst[i % len(color_lst)]
             xy = fs.particle_positions_xyz[self.xy_index, i]
+            if isinstance(self.view, EastNorthView):
+                xy = get_east_north_height([xy[0], xy[1], xy[0] * 0], fs.wind_direction)[:2]
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
                     # TODO: 5x max(R)???
                     hcw = np.linspace(-5 * 40, 5 * 40)
                     deficit = fs.particle_profiles[i, j].get_profile(hcw, 0)
 
-                    self.ax.plot(x + deficit * 10, y + hcw, color=c)
+                    ax.plot(x + deficit * 10, y + hcw, color=c)
 
             x, y = xy[:, np.argsort(xy[0])]
 
-            self.ax.plot(x, y, '.-', color=c)
-
-
-class ParticleProfileVisualizer(ParticleVisualizer):
-    def __init__(self, ax, view=XYView(z=0)):
-        ParticleVisualizer.__init__(self, deficit_profile=True)
-        self.initialize(view, ax)
+            ax.plot(x, y, '.-', color=c)

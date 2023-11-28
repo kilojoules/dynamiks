@@ -1,5 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
+from dynamiks.utils.geometry import get_east_north_height
 
 
 class Grid3D():
@@ -22,17 +24,27 @@ class Grid3D():
 
 class View2D():
 
-    def __init__(self, x, y, z, adaptive):
-        self.adaptive = adaptive
+    def __init__(self, x, y, z, adaptive, ax, xlim, ylim):
         if any([v is None for v in [x, y, z]]) and not adaptive:
             raise TypeError(
                 f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
         self.x = self.desired_x = x
         self.y = self.desired_y = y
         self.z = self.desired_z = z
+        self.adaptive = adaptive
+        self._ax = ax
+        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
+        self.ylim = ylim or (getattr(self, self.plane[1]) is not None and getattr(self, self.plane[1])[[0, -1]])
 
     @property
-    def XY(self):
+    def ax(self):
+        return self._ax or plt.gca()
+
+    @ax.setter
+    def ax(self, value):
+        self._ax = value
+
+    def XY(self, _):
         return np.meshgrid(*[getattr(self, n) for n in self.plane])
 
     def get_slices(self, x, y, z):
@@ -60,12 +72,19 @@ class View2D():
         self.x, self.y, self.z = [(x[1] - x[0]) * s + x[0] for x, s in zip([x, y, z], slices)]
         return slices
 
-    def get_plot_windturbines(self, ax=None):
-
-        return lambda fs, ax=ax: self.plot_windturbines(fs, ax)
+    def get_plot_windturbines(self):
+        return lambda fs: self.plot_windturbines(fs)
 
 
 class View1D(View2D):
+    def __init__(self, x, y, z, adaptive, ax, xlim):
+        self.x = self.desired_x = x
+        self.y = self.desired_y = y
+        self.z = self.desired_z = z
+        self.adaptive = adaptive
+        self._ax = ax
+        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
+
     @property
     def X(self):
         return getattr(self, self.plane)
@@ -77,59 +96,83 @@ class View1D(View2D):
 class XView(View1D):
     plane = 'x'
 
-    def __init__(self, y, z, x=None, adaptive=True):
-        View1D.__init__(self, x, y, z, adaptive)
+    def __init__(self, y, z, x=None, adaptive=True, ax=None, xlim=None):
+        View1D.__init__(self, x, y, z, adaptive, ax, xlim)
 
 
 class YView(View1D):
     plane = 'y'
 
-    def __init__(self, x, z, y=None, adaptive=True):
-        View1D.__init__(self, x, y, z, adaptive)
+    def __init__(self, x, z, y=None, adaptive=True, ax=None, ylim=None):
+        View1D.__init__(self, x, y, z, adaptive, ax, ylim)
 
 
 class ZView(View1D):
-    plane = 'Z'
+    plane = 'z'
 
-    def __init__(self, x, y, z=None, adaptive=True):
-        View1D.__init__(self, x, y, z, adaptive)
+    def __init__(self, x, y, z=None, adaptive=True, ax=None, zlim=None):
+        View1D.__init__(self, x, y, z, adaptive, ax, zlim)
 
 
 class XYView(View2D):
     plane = 'xy'
 
-    def __init__(self, z, x=None, y=None, adaptive=True):
-        View2D.__init__(self, x, y, z, adaptive)
+    def __init__(self, z, x=None, y=None, adaptive=True, ax=None, xlim=None, ylim=None):
+        View2D.__init__(self, x, y, z, adaptive, ax, xlim, ylim)
+
+    def plot_windturbines(self, fs):
+        wt = fs.windTurbines
+        x, y = wt.positions_xyz(fs.wind_direction)[:2]
+        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax)
+
+
+class EastNorthView(View2D):
+    plane = 'xy'
+
+    def __init__(self, h, east=None, north=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
+        View2D.__init__(self, east, north, h, adaptive, ax, east_lim, north_lim)
+
+    def XY(self, wind_direction):
+        X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])
+        return get_east_north_height([X, Y, X * 0], wind_direction)[:2]
 
     def plot_windturbines(self, fs, ax=None):
-        fs.windTurbines.plot_xy(ax=ax)
+        wt = fs.windTurbines
+        x, y = wt.position[:2]
+        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=fs.wind_direction, ax=self.ax)
 
 
 class XZView(View2D):
     plane = 'xz'
 
-    def __init__(self, y, x=None, z=None, adaptive=True):
-        View2D.__init__(self, x, y, z, adaptive)
+    def __init__(self, y, x=None, z=None, adaptive=True, ax=None, xlim=None, zlim=None):
+        View2D.__init__(self, x, y, z, adaptive, ax, xlim, zlim)
 
-    def plot_windturbines(self, fs, ax=None):
-        fs.windTurbines.plot_xz(ax=ax)
+    def plot_windturbines(self, fs):
+        wt = fs.windTurbines
+        x, z = wt.positions_xyz(fs.wind_direction)[[0, 2]]
+        WindTurbinesPW.plot_yz(wt, x, z, types=wt.types, wd=180, ax=self.ax)
 
 
 class YZView(View2D):
     plane = 'yz'
 
-    def __init__(self, x, y=None, z=None, adaptive=True):
-        View2D.__init__(self, x, y, z, adaptive)
+    def __init__(self, x, y=None, z=None, adaptive=True, ax=None, ylim=None, zlim=None):
+        View2D.__init__(self, x, y, z, adaptive, ax, ylim, zlim)
         self.x = x
 
         self.adaptive = adaptive
 
-    def plot_windturbines(self, fs, ax=None):
-        fs.windTurbines.plot_yz(ax=ax)
+    def plot_windturbines(self, fs):
+        wt = fs.windTurbines
+        y, z = wt.positions_xyz(fs.wind_direction)[[1, 2]]
+        WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
 
 
 class Points(View2D):
     def __init__(self, x, y, z):
         x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
         assert len(x) == len(y) == len(z)
-        View2D.__init__(self, x, y, z, adaptive=False)
+        self.x = x
+        self.y = y
+        self.z = z

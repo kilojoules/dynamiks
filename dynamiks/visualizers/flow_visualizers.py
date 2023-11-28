@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+from dynamiks.utils.geometry import get_xyz
 
 
 class Flow():
@@ -11,20 +12,21 @@ class Flow():
 
 
 class Flow2DVisualizer():
-    def __init__(self, flow2d=Flow(), levels=50, color_bar=True, view=None, ax=None):
+    def __init__(self, flow2d=Flow(), levels=50, color_bar=True, view=None):
         self.levels = levels
         self.color_bar = color_bar
         self.flow2d = flow2d
-        self.initialize(view, ax)
+        if view:
+            self.initialize(view)
 
-    def initialize(self, view, ax=None):
-        self.ax = ax or plt.gca()
+    def initialize(self, view):
         self.view = view
 
     def __call__(self, flowSimulation):
         flow = self.flow2d(flowSimulation, self.view).T
-        X, Y = self.view.XY
-        c = self.ax.contourf(X, Y, flow, levels=self.levels)
+
+        X, Y = self.view.XY(flowSimulation.wind_direction)
+        c = self.view.ax.contourf(X, Y, flow, levels=self.levels)
         if self.color_bar:
             if hasattr(self, 'cb'):
                 self.cb.remove()
@@ -32,11 +34,10 @@ class Flow2DVisualizer():
 
 
 class Flow1DVisualizer(Flow2DVisualizer):
-    def __init__(self, flow=Flow(), view=None, ax=None):
-        self.ax = ax or plt.gca()
-        self.initialize(view, ax)
+    def __init__(self, flow=Flow(), view=None):
+        self.initialize(view)
         self.flow = flow
 
     def __call__(self, flowSimulation):
         flow = self.flow(flowSimulation, self.view)
-        self.ax.plot(self.view.X, flow)
+        self.view.ax.plot(self.view.X, flow)

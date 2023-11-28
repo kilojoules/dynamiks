@@ -1,6 +1,5 @@
 from dynamiks.utils.data_dumper import DataDumper
-from dynamiks.visualizers.visualizer_utils import ParticleProfileVisualizer,\
-    AxesInitializer, InteractiveFigure
+from dynamiks.visualizers.visualizer_utils import AxesInitializer, InteractiveFigure, ParticleVisualizer
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
@@ -11,7 +10,7 @@ import numpy as np
 from py_wake.deficit_models.fuga import FugaDeficit
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dynamiks.views import XYView, YView
+from dynamiks.views import XYView, YView, XView
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
@@ -35,9 +34,9 @@ def test_pywake_wrapper():
         py = np.linspace(-200, 400, 1000)
         pz = py * 0 + 70
 
-        ifig = InteractiveFigure()
+        ifig = InteractiveFigure(figsize=(10, 8))
 
-        ax1, ax2, ax3 = ifig.subplots(1, 3, figsize=(10, 8))[1]
+        ax1, ax2, ax3 = ifig.subplots(1, 3)
 
         y_lst = np.arange(-200, 400, 10)
 
@@ -46,12 +45,13 @@ def test_pywake_wrapper():
             ax1.plot(y_lst * 0 + 500, y_lst, '--k')
             ax1.plot(500, 0, '.k')
 
+        view1 = XYView(y=None, z=None, ax=ax1, xlim=[-100, 800])
         step_handlers = [
             AxesInitializer(ax=ax1, xlim=[-100, 800], ylim=None),
             AxesInitializer(ax=ax2, ylim=[5, 11]),
             AxesInitializer(ax=ax3, ylim=[-.1, 3]),
-            Flow1DVisualizer(view=YView(x=500, z=70, y=y_lst), ax=ax2),
-            ParticleProfileVisualizer(ax1),
+            Flow1DVisualizer(view=YView(x=500, z=70, y=y_lst, ax=ax2)),
+            ParticleVisualizer(True, view1),
             draw,
             ifig,
         ]
