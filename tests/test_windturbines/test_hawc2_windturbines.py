@@ -5,8 +5,9 @@ from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
-from dynamiks.utils.test_utils import npt, tfp
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_to_uvw, HAWC2FreeWindWindTurbines
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, hawc2gl_to_uvw, HAWC2FreeWindWindTurbines,\
+    HAWC2FreeWindWindTurbinesDummy
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit
@@ -117,6 +118,24 @@ def test_set_windfield_3wt():
                                   [[-0.000480616303979246, -3.320634660331569e-05, -0.000480616303979246],
                                    [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
 
+
+def test_HAWC2FreeWindWindTurbinesDummy():
+    x, y = [0, 500], [0, 0]
+    ws = 10
+    ti = 0.1
+    turbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
+        transport_speed=ws, offset=(-2500, -100, 20))
+    turbfield.scale_TI(ti=ti, U=ws)
+    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+
+    from h2lib_tests import tfp as h2_tfp
+    fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
+    windTurbines = HAWC2FreeWindWindTurbinesDummy(x=x, y=y, htc_filename_lst=fn, types=[0], site=site,
+                                                  windfield_update_interval=5,
+                                                  suppress_output=False)
+    fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=windTurbines)
+    fs.run(1)
 
 #
 # def test_dwm_ainslie():

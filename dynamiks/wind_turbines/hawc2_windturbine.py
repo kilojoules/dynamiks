@@ -1,5 +1,5 @@
 import numpy as np
-from h2lib._h2lib import MultiH2Lib
+from h2lib._h2lib import MultiH2Lib, H2LibThread
 from wetb.hawc2.htc_file import HTCFile
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines
@@ -191,63 +191,50 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
 
-"""
+class MultiH2LibDummy():
+    def __init__(self, N, D, xyz, suppress_output=True):
+        self.N = N
+        self.suppress_output = suppress_output
+        self.D = D
+        self.xyz = xyz
 
-class HAWC2DiskWindTurbine():
-    def position(self):
-        "return rotor center position"
+    def __getattr__(self, name):
+        if name in {'read_input', 'init', 'init_windfield', 'set_windfield', 'get_time', 'get_sensor_values', 'run'}:
+            return lambda *args, self=self, **kwargs: np.zeros((self.N, 1))
+        else:
+            object.__getattribute__(self, name)
 
-    def diameter(self):
-        ""
+    def __getitem__(self, slice):
+        N = len(np.atleast_1d(np.arange(self.N)[slice]))
+        return MultiH2LibDummy(N, self.D, self.xyz[:, slice])
 
-class HAWC2LineWindTurbine():
-    def position(self):
-        "return blade point positions"
+    def get_diameter(self):
+        return [self.D] * self.N
 
-class HAWC2AxisymmetricWindTurbine():
-    def position(self):
-        "return rotor center position"
-
-class HAWC2FullResolvedWindTurbine():
-
-
-
-class HAWC2WindTurbine(H2Lib):
-    def __init__(self):
-
-        ""
-
-    def rotor_avg_windspeed(self, include_wakes):
-        ""
-
-    def rotor_avg_ti(self):
-        ""
-
-    def ct(self, idx):
-        ""
-
-    def power(self, include_wakes=True):
-        ""
-
-    def rotor_avg_induction(self):
-        ""
-
-    def axisymetric_induction(self):
-        ""
-
-    def rotor_center_position(self):
-        ""
-
-    def blade_line_induction(self):
-        ""
-
-    def blade_line_point_positions(self):
+    def get_rotor_position(self):
+        p = np.zeros((self.N, 3))
+        p[:, 2] = self.xyz[2]
+        return p
 
 
+class HAWC2FreeWindWindTurbinesDummy(HAWC2FreeWindWindTurbines):
+    """Dummy wind turbine with same Dynamiks inteface and behaviour as HAWC2FreeWindWindTurbines,
+    but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2FreeWindWindTurbines inteface"""
 
+    def __init__(self, x, y, htc_filename_lst, types, site,
+                 case_name='', windfield_update_interval=5, suppress_output=True):
+        assert len(x) == len(y)
+        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], N=len(x))
+        self.step_handlers.append(self.step)
+        self.types = types = np.zeros(len(x), dtype=int) + types
+        self.N = N = len(x)
+        D = 178
+        zH = 119
+        x, y = np.asarray(x), np.asarray(y)
+        self.h2 = MultiH2LibDummy(N, D=D, xyz=np.array([x, y, x * 0 + zH]), suppress_output=suppress_output)
+        z = np.zeros_like(x)
+        self.position = np.array([x, y, z], dtype=float)
+        self.init_windfield(site, update_interval=windfield_update_interval)
 
-    def step(self, time):
-        x,y,z = self.position
-        uvw = self.flowSimulation.get_windspeed(x, y, z, include_wakes=False)
-        ""
-"""
+    def ct(self, idx=slice(None)):
+        return np.full(self.N, 8 / 9)

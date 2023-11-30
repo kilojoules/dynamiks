@@ -1,12 +1,15 @@
-from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence
-from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
-from dynamiks.views import XYView, YView
+from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence,\
+    SynchronizedAutoScalingIsotropicMannTurbulence
+from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, tfp
+from dynamiks.views import XYView, YView, Grid3D
 import numpy as np
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
 import pytest
 import matplotlib.pyplot as plt
 from pathlib import Path
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites.turbulence_fields import MannTurbulenceField
 
 
 @pytest.fixture(scope="session")
@@ -14,7 +17,8 @@ def delete_cache():
     Path('Hipersim_mann_l5.0_ae1.0000_g0.0_h0_128x128x128_1.562x0.62x0.62_s0001.nc').unlink(missing_ok=True)
 
 
-@pytest.mark.parametrize("atm", [AutoScalingIsotropicMannTurbulence(),
+@pytest.mark.parametrize("atm", [SynchronizedAutoScalingIsotropicMannTurbulence(),
+                                 AutoScalingIsotropicMannTurbulence(),
                                  AutoScalingIsotropicMannTurbulence(),  # use saved file
                                  AutoScalingIsotropicMannTurbulence(cache_field=False),
                                  IsotropicMannTurbulence.generate(D=80),
@@ -22,32 +26,44 @@ def delete_cache():
 def test_IsotropicMannTurbulence(atm, delete_cache):
     D = 80
     U = 10
+    ti = 0.1
     if atm == IsotropicMannTurbulence:
         atm = atm.from_netcdf(filename='Hipersim_mann_l5.0_ae1.0000_g0.0_h0_128x128x128_1.562x0.62x0.62_s0001.nc')
     if atm.__class__.__name__ == "IsotropicMannTurbulence":
         atm.scale(U=U)
 
     step_handlers = []
-    fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], ws=U, ti=0.1, site='uniform',
+    turbfield = MannTurbulenceField.generate(transport_speed=U, offset=(0, 0, 0),
+                                             dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
+    turbfield.scale_TI(ti=0, U=U)
+    site = TurbulenceFieldSite(ws=U, ti=ti, turbulenceField=turbfield)
+
+    fs = DefaultDWMFlowSimulation(x=[-5 * D, 0, D * 5, D * 10], y=[0, 0, 0, 0], ws=U, ti=ti, site=site,
                                   addedTurbulenceModel=atm,
                                   step_handlers=step_handlers)
     if 0:
-        fig = InteractiveFigure()
-        ax1, ax2 = fig.subplots(2, figsize=(10, 8))[1]
+        fig = InteractiveFigure(figsize=(10, 8))
+        ax1, ax2 = fig.subplots(2)
 
-        view1d = YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True)
-        view2d = XYView(z=70, x=np.linspace(-500, 500), y=np.linspace(-200, 200), adaptive=False)
-        flow_visualizer = Flow1DVisualizer(view1d, ax=ax2)
-        step_handlers = (fs._visualization_step_handlers(ax1, view=view2d, particleProfileVisualizer=False) +
+        view1d = YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True, ax=ax2)
+        view2d = XYView(z=70, x=np.linspace(-500, 500), y=np.linspace(-200, 200), adaptive=False, ax=ax1)
+        flow_visualizer = Flow1DVisualizer(view=view1d)
+        step_handlers = (fs._visualization_step_handlers(view=view2d, flowVisualizer=Flow2DVisualizer(),
+                                                         particleVisualizer=False) +
                          [AxesInitializer(ax=ax2),
+                          lambda fs:ax1.axvline(200),
                           flow_visualizer, fig])
 
         fs.step_handlers.extend(step_handlers)
 
     fs.run(100)
-    view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=True)
+    view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=False)
     # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
-    ref = [2.72, 3.05, 3.34, 3.78, 3.56, 3.23, 3.39, 3.16, 3.07, 3.12]
+    if isinstance(atm, SynchronizedAutoScalingIsotropicMannTurbulence):
+        # SynchronizedAutoScalingIsotropicMannTurbulence has a random wt dependent offset
+        ref = [2.23, 2.69, 3.18, 3.09, 3.51, 3.91, 4.41, 4.91, 4.52, 3.77]
+    else:
+        ref = [2.72, 3.05, 3.34, 3.78, 3.56, 3.23, 3.39, 3.16, 3.07, 3.12]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')
@@ -55,10 +71,17 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
         plt.show()
 
     npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(),
-                                  [2.72, 3.05, 3.34, 3.78, 3.56, 3.23, 3.39, 3.16, 3.07, 3.12], 2)
-
-    npt.assert_array_almost_equal([fs.get_windspeed(x=200, z=70, y=y_, include_wakes=True)[0, 0] for y_ in view1d.y],
                                   ref, 2)
+
+    npt.assert_array_almost_equal([fs.get_windspeed(x=view1d.x, z=view1d.z, y=y_, include_wakes=True)[0, 0]
+                                   for y_ in view1d.y],
+                                  ref, 2)
+
+    axes = turbfield.get_axes(fs.time)
+    grid3d = Grid3D(x_slice=slice(5, 6), y_slice=slice(0, 17), z_slice=slice(10, 11), axes=axes)
+    grid1d = YView(x=grid3d.x, z=grid3d.z, y=grid3d.y, adaptive=False)
+    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=grid3d, include_wakes=True)[0].squeeze(),
+                                  fs.get_windspeed_grid(grid=grid1d, include_wakes=True)[0].squeeze())
 
 
 def test_IsotropicMannTurbulence_ainslie():

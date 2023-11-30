@@ -3,11 +3,12 @@ import warnings
 from numpy import newaxis as na
 from tqdm import tqdm
 import matplotlib.pyplot as plt
-from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel
+from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, AddedTurbulenceModel,\
+    SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, ParticleDeficitProfile
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
-from dynamiks.views import XYView, Points
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow
+from dynamiks.views import XYView, Points, Grid3D
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
 import numpy as np
 import xarray as xr
@@ -237,11 +238,18 @@ class DWMFlowSimulation():
         if self.addedTurbulenceModel:
             R = self.windTurbines.diameter(i) / 2
             deficit_norm_gradient_i = get(ParticleDeficitProfile.get_profile_norm_gradient)
-            rel_xyz = np.array(np.meshgrid(x, y, z, indexing='ij'))[:, na] - \
-                self.rotor_positions[:, i, na, na, na]
+
             u_norm_deficit_ig = get(ParticleDeficitProfile.get_profile_norm)
-            add_turb_uig = self.addedTurbulenceModel(*rel_xyz, u_norm_deficit_ig.reshape(shape_ixyz),
-                                                     deficit_norm_gradient_i.reshape(shape_ixyz) * R[:, na, na, na])
+            XYZ = np.array(np.meshgrid(x, y, z, indexing='ij'))
+            if (isinstance(self.addedTurbulenceModel, SynchronizedAutoScalingIsotropicMannTurbulence) and
+                    isinstance(grid, Grid3D)):
+                add_turb_uig = self.addedTurbulenceModel.get_turbulence_grid(
+                    grid, i, u_norm_deficit_ig.reshape(shape_ixyz),
+                    deficit_norm_gradient_i.reshape(shape_ixyz) * R[:, na, na, na])
+
+            else:
+                add_turb_uig = self.addedTurbulenceModel(*XYZ, i, u_norm_deficit_ig.reshape(shape_ixyz),
+                                                         deficit_norm_gradient_i.reshape(shape_ixyz) * R[:, na, na, na])
 
             deficit_ug = np.array([self.superpositionModel(v) for v in add_turb_uig])
             deficit_ug[0] += self.superpositionModel(u_deficit_ig).reshape(shape_xyz)
@@ -292,8 +300,8 @@ class DWMFlowSimulation():
             deficit_norm = get(ParticleDeficitProfile.get_profile_norm)
             R = self.windTurbines.diameter(i) / 2
             deficit_norm_gradient_norm = deficit_norm_gradient * R[:, na]
-            rel_xiy = (np.array([np.full_like(y, x), y, z])[:, na] - self.rotor_positions[:, i, na])
-            add_turb_uvw = self.addedTurbulenceModel(*rel_xiy, deficit_norm, deficit_norm_gradient_norm)
+            pos_xy = np.array([np.full_like(y, x), y, z])
+            add_turb_uvw = self.addedTurbulenceModel(*pos_xy, i, deficit_norm, deficit_norm_gradient_norm)
             deficit_u = np.array([self.superpositionModel(at) for at in add_turb_uvw])
         else:
             deficit_u = np.zeros((3, len(y)))

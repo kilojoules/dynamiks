@@ -39,8 +39,10 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
         T = Lx / U
         self.mannTurbulenceField.scale_TI(ti=target_std, U=1, T=T)  # U=1 as ti=target_std for U=1
 
-    def __call__(self, x, y, z, deficit_norm, deficit_norm_gradient):
+    def __call__(self, x, y, z, src_wt, deficit_norm, deficit_norm_gradient):
         added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
+        s = np.r_[3, len(src_wt), [1] * len(x.shape)]
+        x, y, z = np.array([x, y, z])[:, na] - self.flowSimulation.rotor_positions[:, src_wt].reshape(s)
         x = x - self.flowSimulation.site.ws * self.flowSimulation.time
         add_turb_uvw = np.moveaxis(self.mannTurbulenceField(x, y, z), -1, 0)
         return add_turb_uvw * added_turb_weight[na]
@@ -53,17 +55,11 @@ class AutoScalingIsotropicMannTurbulence(IsotropicMannTurbulence):
         self.cache_field = cache_field
         IsotropicMannTurbulence.__init__(self, mannTurbulenceField=None)
 
-    @property
-    def flowSimuation(self):
-        return self._flowSimulation
+    def initialize(self, dxyz, Nxyz=(128, 128, 128), seed=1):
+        fs = self.flowSimuation
+        D = np.max(fs.windTurbines.diameter())
 
-    @flowSimuation.setter
-    def flowSimulation(self, flowSimulation):
-        self._flowSimulation = flowSimulation
-        D = np.max(flowSimulation.windTurbines.diameter())
-        Nxyz = [128] * 3
-        dxyz = np.array([2.5, 1, 1]) * D / Nxyz
-        kwargs = dict(alphaepsilon=1, L=D / 16., Gamma=0, Nxyz=Nxyz, dxyz=dxyz, seed=1,
+        kwargs = dict(alphaepsilon=1, L=D / 16., Gamma=0, Nxyz=Nxyz, dxyz=dxyz, seed=seed,
                       HighFreqComp=0, double_xyz=(0, 0, 0))
         fn = MannTurbulenceInput(**kwargs, generator='Hipersim').name + ".nc"
         if self.cache_field:
@@ -74,4 +70,54 @@ class AutoScalingIsotropicMannTurbulence(IsotropicMannTurbulence):
                 self.to_netcdf()
         else:
             self.mannTurbulenceField = MannTurbulenceField.generate(**kwargs)
-        self.scale(U=flowSimulation.site.ws)
+        self.scale(U=fs.site.ws)
+
+    @property
+    def flowSimuation(self):
+        return self._flowSimulation
+
+    @flowSimuation.setter
+    def flowSimulation(self, flowSimulation):
+        self._flowSimulation = flowSimulation
+        Nxyz = [128] * 3
+        D = np.max(flowSimulation.windTurbines.diameter())
+        dxyz = np.array([2.5, 1, 1]) * D / Nxyz
+        self.initialize(dxyz, Nxyz)
+
+
+class SynchronizedAutoScalingIsotropicMannTurbulence(AutoScalingIsotropicMannTurbulence):
+
+    @AutoScalingIsotropicMannTurbulence.flowSimuation.setter
+    def flowSimulation(self, flowSimulation):
+        self._flowSimulation = flowSimulation
+        seed = 1
+        self.initialize(dxyz=flowSimulation.site.turbulenceField.dxyz, seed=seed)
+        np.random.seed(seed)
+        self.ioffsets = np.random.random_integers(0, 127, (3, flowSimulation.n_wt)) * 0
+        self.offsets = self.ioffsets * np.asarray(self.mannTurbulenceField.dxyz)[:, na]
+
+    def __call__(self, x, y, z, src_wt, deficit_norm, deficit_norm_gradient):
+        s = np.r_[3, len(src_wt), [1] * len(x.shape)]
+        x, y, z = np.array([x, y, z])[:, na] + self.offsets[:, src_wt].reshape(s)
+        added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
+        x = x - self.flowSimulation.site.ws * self.flowSimulation.time
+        add_turb_uvw = np.moveaxis(self.mannTurbulenceField(x, y, z), -1, 0)
+        return add_turb_uvw * added_turb_weight[na]
+
+    def get_turbulence_grid(self, grid, src_wt, deficit_norm, deficit_norm_gradient):
+        added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
+
+        def get_idx(s, N_big, N_micro, offset):
+            if isinstance(s, slice):
+                s = np.arange(N_big)[s]
+            return ((s[na] + offset[:, na]) % N_micro)
+        idx = [get_idx(s, N, 128, o)
+               for s, N, o in zip(grid.slices, self._flowSimulation.site.turbulenceField.Nxyz, self.ioffsets[:, src_wt])]
+        add_turb_uvw = self.mannTurbulenceField.uvw
+        add_turb_uvw = np.moveaxis([add_turb_uvw[np.ix_([0, 1, 2], idx[0][j], idx[1][j], idx[2][j])]
+                                    for j in range(len(src_wt))], 0, 1)
+        # Alternative without loop. Same speed
+        # add_turb_uvw[np.arange(3)[:, na, na, na, na], idx[0][na, :, :, na, na],
+        #             idx[1][na, :, na, :, na], idx[2][na, :, na, na, :]]
+
+        return add_turb_uvw * added_turb_weight[na]

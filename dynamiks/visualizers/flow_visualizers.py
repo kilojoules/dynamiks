@@ -30,7 +30,7 @@ class Flow2DVisualizer():
         if self.color_bar:
             if hasattr(self, 'cb'):
                 self.cb.remove()
-            self.cb = plt.colorbar(c)
+            self.cb = plt.colorbar(c, ax=self.view.ax)
 
 
 class Flow1DVisualizer(Flow2DVisualizer):
