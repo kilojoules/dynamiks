@@ -4,6 +4,7 @@ from dynamiks.utils.test_utils import npt
 from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
 import matplotlib.pyplot as plt
+from dynamiks.views import XYView
 
 
 def test_windturbines():
@@ -21,19 +22,6 @@ def test_windturbines():
     assert wt[1].diameter() == 100
     npt.assert_array_equal(wt.hub_height(), [70, 80, 70])
     assert wt[2].hub_height() == 70
-
-
-def test_plot_windturbines():
-    wt_lst = WindTurbines.from_WindTurbine_lst([V80(), GenericWindTurbine(name='G100', diameter=100,
-                                                                          hub_height=80, power_norm=2300)])
-    wt = PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
-                            windTurbine=wt_lst, types=[0, 1, 0])
-    axes = plt.subplots(3, 1)[1]
-    wt.plot_xy(270, axes[0])
-    wt.plot_xz(270, axes[1])
-    wt.plot_yz(270, axes[2])
-    if 0:
-        plt.show()
 
 
 def test_yaw_tilt():

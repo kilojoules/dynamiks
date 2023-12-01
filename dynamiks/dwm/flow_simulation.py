@@ -53,6 +53,8 @@ class DWMFlowSimulation():
         self.fc = fc
         self.time = 0
         self.superpositionModel = superpositionModel
+        wt_pos = windTurbines.positions_xyz(270, None)
+        self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
 
         self.particle_positions_xyz = (((np.arange(n_particles)[na] * d_particle[:, na])[na] * np.array([1., 0, 0])[:, na, na]) +
                                        self.rotor_positions[:, :, na])
@@ -76,11 +78,11 @@ class DWMFlowSimulation():
 
     @property
     def rotor_positions(self):
-        return self.windTurbines.rotor_positions_xyz(self.wind_direction)
+        return self.windTurbines.rotor_positions_xyz(self.wind_direction, self.center_offset)
 
     @property
     def windturbine_positions(self):
-        return self.windTurbines.positions_xyz(self.wind_direction)
+        return self.windTurbines.positions_xyz(self.wind_direction, self.center_offset)
 
     def add_model(self, model, cls, name):
         check_model(model, cls, arg_name=name)

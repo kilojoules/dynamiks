@@ -1,7 +1,9 @@
-from dynamiks.utils.test_utils import DefaultDWMFlowSimulation
+from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, tfp, npt
 from dynamiks.views import XYView, XZView, YZView, EastNorthView
 import matplotlib.pyplot as plt
 import numpy as np
+import matplotlib
+from io import BytesIO
 
 
 def test_views():
@@ -22,7 +24,32 @@ def test_views():
             view.ax = ax
             fs.visualize(fs.time + 1, dt=1, view=view)
             ax.set_title(view.__class__.__name__)
+
         plt.suptitle(f'{wd}deg')
+
+        if 0:
+            # check result (installation dependent, fails on test machine)
+            # save ref fig
+            # plt.savefig(tfp + f"ref_figs/test_views_{wd}deg.png")
+            bio = BytesIO()
+            plt.savefig(bio, format='png')
+            bio.seek(0)
+            img = plt.imread(bio)
+
+            ref = plt.imread(tfp + f"ref_figs/test_views_{wd}deg.png")
+            try:
+                npt.assert_array_equal(img, ref)
+
+            except BaseException:
+                plt.figure()
+                plt.imshow(ref)
+                plt.title('ref')
+                plt.figure()
+                plt.imshow((ref - img)[:, :, :3])
+                plt.title('diff')
+                # plt.show()
+                raise
+
     if 0:
         plt.show()
     plt.close('all')

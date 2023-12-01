@@ -44,7 +44,7 @@ class View2D():
     def ax(self, value):
         self._ax = value
 
-    def XY(self, _):
+    def XY(self, *_):
         return np.meshgrid(*[getattr(self, n) for n in self.plane])
 
     def get_slices(self, x, y, z):
@@ -122,7 +122,7 @@ class XYView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        x, y = wt.positions_xyz(fs.wind_direction)[:2]
+        x, y = wt.positions_xyz(fs.wind_direction, fs.center_offset)[:2]
         WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax)
 
 
@@ -132,9 +132,9 @@ class EastNorthView(View2D):
     def __init__(self, h, east=None, north=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
         View2D.__init__(self, east, north, h, adaptive, ax, east_lim, north_lim)
 
-    def XY(self, wind_direction):
+    def XY(self, wind_direction, center_offset):
         X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])
-        return get_east_north_height([X, Y, X * 0], wind_direction)[:2]
+        return get_east_north_height([X, Y, X * 0], wind_direction, center_offset)[:2]
 
     def plot_windturbines(self, fs, ax=None):
         wt = fs.windTurbines
@@ -150,7 +150,7 @@ class XZView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        x, z = wt.positions_xyz(fs.wind_direction)[[0, 2]]
+        x, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[0, 2]]
         WindTurbinesPW.plot_yz(wt, x, z, types=wt.types, wd=180, ax=self.ax)
 
 
@@ -165,7 +165,7 @@ class YZView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        y, z = wt.positions_xyz(fs.wind_direction)[[1, 2]]
+        y, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[1, 2]]
         WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
 
 

@@ -25,7 +25,7 @@ class Flow2DVisualizer():
     def __call__(self, flowSimulation):
         flow = self.flow2d(flowSimulation, self.view).T
 
-        X, Y = self.view.XY(flowSimulation.wind_direction)
+        X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
         c = self.view.ax.contourf(X, Y, flow, levels=self.levels)
         if self.color_bar:
             if hasattr(self, 'cb'):
