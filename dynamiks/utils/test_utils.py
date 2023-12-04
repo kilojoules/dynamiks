@@ -33,7 +33,7 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
 
         windTurbines = windTurbines or PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=V80())
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(
-            deficitModel=NiayifarGaussianDeficit(use_effective_ws=True))
+            deficitModel=NiayifarGaussianDeficit(use_effective_ws=True), scale_with_freestream=False)
 
         DWMFlowSimulation.__init__(self, site, windTurbines, wakeDeficitModel, dt, fc, wd, d_particle=d_particle,
                                    n_particles=n_particles, step_handlers=step_handlers,

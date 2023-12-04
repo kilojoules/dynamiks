@@ -51,15 +51,15 @@ def test_windspeed_and_production():
             setup_plot(title=t)
             plt.show()
 
-    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'), [1., 0.680969, 0.674832], atol=0.001)
+    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'), [1., 0.680968, 0.691742], atol=0.001)
     npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False))
-                        [60:].max('time'), [1., 0.895993, 0.785886], atol=0.001)
+                        [60:].max('time'), [1., 0.895994, 0.792806], atol=0.001)
 
     # wake_loss (max, min and mean)
     eff = power.sel(wakes=True) / power.sel(wakes=False)
-    npt.assert_allclose(1 - eff.min('time'), [0., 0.698633, 0.691259], atol=0.001)
-    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.207416, 0.471439], atol=0.002)
-    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.452347, 0.609398], atol=0.001)
+    npt.assert_allclose(1 - eff.min('time'), [0., 0.698634, 0.669175], atol=0.001)
+    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.207414, 0.427925], atol=0.002)
+    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.452346, 0.557304], atol=0.001)
 
 
 def test_no_upstream_deficit():

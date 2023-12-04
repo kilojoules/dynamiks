@@ -14,16 +14,16 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
         self.deficitModel = deficitModel
 
     def new_particle_deficit(self, windTurbine, particle_position_function):
-        u0 = windTurbine.rotor_avg_windspeed(include_wakes=False)[0, 0]
+        u_freestream = windTurbine.rotor_avg_windspeed(include_wakes=False)[0, 0]  # free stream ws
         if self.scale_with_freestream:
-            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0, 0]
+            u_scale = u_freestream
         else:
-            u_scale = u0
+            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0, 0]  # waked ws
 
         TI = windTurbine.rotor_avg_ti()
 
         kwargs = dict(D_src_il=np.reshape(windTurbine.diameter(), (1, 1)),
-                      WS_ilk=np.reshape(u0 / u_scale, (1, 1, 1)),
+                      WS_ilk=np.reshape(u_freestream / u_scale, (1, 1, 1)),
                       WS_eff_ilk=np.reshape(1, (1, 1, 1)),
                       ct_ilk=np.reshape(windTurbine.ct(), (1, 1, 1)),  # TODO: use u_scale
                       TI_ilk=np.reshape(TI, (1, 1, 1)),
