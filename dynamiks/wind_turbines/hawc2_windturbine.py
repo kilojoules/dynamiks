@@ -1,10 +1,13 @@
 import numpy as np
-from h2lib._h2lib import MultiH2Lib, H2LibThread
+from h2lib._h2lib import MultiH2Lib
 from wetb.hawc2.htc_file import HTCFile
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
 from dynamiks.views import Grid3D
+import atexit
+import inspect
+from trace import PRAGMA_NOCOVER
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -23,7 +26,10 @@ class HAWC2WindTurbines(WindTurbines):
         self.step_handlers.append(self.step)
         self.types = types = np.zeros(len(x), dtype=int) + types
         self.N = N = len(x)
+        self.idx = np.arange(N)
+        self.time = 0
         self.h2 = MultiH2Lib(N, suppress_output=suppress_output)
+        self.dist_wt = self.h2
         htc_path_lst, model_path_lst = [], []
         for i, t in enumerate(types):
             htc = HTCFile(htc_filename_lst[t])
@@ -38,73 +44,83 @@ class HAWC2WindTurbines(WindTurbines):
         self.h2.init()
         z = np.zeros_like(x)
         self.position = np.array([x, y, z], dtype=float)
+        self.init_rotor_variables()
+        atexit.register(self.h2.close)
+
+    def init_rotor_variables(self):
+        self._rotor_position = self.h2.get_rotor_position()
+        self._diameter = self.h2.get_diameter()
 
     @property
     def rotor_position(self):
-        xyz = [np.atleast_1d(v) for v in np.transpose(self.h2.get_rotor_position())]
+        xyz = [np.atleast_1d(v) for v in np.transpose(self._rotor_position)]
         return hawc2gl_to_uvw(xyz, axis=0) + self.position
 
     def hub_height(self, idx=slice(None)):
-        return -np.atleast_2d(self.h2[idx].get_rotor_position())[:, 2]
+        return -np.atleast_2d(self._rotor_position)[self.idx[idx], 2]
 
     def diameter(self, idx=slice(None)):
-        return np.atleast_1d(self.h2[idx].get_diameter())
+        return np.array(self.h2[idx].get_diameter())
+        return np.atleast_1d(self._diameter)[self.idx[idx]]
 
-    def step(self, fs):
-        ""
+    def step(self, flowSimulation):
+        self.time = self.h2.run(flowSimulation.time)[0]
+        self._rotor_position = self.h2.get_rotor_position()
 
-    def __getitem__(self, slice):
-        slice = np.atleast_1d(np.arange(self.N)[slice])
-        if len(slice) == self.N:
-            return self
+    def __getitem__(self, idx):
+        class WindTurbine():
+            def __init__(self, windTurbines, idx):
+                self.windTurbines = windTurbines
+                if isinstance(idx, (int, np.int_)):
+                    idx = [idx]
+                self.idx = idx
 
-        class HAWC2WindTurbinesSubset(self.__class__):
-            def __init__(self):
-                ""
+            @property
+            def rotor_position(self):
+                return self.windTurbines.rotor_position[:, idx]
 
-        h2_subset = HAWC2WindTurbinesSubset()
-        for n in set(dir(self)) - set(dir(h2_subset)):
-            v = getattr(self, n)
-            if hasattr(v, 'shape') and len(v.shape) > 0:
-                if len(v.shape) == 2:
-                    v_subset = v[:, slice]
-                else:
-                    v_subset = v[slice]
-                setattr(h2_subset, n, v_subset)
-            else:
-                setattr(h2_subset, n, v)
-        h2_subset.N = h2_subset.position.shape[1]
-        h2_subset.h2 = self.h2[slice]
-
-        return h2_subset
+            def __getattr__(self, name):
+                attr = getattr(self.windTurbines, name)
+                argspec = inspect.getfullargspec(attr)
+                if ((inspect.ismethod(attr) or inspect.isfunction(attr)) and
+                        'idx' in argspec.args + argspec.kwonlyargs):
+                    def wrap(*args, **kwargs):
+                        return getattr(self.windTurbines, name)(*args, idx=self.idx, **kwargs)
+                    return wrap
+        return WindTurbine(self, idx)
 
     def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
-        if include_wakes and self.h2[0].get_time() > 0:
-            return np.atleast_2d(self.h2[idx].get_rotor_avg_uvw()).T
+        if include_wakes and self.time > 0:
+            return np.array(self.h2[idx].get_rotor_avg_uvw()).T
         return WindTurbines.rotor_avg_windspeed(self, include_wakes, idx=idx)
 
-    def ct(self, idx=slice(None)):
+    def ct(self, idx=slice(None), **_):
         # Tn = 1/2 rho ctn A (U cos theta)^2
         # ctx = ctn (cos theta)^2 = 2 Tn / (rho A U^2)
-        T = np.array(self.h2[idx].get_sensor_values(self.thrust_sensor)) * 1000
-        A = np.pi * (self.diameter()[idx] / 2)**2
+        T = np.array(self.h2[idx].get_sensor_values(self.thrust_sensor[idx].tolist())) * 1000
+        A = np.pi * (self.diameter(idx=idx) / 2)**2
         U = np.array(self.rotor_avg_windspeed(include_wakes=True, idx=idx))[0]
         ct_x = 2 * T / (1.225 * A * U**2)
         return ct_x
 
+    def power(self, include_wakes=True, idx=slice(None)):
+        return np.array(self.h2[idx].get_sensor_values(self.power_sensor[idx].tolist()))
+
     def axisymetric_induction(self, r, idx=slice(None)):
-        assert self.N == 1 or isinstance(idx, int)
-        R = np.array(self.diameter(idx)) / 2
-        a, h2_r = self.h2[idx].get_bem_grid()
+        R_lst = np.array(self.diameter(idx)) / 2
+        h2_r = self.h2[idx].get_bem_grid()[0][1]
+        induc_lst = self.h2[idx].get_induction_axisymmetric()
         if h2_r[-1] == 0:
-            self.h2[idx].step()
-            return self.axisymetric_induction(r, idx)
-        induc = self.h2[idx].get_induction_axisymmetric()
-        induc[-1] = 0
-        return np.interp(r, h2_r / R, induc)[..., na]
+            return np.zeros((len(r), len(induc_lst)))
+        for induc in induc_lst:
+            induc[-1] = 0  # From HAWC2Farm, don't know why?
+        return np.array([np.interp(r, h2_r / R, induc) for R, induc in zip(R_lst, induc_lst)]).T
+
+    def rotor_avg_induction(self, idx=slice(None)):
+        return np.array(self.h2[idx].get_induction_rotoravg())
 
     def yaw_tilt(self, idx=slice(None)):
-        return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T.tolist()
+        return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T
 
 
 class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
@@ -146,18 +162,17 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
 
         self.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
                                box_offset_yz=box_offset_yz.T.tolist(), transport_speed=site.ws)
-
-        for i, (grid, box_offset_x) in enumerate(self.get_grid(site)):
-            uvw = site.get_windspeed_grid(grid)
-            assert uvw.shape == (3,) + tuple(self.Nxyz[:, i]), (uvw.shape, (3,) + tuple(self.Nxyz[:, i]))
-            self.h2[i].set_windfield(uvw, box_offset_x=box_offset_x)
+        grid_lst, box_offset_x_lst = self.get_grid(site)
+        uvw_lst = [site.get_windspeed(grid) for grid in grid_lst]
+        self.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
         self.last_windfield_update = - update_interval
 
     def get_grid(self, site):
-        grid_offset_lst = []
-        for i, (x, x_offset, Nx, y_slice, z_slice) in enumerate(zip(self.position[0], self.x_offset, self.Nxyz[0],
-                                                                    self.y_slice_lst, self.z_slice_lst)):
-            axes = site.turbulenceField.get_axes(self.h2.get_time()[i])
+        grid_lst = []
+        box_offset_x_lst = []
+        for x, x_offset, Nx, y_slice, z_slice in zip(self.position[0], self.x_offset, self.Nxyz[0],
+                                                     self.y_slice_lst, self.z_slice_lst):
+            axes = site.turbulenceField.get_axes(self.time)
 
             x_ax = axes[0]
             x0, dx = x_ax[0], x_ax[1] - x_ax[0]
@@ -169,72 +184,73 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
             else:
                 x_slice = slice(xi, xi + Nx)
             x_slice = self.get_slice(axes[0], x - x_offset, Nx)
-            grid = Grid3D(x_slice, y_slice, z_slice, axes)
-            box_offset_x = xi * dx + x0 - x
-            grid_offset_lst.append((grid, box_offset_x))
-        return grid_offset_lst
+            grid_lst.append(Grid3D(x_slice, y_slice, z_slice, axes))
+            box_offset_x_lst.append(xi * dx + x0 - x)
+
+        return grid_lst, box_offset_x_lst
 
     def step(self, flowSimulation):
-        time = flowSimulation.time
-        if time >= self.last_windfield_update + self.update_interval:
+        import time
+        if flowSimulation.time >= self.last_windfield_update + self.update_interval:
+            t = time.time()
             site = flowSimulation.site
-            print('set new wind field')
-            for i, (grid, box_offset_x) in enumerate(self.get_grid(site)):
-                uvw = flowSimulation.get_windspeed_grid(grid, include_wakes=True, exclude_wake_from=[i])
-                # da = xr.DataArray(uvw,dims=['uvw', 'x','y','z'], coords={'uvw':['u','v','w'], 'x':grid.x, 'y':grid.y,'z':grid.z})
-                self.h2[i].set_windfield(uvw, box_offset_x=box_offset_x)
-            self.last_windfield_update = time
-        self.h2.run(time)
+            # print('set new wind field')
+            grid_lst, box_offset_x_lst = self.get_grid(site)
+            uvw_lst = [flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i])
+                       for i, grid in enumerate(grid_lst)]
+            self.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
+            self.last_windfield_update = flowSimulation.time
+            print('set windfield', flowSimulation.time, time.time() - t)
+        HAWC2WindTurbines.step(self, flowSimulation)
 
     def get_windspeed(self, x, y, z):
         wt_x, wt_y, wt_z = self.position
         return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
 
-class MultiH2LibDummy():
-    def __init__(self, N, D, xyz, suppress_output=True):
-        self.N = N
-        self.suppress_output = suppress_output
-        self.D = D
-        self.xyz = xyz
+def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process
+    return 178
 
-    def __getattr__(self, name):
-        if name in {'read_input', 'init', 'init_windfield', 'set_windfield', 'get_time', 'get_sensor_values', 'run'}:
-            return lambda *args, self=self, **kwargs: np.zeros((self.N, 1))
-        else:
-            object.__getattribute__(self, name)
 
-    def __getitem__(self, slice):
-        N = len(np.atleast_1d(np.arange(self.N)[slice]))
-        return MultiH2LibDummy(N, self.D, self.xyz[:, slice])
+def _get_dummy_rotor_position(*_, **__):  # pragma: no cover  # run in separate process
+    return [0, 0, -119]
 
-    def get_diameter(self):
-        return [self.D] * self.N
 
-    def get_rotor_position(self):
-        p = np.zeros((self.N, 3))
-        p[:, 2] = self.xyz[2]
-        return p
+def _get_dummy_rotor_orientation(*_, **__):  # pragma: no cover  # run in separate process
+    return [0, 0, 0]
 
 
 class HAWC2FreeWindWindTurbinesDummy(HAWC2FreeWindWindTurbines):
-    """Dummy wind turbine with same Dynamiks inteface and behaviour as HAWC2FreeWindWindTurbines,
-    but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2FreeWindWindTurbines inteface"""
+    """Dummy wind turbine with same Dynamiks interface and behaviour as HAWC2FreeWindWindTurbines,
+    but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2FreeWindWindTurbines interface"""
 
     def __init__(self, x, y, htc_filename_lst, types, site,
                  case_name='', windfield_update_interval=5, suppress_output=True):
-        assert len(x) == len(y)
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], N=len(x))
-        self.step_handlers.append(self.step)
-        self.types = types = np.zeros(len(x), dtype=int) + types
-        self.N = N = len(x)
-        D = 178
-        zH = 119
-        x, y = np.asarray(x), np.asarray(y)
-        self.h2 = MultiH2LibDummy(N, D=D, xyz=np.array([x, y, x * 0 + zH]), suppress_output=suppress_output)
-        z = np.zeros_like(x)
-        self.position = np.array([x, y, z], dtype=float)
-        self.init_windfield(site, update_interval=windfield_update_interval)
+        from h2lib_tests import tfp as h2_tfp
+        htc_filename_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
+        HAWC2FreeWindWindTurbines.__init__(self, x, y, htc_filename_lst, types, site, case_name,
+                                           windfield_update_interval, suppress_output)
+        from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
+        self.inductionModel = InductionMatch()
 
-    def ct(self, idx=slice(None)):
-        return np.full(self.N, 8 / 9)
+    def init_rotor_variables(self):
+        self.h2.get_diameter = _get_dummy_diameter
+        self.h2.get_rotor_position = _get_dummy_rotor_position
+        self.h2.get_rotor_orientation = _get_dummy_rotor_orientation
+        HAWC2FreeWindWindTurbines.init_rotor_variables(self)
+
+    def ct(self, idx=slice(None), **_):
+        return np.full(self.N, 8 / 9)[idx]
+
+    def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+        return WindTurbines.rotor_avg_windspeed(self, include_wakes, idx=idx)
+
+    def axisymetric_induction(self, r, idx=slice(None)):
+        tsr = 7
+        from py_wake.deficit_models.utils import ct2a_madsen
+        a_target_lst = ct2a_madsen(self.ct(idx=idx))
+        return np.array([self.inductionModel(tsr=tsr, a_target=a_target, r=r)[1] for a_target in a_target_lst]).T
+
+    def rotor_avg_induction(self, idx=slice(None)):
+        from py_wake.deficit_models.utils import ct2a_madsen
+        return ct2a_madsen(self.ct(idx=idx))

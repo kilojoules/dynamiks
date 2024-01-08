@@ -1,7 +1,7 @@
 from abc import ABC
 import numpy as np
 from numpy import newaxis as na
-from dynamiks.views import Grid3D, Points
+from dynamiks.views import Grid3D, Points, Grid, View
 from py_wake.site.shear import Shear as PyWakeShear
 
 
@@ -19,8 +19,8 @@ class TurbulenceFieldSite(Site):
         self.time = 0
         self.step_handlers = [self.step]
 
-    def get_windspeed(self, x, y, z, time=None):
-        return self.get_windspeed_grid(Points(x, y, z), time)
+    def initialize(self, flowSimulation):
+        self.turbulenceField.initialize(flowSimulation)
 
     def add_mean_wind(self, xyz, uvw):
         U = self.ws
@@ -31,40 +31,43 @@ class TurbulenceFieldSite(Site):
         uvw[0] += U
         return uvw
 
-    def get_windspeed_grid(self, grid, time=None):
+    def get_windspeed(self, view, time=None):
         if time is None:
             time = self.time
-        if isinstance(grid, Points):
-            xyz = grid.x, grid.y, grid.z
-            uvw = self.turbulenceField(grid.x, grid.y, grid.z, time)
-        elif (isinstance(grid, Grid3D) or grid.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
+        assert isinstance(view, View)
+        if isinstance(view, Points):
+            xyz = view.XYZ
+            uvw = self.turbulenceField(*xyz, time)
+        elif (isinstance(view, Grid3D) or view.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
             def slice_repeat(s, N):
                 if isinstance(s, np.ndarray):
-                    s = s % N
+                    s = np.atleast_1d(s % N)
                 return s
 
-            if isinstance(grid, Grid3D):
-                slices = grid.slices
+            if isinstance(view, Grid3D):
+                slices = view.slices
             else:
-                slices = grid.get_slices(*self.turbulenceField.get_axes(time))
+                slices = view.get_slices(*self.turbulenceField.get_axes(time))
             shape = self.turbulenceField.uvw.shape[1:]
             x_slice, y_slice, z_slice = [slice_repeat(s, N) for s, N in zip(slices, shape)]
-            xyz = np.meshgrid(grid.x, grid.y, grid.z, indexing='ij')
-            uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].copy()
-        else:
-            x, y, z = grid.x, grid.y, grid.z
-            if any([v is None for v in [x, y, z]]):
+            xyz = view.XYZ
+            s = (3,) + view.shape
+            uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].reshape(s).copy(order='F')
+            uvw = uvw.astype(float)
+        elif isinstance(view, Grid):
+            if any([v is None for v in view]):
                 adap_err = ["", "or set adaptive to True "][hasattr(self.turbulenceField, 'x')]
-                err = f'Grid undefined. Please specify the grid explicitly {adap_err}when instantiating {grid.__class__.__name__}'
+                err = f'Grid undefined. Please specify the grid explicitly {adap_err}when instantiating {view.__class__.__name__}'
                 raise TypeError(err)
+            xyz = view.XYZ
+            uvw = self.turbulenceField(*xyz, time=time)
 
-            xyz = X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
-            uvw = self.turbulenceField(X.ravel(), Y.ravel(), Z.ravel(), time=time).reshape((3,) + X.shape)
-
+        else:  # pragma: no cover
+            raise NotImplementedError(xyz.__class)
         return self.add_mean_wind(xyz, uvw)
 
-    def get_turbulence_intensity(self, x, y, z):
-        return self.get_windspeed(x, y, z)[0] * 0 + self.ti
+    def get_turbulence_intensity(self, xyz):
+        return self.get_windspeed(xyz)[0] * 0 + self.ti
 
     def step(self, flowSimulation):
         self.time = flowSimulation.time

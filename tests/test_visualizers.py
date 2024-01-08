@@ -1,7 +1,5 @@
 from py_wake.deficit_models.gaussian import NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
@@ -25,7 +23,7 @@ def test_flow_visualizer():
     x, y = [0, 400], [0, 0]
 
     turbfield = MannTurbulenceField.from_netcdf(tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
-                                                transport_speed=ws, offset=(-2500, -100, 20))
+                                                offset=(-2500, -100, 20))
     turbfield.scale_TI(ti=ti, U=ws)
     turbfield.uvw[:, :3] = 5
     turbfield.uvw[:, :, :3] = 5
@@ -77,11 +75,9 @@ def test_flow_visualizer():
         fig
     ]
 
-    fs = DWMFlowSimulation(site, windTurbines=wt,
-                           wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
-                           d_particle=.2 * 10,
-                           dt=1, fc=.1, n_particles=10,
-                           )
+    fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=wt,
+                                  wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
+                                  dt=1, fc=0.1, d_particle=2, n_particles=10)
     fs.add_step_handlers(step_handlers, t0=50, dt=None)
     fs.run(53)
     if 0:
@@ -108,11 +104,11 @@ def test_animation():
         pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y)
-    fs.run(100, True)
+    fs.run(100)
     for ext in ['.gif', '.avi']:
         f = Path(tfp + f'tmp{ext}')
         f.unlink(missing_ok=True)
-        fs.animate(fs.time + 3, filename=f)
+        fs.animate(fs.time + 3, filename=f, verbose=False)
         assert f.exists()
 
     plt.close('all')

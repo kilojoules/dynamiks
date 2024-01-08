@@ -33,7 +33,7 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
         atm.scale(U=U)
 
     step_handlers = []
-    turbfield = MannTurbulenceField.generate(transport_speed=U, offset=(0, 0, 0),
+    turbfield = MannTurbulenceField.generate(offset=(0, 0, 0),
                                              dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
     turbfield.scale_TI(ti=0, U=U)
     site = TurbulenceFieldSite(ws=U, ti=ti, turbulenceField=turbfield)
@@ -70,18 +70,17 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
         plt.legend()
         plt.show()
 
-    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(),
-                                  ref, 2)
+    npt.assert_array_almost_equal(fs.get_windspeed(view1d, include_wakes=True)[0].squeeze(), ref, 2)
 
-    npt.assert_array_almost_equal([fs.get_windspeed(x=view1d.x, z=view1d.z, y=y_, include_wakes=True)[0, 0]
+    npt.assert_array_almost_equal([fs.get_windspeed([view1d.x, y_, view1d.z], include_wakes=True)[0, 0]
                                    for y_ in view1d.y],
                                   ref, 2)
 
     axes = turbfield.get_axes(fs.time)
     grid3d = Grid3D(x_slice=slice(5, 6), y_slice=slice(0, 17), z_slice=slice(10, 11), axes=axes)
     grid1d = YView(x=grid3d.x, z=grid3d.z, y=grid3d.y, adaptive=False)
-    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=grid3d, include_wakes=True)[0].squeeze(),
-                                  fs.get_windspeed_grid(grid=grid1d, include_wakes=True)[0].squeeze())
+    npt.assert_array_almost_equal(fs.get_windspeed(grid3d, include_wakes=True)[0].squeeze(),
+                                  fs.get_windspeed(grid1d, include_wakes=True)[0].squeeze())
 
 
 def test_IsotropicMannTurbulence_ainslie():
@@ -102,13 +101,13 @@ def test_IsotropicMannTurbulence_ainslie():
                                   addedTurbulenceModel=atm,
                                   step_handlers=step_handlers)
     if 0:
-        fig = InteractiveFigure()
-        ax1, ax2 = fig.subplots(2, figsize=(10, 8))[1]
+        fig = InteractiveFigure(figsize=(10, 8))
+        ax1, ax2 = fig.subplots(2)
 
-        view2d = XYView(z=70, x=np.linspace(-500, 500), y=np.linspace(-200, 200), adaptive=False)
-        view1d = YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True)
-        flow_visualizer = Flow1DVisualizer(view1d, ax=ax2)
-        step_handlers = (fs._visualization_step_handlers(ax1, view=view2d, particleProfileVisualizer=False) +
+        view2d = XYView(z=70, x=np.linspace(-500, 500), y=np.linspace(-200, 200), adaptive=False, ax=ax1)
+        view1d = YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True, ax=ax2)
+        flow_visualizer = Flow1DVisualizer(view=view1d)
+        step_handlers = (fs._visualization_step_handlers(view=view2d, flowVisualizer=Flow2DVisualizer(), particleVisualizer=False) +
                          [AxesInitializer(ax=ax2),
                           flow_visualizer, fig])
 
@@ -123,7 +122,8 @@ def test_IsotropicMannTurbulence_ainslie():
         plt.plot(view1d.y, ref, label='ref')
         plt.legend()
         plt.show()
-    npt.assert_array_almost_equal(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), ref, 2)
+    npt.assert_array_almost_equal(fs.get_windspeed(view1d, include_wakes=True)[0].squeeze(), ref, 2)
+    npt.assert_array_almost_equal([fs.get_windspeed([200, y, 70], include_wakes=True)[0, 0] for y in view1d.y], ref, 2)
 
 
 def test_deficit():
@@ -139,11 +139,12 @@ def test_deficit():
                      view=XYView(z=70, x=np.linspace(-200, 500), y=np.linspace(-200, 200), adaptive=False),
                      flowVisualizer=Flow2DVisualizer(flow2d=Flow(uvw='v')))
     grid = YView(x=-100, z=70, y=np.linspace(-100, 100), adaptive=False)
-    uvw = fs.get_windspeed_grid(grid=grid, include_wakes=True).squeeze()
+    uvw = fs.get_windspeed(grid, include_wakes=True).squeeze()
     if 0:
         plt.plot(grid.y, uvw[1])
+        plt.show()
     npt.assert_allclose(uvw.mean(1), [8.54, 0, 0], atol=0.06)
 
 
 if __name__ == '__main__':
-    test_IsotropicMannTurbulence(AutoScalingIsotropicMannTurbulence())
+    test_IsotropicMannTurbulence_ainslie()

@@ -4,7 +4,42 @@ from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from dynamiks.utils.geometry import get_east_north_height
 
 
-class Grid3D():
+class View():
+    def __init__(self, x, y, z):
+        self.x = x
+        self.y = y
+        self.z = z
+
+    def __getitem__(self, s):
+        return [self.x, self.y, self.z][s]
+
+
+class Points(View):
+    def __init__(self, x, y, z):
+        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
+        assert len(x) == len(y) == len(z)
+        View.__init__(self, x, y, z)
+
+    # @property
+    # def shape(self):
+    #     return (len(self.x),)
+
+    @property
+    def XYZ(self):
+        return self
+
+
+class Grid(View):
+    @property
+    def shape(self):
+        return np.shape(self.x) + np.shape(self.y) + np.shape(self.z)
+
+    @property
+    def XYZ(self):
+        return np.reshape(np.meshgrid(self.x, self.y, self.z, indexing='ij'), (3,) + self.shape)
+
+
+class Grid3D(Grid):
     def __init__(self, x_slice, y_slice, z_slice, axes):
         self.x_slice = x_slice
         self.y_slice = y_slice
@@ -18,19 +53,19 @@ class Grid3D():
                 x0, dx = ax[0], ax[1] - ax[0]
                 assert np.allclose(np.diff(ax), dx), "axes must be equidistant"
                 return s * dx + x0
+        Grid.__init__(self, *[get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])])
 
-        self.x, self.y, self.z = [get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])]
 
-
-class View2D():
+class View2D(Grid):
 
     def __init__(self, x, y, z, adaptive, ax, xlim, ylim):
         if any([v is None for v in [x, y, z]]) and not adaptive:
             raise TypeError(
                 f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
-        self.x = self.desired_x = x
-        self.y = self.desired_y = y
-        self.z = self.desired_z = z
+        self.desired_x = x
+        self.desired_y = y
+        self.desired_z = z
+        Grid.__init__(self, x, y, z)
         self.adaptive = adaptive
         self._ax = ax
         self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
@@ -50,7 +85,6 @@ class View2D():
     def get_slices(self, x, y, z):
         def get_slice(actual, xyz):
             dactual = actual[1] - actual[0]
-
             desired = getattr(self, f'desired_{xyz}')
             if desired is None:
                 desired = actual
@@ -67,7 +101,7 @@ class View2D():
                 slices.append(get_slice(xyz, n))
             else:
                 i = np.argmin(np.abs(xyz - getattr(self, n)))
-                slices.append(np.array([i]))
+                slices.append(np.array(i))
 
         self.x, self.y, self.z = [(x[1] - x[0]) * s + x[0] for x, s in zip([x, y, z], slices)]
         return slices
@@ -78,9 +112,10 @@ class View2D():
 
 class View1D(View2D):
     def __init__(self, x, y, z, adaptive, ax, xlim):
-        self.x = self.desired_x = x
-        self.y = self.desired_y = y
-        self.z = self.desired_z = z
+        x = self.desired_x = [np.asarray(x), None][x is None]
+        y = self.desired_y = [np.asarray(y), None][y is None]
+        z = self.desired_z = [np.asarray(z), None][z is None]
+        Grid.__init__(self, x, y, z)
         self.adaptive = adaptive
         self._ax = ax
         self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
@@ -167,12 +202,3 @@ class YZView(View2D):
         wt = fs.windTurbines
         y, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[1, 2]]
         WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
-
-
-class Points(View2D):
-    def __init__(self, x, y, z):
-        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
-        assert len(x) == len(y) == len(z)
-        self.x = x
-        self.y = y
-        self.z = z

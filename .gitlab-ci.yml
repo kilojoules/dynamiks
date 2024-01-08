@@ -12,6 +12,7 @@ test_Dynamiks:  # name the job what we like
   stage:  # build, test, deploy defined by default [2]
     test
   script:
+  - pip install "psutil~=5.0" --upgrade # >= 5.9 & <6
   - pip install -e .[test]  --ignore-installed tbb
   - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --force-reinstall --no-deps
   - python -c "from h2lib_tests.utils import install_license; install_license()"
@@ -45,9 +46,11 @@ test_Dynamiks_windows:  # name the job what we like
   script:  # runs on windows machine due to tag below
   - conda init powershell
   - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
-  - conda activate py38
+  - conda activate py311
+  - conda install -c conda-forge ffmpeg -y
   - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
   - pip install hipersim --upgrade
+  - pip install h2lib[test]
   - pip install -e .[test] --no-deps
   - python -c "from h2lib_tests.utils import install_license; install_license()"
   - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc

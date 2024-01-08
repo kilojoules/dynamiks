@@ -61,8 +61,8 @@ class AnimationFigure():
         self.subplots = self.fig.subplots
         self.clf = self.fig.clf
 
-    def animate(self, flowSimulation, frames=100, interval=10, repeat=False):
-        pbar = tqdm(total=frames)
+    def animate(self, flowSimulation, frames=100, interval=10, repeat=False, verbose=True):
+        pbar = tqdm(total=frames, disable=not verbose)
 
         def step(index):
             if pbar.n <= index:
@@ -151,18 +151,20 @@ class ParticleVisualizer():
     def __call__(self, flowSimulation):
 
         fs = flowSimulation
+
         # index of first, x, and second, y, axis
         ax = self.view.ax
         for i in range(fs.n_wt):
             c = color_lst[i % len(color_lst)]
-            xy = fs.particle_positions_xyz[self.xy_index, i]
+            xy = fs.particle_positions_xip[self.xy_index, i]
             if isinstance(self.view, EastNorthView):
                 xy = get_east_north_height([xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
                     # TODO: 5x max(R)???
+                    assert self.view.plane == 'xy', f'requested plane {self.view.plane} and only xy is implemented'
                     hcw = np.linspace(-5 * 40, 5 * 40)
-                    deficit = fs.particle_profiles[i, j].get_profile(hcw, 0)
+                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(x, hcw, 0)
 
                     ax.plot(x + deficit * 10, y + hcw, color=c)
 

@@ -20,22 +20,34 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
         self.r_max = r_max
         self.n_r = n_r
 
-    def new_particle_deficit(self, windTurbine, particle_position_function):
-        u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+    def get_kwargs_func(self):
+        def kwargs_func(windTurbine):
+            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+            r = np.linspace(0, self.r_max, self.n_r)
+            a = windTurbine.axisymetric_induction(r)[:, 0]
+            TI = windTurbine.rotor_avg_ti()[0]
+            return {'u_scale': u_scale,
+                    'a': a,
+                    'TI': TI,
+                    'D': windTurbine.diameter()}
+        return kwargs_func
+
+    def new_particle_deficit(self, particle_position, ip, u_scale, a, TI, D):
         r = np.linspace(0, self.r_max, self.n_r)
-        a = windTurbine.axisymetric_induction(r)[:, 0]
-        U, V = self.boundaryConditionModel.function(r, a)
-        TI = windTurbine.rotor_avg_ti()
-        return AinslieDeficitProfile(generator=self, particle_position_function=particle_position_function,
+        U, V = self.boundaryConditionModel(r, a)
+        return AinslieDeficitProfile(generator=self, particle_position=particle_position, ip=ip,
                                      u_scale=u_scale,
-                                     diameter=windTurbine.diameter(), r=r, U=U, V=V, TI=TI)
+                                     diameter=D, r=r, U=U, V=V, TI=TI)
 
 
 class AinslieDeficitProfile(ParticleDeficitProfile):
-    def __init__(self, generator, particle_position_function, diameter, u_scale, r, U, V, TI, dx=0.1):
-        ParticleDeficitProfile.__init__(self, generator=generator,
-                                        particle_position_function=particle_position_function,
-                                        u_scale=u_scale)
+    def __init__(self, generator, particle_position, ip, diameter, u_scale, r, U, V, TI, dx=0.1):
+        ParticleDeficitProfile.__init__(
+            self,
+            generator=generator,
+            initial_position=particle_position,
+            u_scale=u_scale,
+            ip=ip)
         self.R = diameter / 2
         self.r = r
         self.dr = r[1] - r[0]
@@ -68,7 +80,8 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         rel_x, rel_y, rel_z = [v / self.R for v in [rel_x, rel_y, rel_z]]
         assert len(np.unique(rel_x)) == 1
-        assert np.unique(rel_x) == self.evolved_x_R  # Call get_profile first
+        assert np.unique(rel_x) == self.evolved_x_R, (self.ip,
+                                                      np.unique(rel_x), self.evolved_x_R)  # Call get_profile first
         deficit_gradient_norm = np.interp(rel_y**2 + rel_z**2, self.r**2, self.dUdr)
         return deficit_gradient_norm / self.R
 

@@ -6,7 +6,7 @@ from numpy import newaxis as na
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.views import Grid3D
+from dynamiks.views import Grid3D, Points
 from py_wake.utils.grid_interpolator import GridInterpolator
 
 
@@ -26,14 +26,14 @@ def test_random_turbulence_field():
 
 def test_turbulence_field_generate():
 
-    tf = MannTurbulenceField.generate(transport_speed=10, offset=(0, 0, 0), L=29.4, Nxyz=(256, 8, 8))
+    tf = MannTurbulenceField.generate(offset=(0, 0, 0), L=29.4, Nxyz=(256, 8, 8))
 
     # save for reference test
     # tf.save(tfp + 'mann_turb')
 
     tf_ref = MannTurbulenceField.from_netcdf(
         tfp + 'mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_256x8x8_1.000x1.00x1.00_s0001.nc',
-        transport_speed=10, offset=(0, 0, 0))
+        offset=(0, 0, 0))
     x = np.linspace(tf.x[0], tf.x[-1])
 
     if 0:
@@ -49,7 +49,7 @@ def test_turbulence_field_generate():
     if os.path.isfile(tfp + 'tmp.nc'):
         os.remove(tfp + 'tmp.nc')
     tf.to_netcdf(folder=tfp, filename='tmp.nc')
-    tf_saved = MannTurbulenceField.from_netcdf(tfp + 'tmp.nc', transport_speed=10, offset=(0, 0, 0))
+    tf_saved = MannTurbulenceField.from_netcdf(tfp + 'tmp.nc', offset=(0, 0, 0))
     assert tf.to_xarray().equals(tf_saved.to_xarray())
 
 
@@ -59,7 +59,7 @@ def get_linear_turbulence(Nxyz, dxyz):
     v = np.arange(Ny)[na, :, na] * np.ones((Nxyz))
     w = np.arange(Nz)[na, na, :] * np.ones((Nxyz))
 
-    return MannTurbulenceField(transport_speed=0, offset=[0, 0, 0], uvw=np.array([u, v, w]), Nxyz=Nxyz, dxyz=dxyz,
+    return MannTurbulenceField(offset=[0, 0, 0], uvw=np.array([u, v, w]), Nxyz=Nxyz, dxyz=dxyz,
                                alphaepsilon=1, L=1, Gamma=1, seed=-1)
 
 
@@ -78,7 +78,7 @@ def test_from_hawc2():
     ref = get_linear_turbulence((16, 8, 4), dxyz)
     ref.to_hawc2(tfp, 'tmp')
     filenames = [os.path.join(tfp + f"tmp{uvw}.turb") for uvw in 'uvw']
-    turb_field = MannTurbulenceField.from_hawc2(filenames, transport_speed=0, offset=[0, 0, 0], Nxyz=ref.Nxyz, dxyz=dxyz,
+    turb_field = MannTurbulenceField.from_hawc2(filenames, offset=[0, 0, 0], Nxyz=ref.Nxyz, dxyz=dxyz,
                                                 alphaepsilon=1, L=1, Gamma=1, seed=-1)
     attrs = [k for k in dir(turb_field)
              if isinstance(getattr(turb_field, k), (int, float, np.integer, tuple, str, list, np.ndarray))]
@@ -96,12 +96,11 @@ def test_get_slices():
     for t in [0, 30]:
         site.time = t
         for x in [-3000, 0, 1000]:
-            ref = site.get_windspeed(x, 0, 70)
+            ref = site.get_windspeed(Points(x, 0, 70))
             grid = Grid3D(
                 tf.get_slice(x, 0, site.time), y_slice, z_slice,
                 axes=tf.get_axes(site.time))
-            uvw_g = site.get_windspeed_grid(grid)
-            x_ax = tf.get_axes(site.time)[0]
+            uvw_g = site.get_windspeed(grid)
 
-            uvw = GridInterpolator([grid.x, grid.y, grid.z], np.moveaxis(uvw_g, 0, -1))((x, 0, 70)).T
+            uvw = GridInterpolator(list(grid), np.moveaxis(uvw_g, 0, -1))((x, 0, 70)).T
             npt.assert_array_almost_equal(ref, uvw)

@@ -10,11 +10,12 @@ import numpy as np
 from py_wake.deficit_models.fuga import FugaDeficit
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dynamiks.views import XYView, YView, XView
+from dynamiks.views import XYView, YView, Points
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 
 
 def test_pywake_wrapper():
@@ -28,7 +29,8 @@ def test_pywake_wrapper():
     deficit_model = FugaDeficit()
 
     step_handlers = []
-
+    ref = [0.0, 0.0, 0.0, 0.0, 0.0, 0.128, 0.435, 0.958, 1.699, 2.148, 2.471, 2.483, 2.482,
+           2.472, 2.493, 2.494, 2.482, 2.489, 2.495, 2.488]
     if plot:
         px = 500
         py = np.linspace(-200, 400, 1000)
@@ -44,6 +46,7 @@ def test_pywake_wrapper():
             ax3.plot(tsd.time, tsd.data)
             ax1.plot(y_lst * 0 + 500, y_lst, '--k')
             ax1.plot(500, 0, '.k')
+            ax3.plot(np.arange(1, 97, 5), ref, 'xk')
 
         view1 = XYView(y=None, z=None, ax=ax1, xlim=[-100, 800])
         step_handlers = [
@@ -56,18 +59,19 @@ def test_pywake_wrapper():
             ifig,
         ]
 
-    tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(500, 0, 70)[0], coords={})
+    tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(Points(500, 0, 70))[0], coords={})
     step_handlers.append(tsd)
 
-    fs = DWMFlowSimulation(site, windTurbines=wt,
+    fs = DWMFlowSimulation(site, windTurbines=wt, dt=1,
                            wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
                            d_particle=2,
-                           dt=1, fc=.1, n_particles=10,
+                           n_particles=10,
                            addedTurbulenceModel=None,
+                           particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1),
                            step_handlers=step_handlers
                            )
 
-    fs.run(100, verbose=True)
+    fs.run(100, verbose=False)
 
     # print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
     npt.assert_array_almost_equal(np.squeeze(tsd.data[::5]),
@@ -82,8 +86,8 @@ def test_profiles():
     x, y = [0, 0, 0, 100], [0, 300, 200, 50]
 
     step_handlers = []
-    px = 500
     py = np.linspace(-200, 400, 1000)
+    px = py * 0 + 500
     pz = py * 0 + 70
 
     deficit_generator_lst = [
@@ -110,7 +114,7 @@ def test_profiles():
                                       step_handlers=step_handlers)
         fs.run(100)
 
-        deficit = fs.get_deficit_x(px, py, pz, i=np.arange(len(x)))[0]
+        deficit = fs.get_deficit(Points(px, py, pz))[0]
         if plot:
             plt.xlim([-100, 800])
             c = plt.plot(deficit * 10 + px, py, label=l)[0].get_color()

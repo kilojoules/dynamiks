@@ -1,5 +1,5 @@
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dynamiks.dwm.particle_motion_models import ParticleMotionModel, HillVortexParticleMotion
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel, HillVortexParticleMotion, CutOffFrqLarsen2008
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
 from dynamiks.views import XYView
 import matplotlib.pyplot as plt
@@ -14,24 +14,24 @@ def test_update_initial_speed():
         def initial_speed(self, windTurbine=None):
             return np.array([5])
 
-    psm = MyPSM(update_initial_speed=False)
-    fs = DefaultDWMFlowSimulation(ParticleMotionModel=psm, dt=0.01, d_particle=.1)
+    psm = MyPSM(CutOffFrqLarsen2008, update_initial_speed=False)
+    fs = DefaultDWMFlowSimulation(particleMotionModel=psm, dt=0.01, d_particle=.1)
     fs.step()
-    while fs.particle_positions_xyz[0, 0, -1] == 0:
+    while fs.particle_positions_xip[0, 0, -1] == 0:
         fs.step()  # run until new particle is emitted
 
-    npt.assert_allclose(fs.particle_velocity_uvw[0, 0, -1], 5, atol=0.03)
+    npt.assert_allclose(fs.particle_velocity_uip[0, 0, -1], 5, atol=0.03)
 
 
 def test_deflection_pywake_deficit():
-    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], ParticleMotionModel=HillVortexParticleMotion(),
+    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()),
                                   site='uniform')
     fs.windTurbines.yaw = 20, -20
     fs.windTurbines.tilt = 6, -6
     fs.run(65)
-    x, y, z = fs.particle_positions_xyz
+    x, y, z = fs.particle_positions_xip
     npt.assert_array_almost_equal(y[0], -y[1] + 200)
     npt.assert_array_almost_equal(-y[0], [-0., 2.74, 12.31, 21.85, 30.15, 36.94, 42.53, 47.19, 51.12, 54.47], 2)
     npt.assert_array_almost_equal(z[0] - 70, 70 - z[1])
@@ -55,14 +55,14 @@ def test_deflection_ainslie_deficit():
     except ModuleNotFoundError:
         pytest.xfail('jDWM not installed')
 
-    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], ParticleMotionModel=HillVortexParticleMotion(),
+    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=jDWMAinslieGenerator(),
                                   site='uniform')
     fs.windTurbines.yaw = 20, -20
     fs.windTurbines.tilt = 6, -6
     fs.run(55)
-    x, y, z = fs.particle_positions_xyz
+    x, y, z = fs.particle_positions_xip
     npt.assert_array_almost_equal(y[0], -y[1] + 200)
     npt.assert_array_almost_equal(-y[0], [-0., 0.86, 6.05, 11.21, 16.27, 21.18, 25.99, 30.75, 35.41, 39.89], 2)
     npt.assert_array_almost_equal(z[0] - 70, 70 - z[1])

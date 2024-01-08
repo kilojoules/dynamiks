@@ -3,10 +3,13 @@ import inspect
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.wind_turbines._wind_turbines import WindTurbines as WindTurbinesPW
-from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
 from py_wake.deficit_models.utils import ct2a_madsen
+from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
+
 from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
+from multiclass_interface.multiprocess_interface import MultiProcessClassInterface
+import atexit
 
 
 class PyWakeWindTurbines(WindTurbines):
@@ -50,20 +53,17 @@ class PyWakeWindTurbines(WindTurbines):
             def rotor_position(self):
                 return self.windTurbines.rotor_position[:, idx]
 
-            def __getattribute__(self, name):
-                try:
-                    return object.__getattribute__(self, name)
-                except AttributeError:
-                    attr = getattr(self.windTurbines, name)
-                    if inspect.ismethod(attr) and 'idx' in inspect.getfullargspec(attr).args:
-                        def wrap(*args, **kwargs):
-                            res = getattr(self.windTurbines, name)(*args, idx=self.idx, **kwargs)
-                            if isinstance(self.idx, int):
-                                res = res[..., na]
-                            return res
-                        return wrap
-                    else:
-                        return attr
+            def __getattr__(self, name):
+                attr = getattr(self.windTurbines, name)
+                if inspect.ismethod(attr) and 'idx' in inspect.getfullargspec(attr).args:
+                    def wrap(*args, **kwargs):
+                        res = getattr(self.windTurbines, name)(*args, idx=self.idx, **kwargs)
+                        if isinstance(self.idx, int):
+                            res = res[..., na]
+                        return res
+                    return wrap
+                else:
+                    return attr
         return WindTurbine(self, idx)
 
     def diameter(self, idx=slice(None)):
@@ -72,26 +72,49 @@ class PyWakeWindTurbines(WindTurbines):
     def hub_height(self, idx=slice(None)):
         return self.windTurbine.hub_height(self.types[idx])
 
-    def ct(self, idx=slice(None)):
+    def ct(self, ws=None, idx=slice(None)):
         options = {'type': self.types[idx]}
         kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
+        if ws is None:
+            ws = self.rotor_avg_windspeed(include_wakes=True, idx=idx)[0]
+        return self.windTurbine.ct(ws, **kwargs)
 
-        return self.windTurbine.ct(self.rotor_avg_windspeed(include_wakes=True, idx=idx)[0], **kwargs)
-
-    def power(self, idx=slice(None), include_wakes=True):
+    def power(self, include_wakes=True, idx=slice(None)):
         options = {'type': self.types[idx]}
         kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
 
         return self.windTurbine.power(self.rotor_avg_windspeed(idx=idx, include_wakes=include_wakes)[0], **kwargs)
 
     def rotor_avg_induction(self, idx=slice(None)):
-        return ct2a_madsen(self.ct(idx))
+        return ct2a_madsen(self.ct(idx=idx))
 
-    def axisymetric_induction(self, r, idx):
+    def axisymetric_induction(self, r, idx=slice(None)):
         tsr = 7
-        a_target = self.rotor_avg_induction(idx)
-        r, a = self.inductionModel(tsr=tsr, a_target=a_target, r=r)
+        a_target_lst = self.rotor_avg_induction(idx)
+        a = np.moveaxis([self.inductionModel(tsr=tsr, a_target=a_target, r=r)[1]
+                         for a_target in np.atleast_1d(a_target_lst)], 0, -1)
+        if isinstance(idx, int):
+            a = a[..., 0]
         return a
 
     def yaw_tilt(self, idx=slice(None)):
         return np.array([self.yaw[idx], self.tilt[idx]])
+
+
+class DummyWT():
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+
+class ParallelPyWakeWindTurbines(PyWakeWindTurbines):
+    def __init__(self, x, y, windTurbine, types=0, z=0, inductionModel=None):
+        PyWakeWindTurbines.__init__(self, x, y, windTurbine, types=types, z=z, inductionModel=inductionModel)
+        self.dist_wt = MultiProcessClassInterface(DummyWT, [(x, y) for x, y in zip(x, y)])
+        atexit.register(self.dist_wt.close)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.dist_wt.close()

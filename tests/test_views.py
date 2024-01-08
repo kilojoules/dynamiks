@@ -1,5 +1,5 @@
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, tfp, npt
-from dynamiks.views import XYView, XZView, YZView, EastNorthView
+from dynamiks.views import XYView, XZView, YZView, EastNorthView, Points
 import matplotlib.pyplot as plt
 import numpy as np
 import matplotlib
@@ -53,3 +53,8 @@ def test_views():
     if 0:
         plt.show()
     plt.close('all')
+
+
+# def test_points_shape():
+#     p = Points(x=[1, 2, 3], y=[0, 0, 0], z=[70, 70, 70])
+#     assert p.shape == (3,)

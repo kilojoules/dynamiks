@@ -8,7 +8,7 @@ class Flow():
         self.include_wakes = include_wakes
 
     def __call__(self, flowSimulation, view):
-        return flowSimulation.get_windspeed_grid(view, self.include_wakes)[self.comp].squeeze()
+        return flowSimulation.get_windspeed(view, self.include_wakes)[self.comp]
 
 
 class Flow2DVisualizer():
@@ -28,8 +28,10 @@ class Flow2DVisualizer():
         X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
         c = self.view.ax.contourf(X, Y, flow, levels=self.levels)
         if self.color_bar:
-            if hasattr(self, 'cb'):
+            try:
                 self.cb.remove()
+            except BaseException:
+                pass
             self.cb = plt.colorbar(c, ax=self.view.ax)
 
 
