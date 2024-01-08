@@ -92,7 +92,7 @@ class SynchronizedAutoScalingIsotropicMannTurbulence(AutoScalingIsotropicMannTur
         IsotropicMannTurbulence.initialize(self, flowSimulation)
         self.generate(dxyz=flowSimulation.site.turbulenceField.dxyz)
         np.random.seed(self.seed)
-        self.ioffsets = np.random.randint(0, 128, (3, flowSimulation.n_wt)) * 0
+        self.ioffsets = np.random.randint(0, 128, (3, flowSimulation.n_wt))
         self.offsets = self.ioffsets * np.asarray(self.mannTurbulenceField.dxyz)[:, na]
         self.main_turublenceField_Nxyz = flowSimulation.site.turbulenceField.Nxyz
 
