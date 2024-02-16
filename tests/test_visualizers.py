@@ -124,12 +124,13 @@ def test_increase_coverage():
         plt.gcf().canvas.flush_events()
 
     fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0], site='mann', step_handlers=[
-        AxesInitializer(title='y=0, z=70', ylabel='u [m/s]', xlabel='x [m]', xlim=[-500, 1000], ylim=[-3, 13]),
+        AxesInitializer(ax=fig.gca(), title='y=0, z=70',
+                        ylabel='u [m/s]', xlabel='x [m]', xlim=[-500, 1000], ylim=[-3, 13]),
         Flow1DVisualizer(view=XView(y=0, z=70)),
-        update
+        # update
     ])
     fs.run(10)
-    if 0:
+    if 1:
         fs.run(110)
         plt.show()
     plt.close('all')

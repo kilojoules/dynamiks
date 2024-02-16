@@ -1,8 +1,7 @@
 [run]
 omit = 
-	dy_wake/tests/*
-	dy_wake/examples/data/*
-	dy_wake/validation/*
-    tmp/*
+	dynamiks/version.py
+	tmp/*
+	
 [report]
 fail_under = 100

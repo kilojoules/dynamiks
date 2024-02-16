@@ -1,11 +1,12 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = [
+    "setuptools>=60",
+    "setuptools-scm>=8.0"]
+build-backend = "setuptools.build_meta"
 
 
 [project]
-name = "dynamiks"
-version = "0.0.2"
+name = "Dynamiks"
 authors = [
   { name="Mads M. Pedersen", email="mmpe@dtu.dk" },
 ]
@@ -18,13 +19,14 @@ classifiers = [
 ]
 dependencies = [
   "numpy",
-  "py_wake",
+  "py_wake@git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git",
   "xarray",
   "matplotlib",
   "tqdm",
   "hipersim",
   "jDWM",
 ]
+dynamic = ["version"]
 
 [project.urls]
 "Homepage" = "https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks"
@@ -33,7 +35,10 @@ dependencies = [
 
 [project.optional-dependencies]
 test  = ["h2lib","h2lib_tests"]
+hawc2 = ["h2lib"]
 
+[tool.setuptools]
+packages = ["dynamiks"]
 
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.setuptools_scm]
+version_file = "dynamiks/version.py"

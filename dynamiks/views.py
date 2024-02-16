@@ -73,7 +73,9 @@ class View2D(Grid):
 
     @property
     def ax(self):
-        return self._ax or plt.gca()
+        if self._ax is None:
+            self._ax = plt.figure().gca()
+        return self._ax
 
     @ax.setter
     def ax(self, value):

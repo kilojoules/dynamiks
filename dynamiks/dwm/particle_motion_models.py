@@ -21,7 +21,7 @@ CutOffFrqLio2021 = CutOffFrq(16)
 
 
 class ParticleMotionModel():
-    def __init__(self, cut_off_frequency, update_initial_speed=True):
+    def __init__(self, cut_off_frequency=CutOffFrqLio2021, update_initial_speed=True):
         self.update_initial_speed = update_initial_speed
         self._alpha = None
         self.cut_off_frequency = cut_off_frequency

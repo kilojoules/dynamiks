@@ -2,11 +2,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 import os
-from abc import abstractmethod, ABC
-from tqdm import tqdm
-from dynamiks.views import XYView, EastNorthView
+from tqdm.auto import tqdm
+from dynamiks.views import EastNorthView
 from dynamiks.utils.geometry import get_east_north_height
-from matplotlib.figure import Figure
+
 
 # [plt.plot([])[0].get_color() for _ in range(10)]
 color_lst = [
@@ -20,37 +19,6 @@ color_lst = [
     '#7f7f7f',
     '#bcbd22',
     '#17becf']
-
-
-# class Figure():
-#     def __init__(self, **fig_kw):
-#         self.fig_kw = fig_kw
-#
-#     @property
-#     def figure(self):
-#         if not hasattr(self, '_figure'):
-#             self._figure = plt.figure(**self.fig_kw)
-#         return self._figure
-#
-#     @property
-#     def axes(self):
-#         return self.figure.axes
-#
-#     def __getattr__(self, name):
-#         try:
-#             return object.__getattr__(self, name)
-#         except AttributeError:
-#             if name == '_figure':
-#                 raise
-#             return getattr(self.figure, name)
-#
-#     def subplots(self, nrows=1, ncols=1, **fig_kw):
-#         if hasattr(self, '_figure'):
-#             plt.close(self._figure)
-#         self._figure, axes = plt.subplots(nrows=nrows, ncols=ncols, **fig_kw)
-#         return self._figure, axes
-#
-#         ""
 
 
 class AnimationFigure():
@@ -97,21 +65,17 @@ class InteractiveFigure():
         self.clf = self.fig.clf
 
     def __call__(self, flowSimulation):
-        # for ax in self.fig.axes:
-        #     if ax.get_xlim() == ax.get_ylim() == (-0.05500000000000001, 0.05500000000000001):
-        #         ax.axis('scaled')
-
         self.fig.canvas.draw()
         self.fig.canvas.flush_events()
 
 
 class AxesInitializer():
-    def __init__(self, ax=None, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto'):
+    def __init__(self, ax, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto'):
         self.xlabel = xlabel
         self.ylabel = ylabel
         self.title = title
-        if ax is None:
-            ax = plt.gca()
+        # if ax is None:
+        #     ax = plt.figure().gca()
         self.ax = ax
         self.xlim = xlim
         self.ylim = ylim
@@ -125,7 +89,16 @@ class AxesInitializer():
             self.ax.set_ylim(self.ylim)
 
     def __call__(self, fs):
+        try:  # pragma: no cover
+            from IPython import get_ipython
+            assert 'IPKernelApp' in get_ipython().config
+            from IPython import display
+            display.clear_output(wait=True)
+            display.display(self.ax.figure)
+        except (ModuleNotFoundError, AttributeError, AssertionError):
+            pass
         self.ax.cla()
+
         if self.xlabel:
             self.ax.set_xlabel(self.xlabel)
         if self.ylabel:

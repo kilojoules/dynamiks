@@ -27,17 +27,14 @@ step_handler_time = {}
 
 class DWMFlowSimulation():
 
-    def __init__(self, site, windTurbines,
-                 wakeDeficitModel, dt,
-                 particleMotionModel,
-                 d_particle=0.2, n_particles=100,
+    def __init__(self, site, windTurbines, wakeDeficitModel, dt,
+                 particleMotionModel=ParticleMotionModel(), d_particle=0.2, n_particles=None,
                  wind_direction=270,
                  step_handlers=None,
                  superpositionModel=LinearSum(),
                  addedTurbulenceModel=SynchronizedAutoScalingIsotropicMannTurbulence(),
                  windTurbinesParticles_cls=WindTurbinesParticles
                  ):
-        self.n_particles = n_particles
 
         self.wakeDeficitModel = wakeDeficitModel
         self.superpositionModel = superpositionModel
@@ -69,8 +66,12 @@ class DWMFlowSimulation():
         self.wt_diameters = D = self.windTurbines.diameter()
 
         self.d_particle = d_particle * D
-        # farm_size = np.hypot(*[xy - xy[:, na] for xy in wt_pos[:2]]).max()
+        if n_particles is None:
+            farm_size = np.hypot(*[xy - xy[:, na] for xy in wt_pos[:2]]).max()
+            n_particles = int(np.ceil(farm_size * 1.2 / min(self.d_particle)))
+
         # assert np.all(self.d_particle * self.n_particles > farm_size)
+        self.n_particles = n_particles
         self.particle_positions_xip = (((np.arange(self.n_particles)[na] *
                                          self.d_particle[:, na])[na] *
                                         np.array([1., 0, 0])[:, na, na]) +
@@ -291,9 +292,10 @@ class DWMFlowSimulation():
                 fig.save(filename)
             else:  # pragma: no cover
                 try:
-                    assert get_ipython().__class__.__name__ == 'ZMQInteractiveShell'  # @UndefinedVariable
+                    from IPython import get_ipython
+                    assert 'IPKernelApp' in get_ipython().config
                     fig = fig.animation.to_jshtml()
-                except (NameError, AssertionError):
+                except (ModuleNotFoundError, AttributeError, AssertionError):
                     fig.show()
         finally:
             for sh in step_handlers:

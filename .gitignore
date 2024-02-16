@@ -5,3 +5,6 @@
 /hawc2farm_comparison
 /.pytest_cache/
 /.venv*
+/docs/_build
+/docs/notebooks/visualization.gif
+/dynamiks/version.py

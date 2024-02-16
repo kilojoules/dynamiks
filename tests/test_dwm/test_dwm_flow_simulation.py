@@ -179,3 +179,8 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
         fs.visualize(fs.time + 2)
         plt.show()
     npt.assert_array_almost_equal(u, ref, 1)
+
+
+def test_n_particles():
+    fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], d_particle=0.1, n_particles=None)
+    assert fs.n_particles == 60
