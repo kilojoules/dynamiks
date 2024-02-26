@@ -89,14 +89,14 @@ class AxesInitializer():
             self.ax.set_ylim(self.ylim)
 
     def __call__(self, fs):
-        try:  # pragma: no cover
-            from IPython import get_ipython
-            assert 'IPKernelApp' in get_ipython().config
-            from IPython import display
-            display.clear_output(wait=True)
-            display.display(self.ax.figure)
-        except (ModuleNotFoundError, AttributeError, AssertionError):
-            pass
+        # try:  # pragma: no cover
+        #     from IPython import get_ipython
+        #     # assert 'IPKernelApp' in get_ipython().config
+        #     # from IPython import display
+        #     # display.clear_output(wait=True)
+        #     # display.display(self.ax.figure)
+        # except (ModuleNotFoundError, AttributeError, AssertionError):
+        #     pass
         self.ax.cla()
 
         if self.xlabel:

@@ -177,7 +177,7 @@ class DWMFlowSimulation():
             deficit = self.get_deficit(view, exclude_wake_from)
             uvw -= deficit
         if xarray:
-            return xr.DataArray(uvw, dims=('uvw', 'x', 'y', 'z'),
+            return xr.DataArray(uvw, dims=['uvw'] + list(view.plane),
                                 coords={'uvw': ['u', 'v', 'w'], 'x': view[0], 'y': view[1], 'z': view[2]})
         else:
             return uvw

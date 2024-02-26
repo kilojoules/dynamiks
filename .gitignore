@@ -8,3 +8,6 @@
 /docs/_build
 /docs/notebooks/visualization.gif
 /dynamiks/version.py
+/.coverage
+/Dynamiks.egg-info
+/docs/notebooks/.ipynb_checkpoints

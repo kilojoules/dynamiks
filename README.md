@@ -4,4 +4,4 @@ Dynamic wind system simulator
 
 ## Documentation
 
-See [Documentation](dynamiks.pages.windenergy.dtu.dk/Dynamiks)
+See [Documentation](https://dynamiks.pages.windenergy.dtu.dk/dynamiks/)

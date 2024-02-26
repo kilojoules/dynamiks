@@ -45,6 +45,7 @@ class Grid3D(Grid):
         self.y_slice = y_slice
         self.z_slice = z_slice
         self.slices = [x_slice, y_slice, z_slice]
+        self.plane = 'xyz'
 
         def get(ax, s):
             if isinstance(s, slice):

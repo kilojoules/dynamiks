@@ -67,11 +67,13 @@ pages:
     before_script:
         - export PATH="/home/gitlab-runner/.local/bin:$PATH"
     script:
-        - pip install sphinx python-docs-theme numpydoc nbsphinx pypandoc pandoc
-        - pip install -e .[test]
-        - cd docs
-        - make html
-        - mv build/html/ ../public/
+    - apt-get update
+    - apt-get -y install pandoc 
+    - pip install sphinx python-docs-theme numpydoc nbsphinx sphinx_copybutton sphinx_sitemap sphinx_rtd_theme ipympl ipykernel
+    - pip install -e .[test]
+    - cd docs
+    - make html
+    - mv _build/html/ ../public/
     artifacts:
         expire_in: 1h
         paths:
