@@ -69,7 +69,7 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
 
         kwargs.update({k: kwargs_generator[k]() for k in self.kwargs_generator_keys})
 
-        return self.generator.deficitModel.calc_deficit(**kwargs).reshape(rel_x.shape)
+        return self.generator.deficitModel(**kwargs).reshape(rel_x.shape)
 
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         dx, dy = autograd(self._get_profile_norm, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)

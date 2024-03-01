@@ -16,9 +16,8 @@ import xarray as xr
 from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2FreeWindWindTurbinesDummy
-from tests.test_windturbines.test_windturbines import get_site
-from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindTurbinesParticles
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy
+from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles
 from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
@@ -119,8 +118,7 @@ def test_wind_direction(wd, ref_xy):
                                windTurbine=WindTurbines.from_WindTurbine_lst([
                                    V80(),
                                    GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)])),
-    lambda: HAWC2FreeWindWindTurbinesDummy(x=[0, 0, 0], y=[0, 500, 1000], htc_filename_lst=[''], types=[0], site=get_site(),
-                                           windfield_update_interval=5, suppress_output=True)])
+    lambda: HAWC2WindTurbinesDummy(x=[0, 0, 0], y=[0, 500, 1000], htc_filename_lst=[''], types=[0], suppress_output=True)])
 def test_combinations(windTurbines):
     fs = DefaultDWMFlowSimulation(windTurbines=windTurbines())
     atm_lst = [SynchronizedAutoScalingIsotropicMannTurbulence(),
@@ -140,7 +138,7 @@ def test_turbulence_intensity():
 @pytest.mark.parametrize('windTurbineParticles_cls', [
     # WindTurbinesParticles, # only needed to ensure eq when recalculating ref
     DistributedWindTurbinesParticles])
-@pytest.mark.parametrize('windTurbines_cls', [ParallelPyWakeWindTurbines, HAWC2FreeWindWindTurbinesDummy])
+@pytest.mark.parametrize('windTurbines_cls', [ParallelPyWakeWindTurbines, HAWC2WindTurbinesDummy])
 def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     N = 4
     D = 80
@@ -156,12 +154,10 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
         ref = [11.0, 10.6, 8.7, 8.1, 6.8, 8.5, 10.0, 11.6, 11.6, 10.1, 12.3, 10.7, 10.3, 10.7,
                10.6, 10.9, 8.9, 7.2, 6.3, 7.9, 9.0]
-    elif windTurbines_cls == HAWC2FreeWindWindTurbinesDummy:
+    elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
-        windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], site=site,
-                                        windfield_update_interval=5,
-                                        suppress_output=True)
+        windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
         ref = [10.3, 9.1, 6.9, 7.3, 5.5, 6.5, 8.8, 11.1, 11.5, 10.1,
                12.3, 10.7, 10.2, 10.3, 9.3, 8.2, 5.3, 4.5, 2.7, 3.9, 6.5]
 

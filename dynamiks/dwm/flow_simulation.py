@@ -43,14 +43,14 @@ class DWMFlowSimulation():
         self.particleMotionModel = particleMotionModel
 
         self.step_handlers = step_handlers or []
+        self.site = site
 
-        windTurbines.flowSimulation = self
+        windTurbines.initialize(self)
         self.n_wt = windTurbines.position.shape[1]
         self.windTurbines = windTurbines
 
         self.wind_direction = wind_direction
 
-        self.site = site
         self.step_handlers = site.step_handlers + windTurbines.step_handlers + self.step_handlers
         self.dt = float(dt)
         wt_pos = windTurbines.positions_xyz(270, None)

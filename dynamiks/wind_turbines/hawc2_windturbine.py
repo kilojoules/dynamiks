@@ -8,6 +8,7 @@ from dynamiks.views import Grid3D
 import atexit
 import inspect
 from trace import PRAGMA_NOCOVER
+from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -48,6 +49,11 @@ class HAWC2WindTurbines(WindTurbines):
         self.init_rotor_variables()
         atexit.register(self.h2.close)
 
+    def initialize(self, flowSimulation):
+        WindTurbines.initialize(self, flowSimulation)
+        if isinstance(flowSimulation, DWMFlowSimulation):
+            self.coupling = FreeWindCoupling(self, flowSimulation.site)
+
     def init_rotor_variables(self):
         self._rotor_position = self.h2.get_rotor_position()
         self._diameter = self.h2.get_diameter()
@@ -65,6 +71,7 @@ class HAWC2WindTurbines(WindTurbines):
         return np.atleast_1d(self._diameter)[self.idx[idx]]
 
     def step(self, flowSimulation):
+        self.coupling.step(flowSimulation)
         self.time = self.h2.run(flowSimulation.time)[0]
         self._rotor_position = self.h2.get_rotor_position()
 
@@ -123,13 +130,16 @@ class HAWC2WindTurbines(WindTurbines):
     def yaw_tilt(self, idx=slice(None)):
         return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T
 
+    def get_windspeed(self, x, y, z):
+        wt_x, wt_y, wt_z = self.position
+        return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
-class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
-    def __init__(self, x, y, htc_filename_lst, types, site,
-                 case_name='', windfield_update_interval=5, suppress_output=True):
-        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types,
-                                   case_name=case_name, suppress_output=suppress_output)
-        self.init_windfield(site, update_interval=windfield_update_interval)
+
+class FreeWindCoupling():
+    def __init__(self, windTurbine, site, windfield_update_interval=5):
+        self.windTurbine = windTurbine
+        self.windfield_update_interval = windfield_update_interval
+        self.init_windfield(site)
 
     def get_slice(self, ax, start, N):
         x0, dx = ax[0], ax[1] - ax[0]
@@ -141,11 +151,11 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         else:
             return slice(xi, xi + N)
 
-    def init_windfield(self, site, update_interval=5):
-        self.update_interval = update_interval
+    def init_windfield(self, site):
+        update_interval = self.windfield_update_interval
         Xs, Ys, Zs = site.turbulenceField.get_axes(0)
         dxyz = np.diff([Xs[:2], Ys[:2], Zs[:2]])
-        D = self.diameter()
+        D = self.windTurbine.diameter()
         # buffer size should be larger than rotor due to deflections and non-aligned grids
         Lx, Ly, Lz = (1.05 * D[na] + dxyz)
         Lz[:] = Zs[-1] - Zs[0]  # full box
@@ -153,27 +163,27 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
         Lx = update_interval * site.ws + Lx
         self.Nxyz = Nxyz = np.ceil(np.round([Lx, Ly, Lz] / dxyz + 1, 6)).astype(int)
 
-        y, z = self.position[1:]
+        y, z = self.windTurbine.position[1:]
         yi = np.maximum(np.searchsorted(Ys, y - Ly / 2) - 1, 0)
         zi = np.maximum(np.searchsorted(Zs, z - Lz / 2) - 1, 0)
         box_offset_yz = np.array([Ys[yi] - y, Zs[:1] - z])
         self.y_slice_lst = [slice(yi_, yi_ + Ny) for yi_, Ny in zip(yi, Nxyz[1])]
         self.y_slice_lst = [self.get_slice(Ys, start, N) for start, N in zip(y - Ly / 2, Nxyz[1])]
-        self.z_slice_lst = [slice(None)] * self.N
+        self.z_slice_lst = [slice(None)] * self.windTurbine.N
 
-        self.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
-                               box_offset_yz=box_offset_yz.T.tolist(), transport_speed=site.ws)
+        self.windTurbine.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
+                                           box_offset_yz=box_offset_yz.T.tolist(), transport_speed=site.ws)
         grid_lst, box_offset_x_lst = self.get_grid(site)
         uvw_lst = [site.get_windspeed(grid) for grid in grid_lst]
-        self.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
+        self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
         self.last_windfield_update = - update_interval
 
     def get_grid(self, site):
         grid_lst = []
         box_offset_x_lst = []
-        for x, x_offset, Nx, y_slice, z_slice in zip(self.position[0], self.x_offset, self.Nxyz[0],
+        for x, x_offset, Nx, y_slice, z_slice in zip(self.windTurbine.position[0], self.x_offset, self.Nxyz[0],
                                                      self.y_slice_lst, self.z_slice_lst):
-            axes = site.turbulenceField.get_axes(self.time)
+            axes = site.turbulenceField.get_axes(self.windTurbine.time)
 
             x_ax = axes[0]
             x0, dx = x_ax[0], x_ax[1] - x_ax[0]
@@ -192,21 +202,16 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
 
     def step(self, flowSimulation):
         import time
-        if flowSimulation.time >= self.last_windfield_update + self.update_interval:
+        if flowSimulation.time >= self.last_windfield_update + self.windfield_update_interval:
             t = time.time()
             site = flowSimulation.site
             # print('set new wind field')
             grid_lst, box_offset_x_lst = self.get_grid(site)
             uvw_lst = [flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i])
                        for i, grid in enumerate(grid_lst)]
-            self.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
+            self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
             self.last_windfield_update = flowSimulation.time
             # print('set windfield', flowSimulation.time, time.time() - t)
-        HAWC2WindTurbines.step(self, flowSimulation)
-
-    def get_windspeed(self, x, y, z):
-        wt_x, wt_y, wt_z = self.position
-        return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process
@@ -221,16 +226,16 @@ def _get_dummy_rotor_orientation(*_, **__):  # pragma: no cover  # run in separa
     return [0, 0, 0]
 
 
-class HAWC2FreeWindWindTurbinesDummy(HAWC2FreeWindWindTurbines):
-    """Dummy wind turbine with same Dynamiks interface and behaviour as HAWC2FreeWindWindTurbines,
-    but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2FreeWindWindTurbines interface"""
+class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
+    """Dummy wind turbine with same Dynamiks interface and behaviour as HAWC2WindTurbines,
+    but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2WindTurbines interface"""
 
-    def __init__(self, x, y, htc_filename_lst, types, site,
-                 case_name='', windfield_update_interval=5, suppress_output=True):
+    def __init__(self, x, y, htc_filename_lst, types,
+                 case_name='', suppress_output=True):
         from h2lib_tests import tfp as h2_tfp
         htc_filename_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
-        HAWC2FreeWindWindTurbines.__init__(self, x, y, htc_filename_lst, types, site, case_name,
-                                           windfield_update_interval, suppress_output)
+        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types, case_name,
+                                   suppress_output)
         from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
         self.inductionModel = InductionMatch()
 
@@ -238,7 +243,7 @@ class HAWC2FreeWindWindTurbinesDummy(HAWC2FreeWindWindTurbines):
         self.h2.get_diameter = _get_dummy_diameter
         self.h2.get_rotor_position = _get_dummy_rotor_position
         self.h2.get_rotor_orientation = _get_dummy_rotor_orientation
-        HAWC2FreeWindWindTurbines.init_rotor_variables(self)
+        HAWC2WindTurbines.init_rotor_variables(self)
 
     def ct(self, idx=slice(None), **_):
         return np.full(self.N, 8 / 9)[idx]

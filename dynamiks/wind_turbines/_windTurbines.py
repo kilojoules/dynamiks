@@ -12,6 +12,9 @@ class WindTurbines(ABC):
         self._names = names
         self.step_handlers = []
 
+    def initialize(self, flowSimulation):
+        self.flowSimulation = flowSimulation
+
     @abstractmethod
     def diameter(self, idx=slice(None)):
         ""
