@@ -8,9 +8,6 @@ class DataDumper():
         self.data_dumper_function = data_dumper_function
         self.time_step_interval = time_step_interval
         self.coords = coords
-        self.x = 500
-        self.y = np.linspace(-200, 400, 1000)
-        self.z = self.y * 0 + 70
         self.data = []
         self.time = []
         self.time_step = 0

@@ -69,8 +69,7 @@ pages:
     script:
     - apt-get update
     - apt-get -y install pandoc 
-    - pip install sphinx python-docs-theme numpydoc nbsphinx sphinx_copybutton sphinx_sitemap sphinx_rtd_theme ipympl ipykernel
-    - pip install -e .[test]
+    - pip install -e .[test,doc]
     - cd docs
     - make html
     - mv _build/html/ ../public/

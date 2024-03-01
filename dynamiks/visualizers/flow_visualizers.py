@@ -16,7 +16,6 @@ class Flow2DVisualizer():
         self.levels = levels
         self.color_bar = color_bar
         self.flow2d = flow2d
-        self.colorbar_axes = None
         if view:
             self.initialize(view)
 
@@ -29,12 +28,9 @@ class Flow2DVisualizer():
         X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
         c = self.view.ax.contourf(X, Y, flow, levels=self.levels)
         if self.color_bar:
-            self.cb = plt.colorbar(c, cax=self.colorbar_axes)
             axes = self.view.ax.axes.figure.get_axes()
-            if len(axes) > 1:
-                self.colorbar_axes = axes[1]
-            else:  # pragma: no cover
-                self.colorbar_axes = None
+            colorbar_ax = ([a for a in axes if a.get_label() == '<colorbar>'] or [None])[0]
+            self.cb = plt.colorbar(c, cax=colorbar_ax)
 
 
 class Flow1DVisualizer(Flow2DVisualizer):

@@ -36,6 +36,7 @@ dynamic = ["version"]
 [project.optional-dependencies]
 test  = ["h2lib","h2lib_tests"]
 hawc2 = ["h2lib"]
+docs = ["sphinx", "python-docs-theme", "numpydoc", "nbsphinx", "sphinx_copybutton", "sphinx_sitemap", "sphinx_rtd_theme", "ipympl", "ipykernel"]
 
 [tool.setuptools]
 packages = ["dynamiks"]

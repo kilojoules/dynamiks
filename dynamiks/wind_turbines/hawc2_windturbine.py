@@ -30,13 +30,14 @@ class HAWC2WindTurbines(WindTurbines):
         self.time = 0
         self.h2 = MultiH2Lib(N, suppress_output=suppress_output)
         self.dist_wt = self.h2
-        htc_path_lst, model_path_lst = [], []
+        self.htc_lst, htc_path_lst, model_path_lst = [], [], []
         for i, t in enumerate(types):
             htc = HTCFile(htc_filename_lst[t])
             htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{i}', case_name)
             htc.save()
             model_path_lst.append(htc.modelpath)
             htc_path_lst.append(htc.filename)
+            self.htc_lst.append(htc)
 
         self.h2.read_input(htc_path_lst, model_path_lst)
         self.power_sensor = np.array(self.h2.add_sensor('aero power'))[:, 0]
@@ -200,7 +201,7 @@ class HAWC2FreeWindWindTurbines(HAWC2WindTurbines):
                        for i, grid in enumerate(grid_lst)]
             self.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
             self.last_windfield_update = flowSimulation.time
-            print('set windfield', flowSimulation.time, time.time() - t)
+            # print('set windfield', flowSimulation.time, time.time() - t)
         HAWC2WindTurbines.step(self, flowSimulation)
 
     def get_windspeed(self, x, y, z):

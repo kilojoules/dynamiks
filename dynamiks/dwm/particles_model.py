@@ -27,6 +27,7 @@ def DistributedWindTurbinesParticles(windTurbines, n_particles, wakeDeficitModel
 
     dist_wt.get_deficit = get_deficit
     dist_wt.reset_particle = reset_particle
+    dist_wt.emit_particle = emit_particle
     return dist_wt
 
 
@@ -36,6 +37,10 @@ def get_deficit(self, *args, **kwargs):  # pragma: no cover  # run in separate p
 
 def reset_particle(self, *args, **kwargs):  # pragma: no cover  # run in separate process
     return self.windTurbineParticles.reset_particle(*args, **kwargs)
+
+
+def emit_particle(self, *args, **kwargs):  # pragma: no cover  # run in separate process
+    self.windTurbineParticles.emit_particle(*args, **kwargs)
 
 
 class WindTurbineParticles():
@@ -52,6 +57,9 @@ class WindTurbineParticles():
         self.particles[p] = self.wakeDeficitModel.new_particle_deficit(
             particle_positions_x, ip=(self.iwt, p),
             ** kwargs)
+
+    def emit_particle(self, p, particle_positions_x):
+        self.particles[p].emit(particle_positions_x)
 
     def get_deficit(self, xyz, particle_positions_xp, mask_p, t, rotor_position):
         if isinstance(xyz, Points):

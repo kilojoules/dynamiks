@@ -67,6 +67,7 @@ class InteractiveFigure():
     def __call__(self, flowSimulation):
         self.fig.canvas.draw()
         self.fig.canvas.flush_events()
+        plt.show()
 
 
 class AxesInitializer():

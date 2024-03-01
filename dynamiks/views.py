@@ -110,7 +110,7 @@ class View2D(Grid):
         return slices
 
     def get_plot_windturbines(self):
-        return lambda fs: self.plot_windturbines(fs)
+        return lambda fs, self=self: self.plot_windturbines(fs)
 
 
 class View1D(View2D):

@@ -21,6 +21,7 @@ class TurbulenceFieldSite(Site):
 
     def initialize(self, flowSimulation):
         self.turbulenceField.initialize(flowSimulation)
+        self.time = 0
 
     def add_mean_wind(self, xyz, uvw):
         U = self.ws

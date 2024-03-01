@@ -1,5 +1,5 @@
 from numpy import newaxis as na
-from tqdm import tqdm
+from tqdm.auto import tqdm
 import matplotlib.pyplot as plt
 from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 
@@ -123,6 +123,7 @@ class DWMFlowSimulation():
                         # reset particle speed to initial speed
                         self.particle_velocity_uip[:, i, p] = self.particleMotionModel.initial_speed(
                             self.windTurbines[i])
+                    self.windTurbinesParticles[i].emit_particle(p, rotor_positions[:, i])
 
             # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
