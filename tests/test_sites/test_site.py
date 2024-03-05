@@ -8,6 +8,7 @@ from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.site.shear import PowerShear, LogShear
+from dynamiks.sites.mean_wind import ConstantWindSpeed
 
 
 def test_site():
@@ -85,7 +86,7 @@ def test_shear(shear_cls, f):
         offset=(-2500, -100, 20))
     mannturbfield.scale_TI(ti=0, U=U)
     for turbfield in [mannturbfield, RandomTurbulence(ti=0, ws=10)]:
-        site = TurbulenceFieldSite(ws=U, ti=0.1, turbulenceField=turbfield, shear=shear_cls())
+        site = TurbulenceFieldSite(ws=ConstantWindSpeed(U, shear=shear_cls()), ti=0.1, turbulenceField=turbfield)
         if hasattr(turbfield, 'get_axes'):
             z = turbfield.get_axes(0)[2]
         else:

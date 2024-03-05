@@ -184,8 +184,8 @@ class FreeWindCoupling():
         # buffer size should be larger than rotor due to deflections and non-aligned grids
         Lx, Ly, Lz = (1.05 * D[na] + dxyz)
         Lz[:] = Zs[-1] - Zs[0]  # full box
-        self.x_offset = update_interval * site.ws + Lx / 2
-        Lx = update_interval * site.ws + Lx
+        self.x_offset = update_interval * site.turbulence_transport_speed + Lx / 2
+        Lx = update_interval * site.turbulence_transport_speed + Lx
         self.Nxyz = Nxyz = np.ceil(np.round([Lx, Ly, Lz] / dxyz + 1, 6)).astype(int)
 
         y, z = self.windTurbine.position[1:]
@@ -197,7 +197,8 @@ class FreeWindCoupling():
         self.z_slice_lst = [slice(None)] * self.windTurbine.N
 
         self.windTurbine.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
-                                           box_offset_yz=box_offset_yz.T.tolist(), transport_speed=site.ws)
+                                           box_offset_yz=box_offset_yz.T.tolist(),
+                                           transport_speed=site.turbulence_transport_speed)
         grid_lst, box_offset_x_lst = self.get_grid(site)
         uvw_lst = [site.get_windspeed(grid) for grid in grid_lst]
         self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)

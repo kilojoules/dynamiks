@@ -18,7 +18,7 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
         self.km2 = km2
 
     def initialize(self, flowSimulation):
-        self.transport_speed = flowSimulation.site.ws
+        self.transport_speed = flowSimulation.site.turbulence_transport_speed
         self.wt_diameters = flowSimulation.windTurbines.diameter()
 
     def to_netcdf(self, folder='', filename=None):

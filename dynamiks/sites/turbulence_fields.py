@@ -32,7 +32,7 @@ class MannTurbulenceField(hipersim.MannTurbulenceField):
         self.x, self.y, self.z = [np.arange(N) * d for N, d in zip(self.Nxyz, self.dxyz)]
 
     def initialize(self, flowSimulation):
-        self.transport_speed = flowSimulation.site.ws
+        self.transport_speed = flowSimulation.site.turbulence_transport_speed
 
     @staticmethod
     def from_netcdf(filename, offset):

@@ -28,7 +28,7 @@ class ParticleMotionModel():
 
     def initialize(self, flowSimulation):
         if hasattr(self.cut_off_frequency, '__call__'):
-            self.cut_off_frequency = self.cut_off_frequency(U=flowSimulation.site.ws,
+            self.cut_off_frequency = self.cut_off_frequency(U=flowSimulation.site.turbulence_transport_speed,
                                                             D=np.max(flowSimulation.windTurbines.diameter()))
         self.dt = flowSimulation.dt
         self.flowSimulation = flowSimulation
@@ -44,7 +44,7 @@ class ParticleMotionModel():
 
     def initial_speed(self, windTurbine=None):
         if windTurbine is None:
-            return np.array([self.flowSimulation.site.ws, 0, 0], dtype=float)
+            return np.array([self.flowSimulation.site.turbulence_transport_speed, 0, 0], dtype=float)
         return windTurbine.rotor_avg_windspeed(include_wakes=True)[:, 0]
 
     def __call__(self, position_xip, velocity_uip):
