@@ -7,8 +7,8 @@ from numpy import newaxis as na
 from dynamiks.views import Grid3D
 import atexit
 import inspect
-from trace import PRAGMA_NOCOVER
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.utils.data_dumper import DataDumper
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -41,8 +41,9 @@ class HAWC2WindTurbines(WindTurbines):
             self.htc_lst.append(htc)
 
         self.h2.read_input(htc_path_lst, model_path_lst)
-        self.power_sensor = np.array(self.h2.add_sensor('aero power'))[:, 0]
-        self.thrust_sensor = np.array(self.h2.add_sensor('aero thrust'))[:, 0]
+        self.sensor_id_lst = [[] for _ in range(N)]
+        self.power_sensor = np.array(self.add_sensor('aero power'))[:, 0]
+        self.thrust_sensor = np.array(self.add_sensor('aero thrust'))[:, 0]
         self.h2.init()
         z = np.zeros_like(x)
         self.position = np.array([x, y, z], dtype=float)
@@ -57,6 +58,29 @@ class HAWC2WindTurbines(WindTurbines):
     def init_rotor_variables(self):
         self._rotor_position = self.h2.get_rotor_position()
         self._diameter = self.h2.get_diameter()
+
+    def add_sensor(self, sensor_line):
+        idx = self.h2.add_sensor(sensor_line)
+        assert len(idx) == len(self.sensor_id_lst)
+        for i, new_idx in enumerate(idx):
+            self.sensor_id_lst[i].extend(new_idx)
+        self.sensor_data_dumper = DataDumper(data_dumper_function=lambda fs, self=self: self.get_all_sensor_values())
+        return idx
+
+    # def get_sensor_value(self, id_lst):
+    #     return self.h2.get_sensor_values(id_lst)
+    #
+    # def get_sensor_info(self, id_lst):
+    #     self.h2.step()
+    #     return self.h2.get_sensor_info(id_lst)
+
+    def get_all_sensor_values(self):
+        if not self.sensor_data_dumper.coords:
+            # for now assume sensors have same name,unit and desc for all wt
+            n, u, d = zip(*self.h2.get_sensor_info([tuple(lst) for lst in self.sensor_id_lst])[0])
+            self.sensor_data_dumper.coords = {'wt': np.arange(self.N), 'sensor': list(n),
+                                              'unit': (('sensor'), list(u)), 'description': (('sensor'), list(d))}
+        return self.h2.get_sensor_values(self.sensor_id_lst)
 
     @property
     def rotor_position(self):
@@ -74,6 +98,7 @@ class HAWC2WindTurbines(WindTurbines):
         self.coupling.step(flowSimulation)
         self.time = self.h2.run(flowSimulation.time)[0]
         self._rotor_position = self.h2.get_rotor_position()
+        self.sensor_data_dumper(flowSimulation)
 
     def __getitem__(self, idx):
         class WindTurbine():

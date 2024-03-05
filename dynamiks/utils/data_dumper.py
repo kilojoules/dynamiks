@@ -23,6 +23,6 @@ class DataDumper():
         data = np.squeeze(self.data)
         if np.shape(self.data)[0] == 1:
             data = data[na]
-        dims = ['time'] + list(self.coords.keys())
+        dims = ['time'] + [k for k, v in self.coords.items() if not isinstance(v, tuple)]
         dims.extend([f'dim_{i}' for i in range(len(dims), len(data.shape))])
         return xr.DataArray(data, dims=dims, coords={'time': self.time, **self.coords})

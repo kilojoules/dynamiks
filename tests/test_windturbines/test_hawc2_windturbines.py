@@ -145,6 +145,7 @@ def test_set_windfield_3wt():
                            wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
                            particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1))
     fs.windTurbines.coupling.windfield_update_interval = 0.4
+    wt.add_sensor('constraint bearing1 shaft_rot 2')
 
     for _ in range(5):
         fs.step()
@@ -154,6 +155,7 @@ def test_set_windfield_3wt():
     npt.assert_array_almost_equal(wt.yaw_tilt(),
                                   [[-0.000480616303979246, -3.320634660331569e-05, -0.000480616303979246],
                                    [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
+    assert wt.sensor_data_dumper.to_xarray().shape == (5, 3, 4)  # 5 timestep, 3 wt, 4 sensors
 
 
 def test_HAWC2WindTurbinesDummy():
