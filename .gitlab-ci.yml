@@ -70,6 +70,7 @@ pages:
     - apt-get update
     - apt-get -y install pandoc 
     - pip install -e .[test,docs]
+    - python -c "from h2lib_tests.utils import install_license; install_license()"
     - cd docs
     - make html
     - mv _build/html/ ../public/
