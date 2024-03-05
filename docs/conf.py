@@ -2,6 +2,7 @@
 #
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
+import os
 import glob
 import shutil
 from dynamiks.version import __version__
@@ -100,5 +101,6 @@ nbsphinx_prolog = r"""
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 # html_static_path = ['_static']
+os.makedirs('_build/html/notebooks/', exist_ok=True)
 for f in glob.glob("notebooks/cached_*.gif"):
     shutil.copy(f, '_build/html/notebooks/')
