@@ -1,6 +1,7 @@
 [run]
 omit = 
 	dynamiks/version.py
+	dynamiks/utils/doc_utils.py
 	tmp/*
 	
 [report]

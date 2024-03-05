@@ -65,9 +65,16 @@ class InteractiveFigure():
         self.clf = self.fig.clf
 
     def __call__(self, flowSimulation):
-        self.fig.canvas.draw()
-        self.fig.canvas.flush_events()
-        plt.show()
+        try:  # pragma: no cover
+            from IPython import get_ipython
+            assert 'IPKernelApp' in get_ipython().config
+            from IPython import display
+            display.display(self.fig)
+            display.clear_output(wait=True)
+        except (ModuleNotFoundError, AttributeError, AssertionError):
+            self.fig.canvas.draw()
+            self.fig.canvas.flush_events()
+            plt.show()
 
 
 class AxesInitializer():

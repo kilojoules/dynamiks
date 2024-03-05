@@ -248,7 +248,8 @@ class DWMFlowSimulation():
 
     def visualize(self, time_stop, dt=None, view=None,
                   flowVisualizer=None,
-                  particleVisualizer=None):
+                  particleVisualizer=None,
+                  id=""):
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
         if flowVisualizer is None:
             flowVisualizer = Flow2DVisualizer()
