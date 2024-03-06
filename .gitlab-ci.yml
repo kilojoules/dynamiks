@@ -68,11 +68,15 @@ pages:
         - export PATH="/home/gitlab-runner/.local/bin:$PATH"
     script:
     - apt-get update
-    - apt-get -y install pandoc 
+    # - apt-get -y install pandoc # installs old pandoc
+    - wget https://github.com/jgm/pandoc/releases/download/3.1.12.2/pandoc-3.1.12.2-1-amd64.deb
+    - dpkg -i pandoc-3.1.12.2-1-amd64.deb
     - pip install -e .[test,docs]
     - python -c "from h2lib_tests.utils import install_license; install_license()"
+    - export DYNAMIKS_VISUALIZE=animate
     - cd docs
     - make html
+    - cp notebooks/cached_*.gif _build/html/notebooks
     - mv _build/html/ ../public/
     artifacts:
         expire_in: 1h

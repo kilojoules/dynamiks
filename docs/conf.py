@@ -101,6 +101,3 @@ nbsphinx_prolog = r"""
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 # html_static_path = ['_static']
-os.makedirs('_build/html/notebooks/', exist_ok=True)
-for f in glob.glob("notebooks/cached_*.gif"):
-    shutil.copy(f, '_build/html/notebooks/')
