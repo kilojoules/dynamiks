@@ -11,7 +11,21 @@ class Site(ABC):
 
 
 class TurbulenceFieldSite(Site):
-    def __init__(self, ws, ti, turbulenceField, turbulence_transport_speed=None):
+    def __init__(self, ws, turbulenceField, turbulence_offset=[0, 0, 0], turbulence_transport_speed=None):
+        """Site with mean wind and turbulence field
+
+        Parameters
+        ----------
+        ws : int, float or MeanWind-object
+            mean wind speed or MeanWind-object, e.g. ConstantWindSpeed
+        turbulenceField : TurbulenceField
+            E.g. MannTurbulenceField
+        turbulence_offset : tuple(x,y,z), optional
+            turbulence (x,y,z)-offset. Default is no offset
+        turbulence_transport_speed : int, float or None, optional
+            Turbulence field advection speed.
+            If None (default), the speed is obtained from the mean wind speed
+        """
 
         if isinstance(ws, (int, float)):
             ws = ConstantWindSpeed(ws)
@@ -21,9 +35,9 @@ class TurbulenceFieldSite(Site):
                 turbulence_transport_speed = ws.ws
             else:  # pragma: no cover
                 raise ValueError("'turbulenceField_transport_speed' cannot be derived. Please specify manually")
+        self.turbulence_offset = turbulence_offset
         self.turbulence_transport_speed = turbulence_transport_speed
 
-        self.ti = ti
         self.turbulenceField = turbulenceField
         self.time = 0
         self.step_handlers = [self.step]
@@ -68,7 +82,8 @@ class TurbulenceFieldSite(Site):
         return self.add_mean_windspeed(xyz, uvw)
 
     def get_turbulence_intensity(self, xyz):
-        return self.get_windspeed(xyz)[0] * 0 + self.ti
+        U = self.add_mean_windspeed(xyz, [0, 0, 0])[0]
+        return xyz.x * 0 + self.turbulenceField.get_turbulence_intensity(xyz, U)
 
     def step(self, flowSimulation):
         self.time = flowSimulation.time

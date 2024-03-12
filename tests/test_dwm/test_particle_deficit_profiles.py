@@ -23,7 +23,7 @@ def test_pywake_wrapper():
     ws = 10
     x, y = [0, 0, 0, 100], [0, 300, 200, 50]
     turbfield = RandomTurbulence(ti=0, ws=10)
-    site = TurbulenceFieldSite(ws=ws, ti=.1, turbulenceField=turbfield)
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield)
 
     wt = PyWakeWindTurbines(x, y, V80())
     deficit_model = FugaDeficit()

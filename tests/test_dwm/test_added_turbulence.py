@@ -33,10 +33,10 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
         atm.scale(U=U)
 
     step_handlers = []
-    turbfield = MannTurbulenceField.generate(offset=(0, 0, 0),
-                                             dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
+    turbfield = MannTurbulenceField.generate(dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
     turbfield.scale_TI(ti=0, U=U)
-    site = TurbulenceFieldSite(ws=U, ti=ti, turbulenceField=turbfield)
+    turbfield.get_turbulence_intensity = lambda xyz, U: ti
+    site = TurbulenceFieldSite(ws=U, turbulenceField=turbfield, turbulence_offset=(0, 0, 0))
 
     fs = DefaultDWMFlowSimulation(x=[-5 * D, 0, D * 5, D * 10], y=[0, 0, 0, 0], ws=U, ti=ti, site=site,
                                   addedTurbulenceModel=atm,
@@ -133,6 +133,7 @@ def test_deficit():
     fs = DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], ws=U, ti=ti, site='uniform',
                                   addedTurbulenceModel=IsotropicMannTurbulence.generate(D),
                                   )
+
     fs.run(100)
     if 0:
         fs.visualize(time_stop=200, dt=1,

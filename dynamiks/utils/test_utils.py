@@ -22,15 +22,16 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
                  particleMotionModel=None, windTurbineParticles_cls=WindTurbinesParticles):
 
         if site == 'random':
-            site = TurbulenceFieldSite(ws=10, ti=ti, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
+            site = TurbulenceFieldSite(ws=10, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
         elif site == 'mann':
             turbfield = MannTurbulenceField.from_netcdf(
                 tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
-                offset=(-2500, -100, 20))
+            )
             turbfield.scale_TI(ti=ti, U=ws)
-            site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+            site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
         elif site == 'uniform':
-            site = TurbulenceFieldSite(ws=10, ti=ti, turbulenceField=RandomTurbulence(ti=0, ws=ws))
+            site = TurbulenceFieldSite(ws=10, turbulenceField=RandomTurbulence(ti=0, ws=ws))
+            site.turbulenceField.ti = ti
 
         windTurbines = windTurbines or PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=V80())
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(

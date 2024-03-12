@@ -10,6 +10,10 @@ class RandomTurbulence():
     def __init__(self, ti, ws, seed=12345, uvw_scaling=[1, .8, .5]):
         self.sigma = ti * ws * np.array(uvw_scaling)
         self.rng = np.random.default_rng(seed)
+        self.ti = ti
+
+    def get_turbulence_intensity(self, xyz, U):
+        return self.ti
 
     def initialize(self, flowSimulation):
         pass
@@ -22,27 +26,29 @@ class RandomTurbulence():
 
 
 class MannTurbulenceField(hipersim.MannTurbulenceField):
-    def __init__(self, offset, uvw, alphaepsilon, L, Gamma, Nxyz, dxyz, seed=None, HighFreqComp=0,
-                 double_xyz=(False, True, True), n_cpu=1, random_generator=None, generator='unknown'):
-        hipersim.MannTurbulenceField.__init__(self, uvw, alphaepsilon, L, Gamma, Nxyz, dxyz, seed=seed,
-                                              HighFreqComp=HighFreqComp, double_xyz=double_xyz, n_cpu=n_cpu,
-                                              random_generator=random_generator, generator=generator)
+    def __init__(self, uvw, **kwargs):
+        hipersim.MannTurbulenceField.__init__(self, uvw, **kwargs)
 
-        self.offset = np.array(offset, dtype=float)
         self.x, self.y, self.z = [np.arange(N) * d for N, d in zip(self.Nxyz, self.dxyz)]
+        self.transport_speed = 0.
+        self.offset = [0., 0., 0.]
 
     def initialize(self, flowSimulation):
         self.transport_speed = flowSimulation.site.turbulence_transport_speed
+        self.offset = np.array(flowSimulation.site.turbulence_offset, dtype=float)
+
+    def get_turbulence_intensity(self, xyz, U):
+        return U * 0 + self.spectrum_TI(U, T=600, cutoff_frq=10)
 
     @staticmethod
-    def from_netcdf(filename, offset):
+    def from_netcdf(filename):
         da = xr.load_dataarray(filename)
-        return MannTurbulenceField.from_xarray(da, offset)
+        return MannTurbulenceField.from_xarray(da)
 
     @staticmethod
-    def from_xarray(dataArray, offset):
+    def from_xarray(dataArray):
         da = dataArray
-        return MannTurbulenceField(offset, da.values,
+        return MannTurbulenceField(da.values,
                                    Nxyz=da.shape[1:],
                                    dxyz=[(v[1] - v[0]).item() for v in (da.x, da.y, da.z)],
                                    generator=da.attrs['Generator'],
@@ -50,16 +56,16 @@ class MannTurbulenceField(hipersim.MannTurbulenceField):
                                    )
 
     @staticmethod
-    def from_hawc2(filenames, offset, Nxyz, dxyz,
+    def from_hawc2(filenames, Nxyz, dxyz,
                    alphaepsilon, L, Gamma,  # used for scaling
                    seed=1, HighFreqComp=False, double_xyz=(False, True, True)  # only used to generate name
                    ):
-        uvw = np.reshape([np.fromfile(f, np.dtype('<f'), -1) for f in filenames], (3,) + tuple(Nxyz))
-        return MannTurbulenceField(offset, uvw, alphaepsilon, L, Gamma, Nxyz, dxyz,
-                                   seed, HighFreqComp, double_xyz)
+        uvw = np.reshape([np.fromfile(f, np.float32, -1) for f in filenames], (3,) + tuple(Nxyz))
+        return MannTurbulenceField(uvw, alphaepsilon=alphaepsilon, L=L, Gamma=Gamma, Nxyz=Nxyz, dxyz=dxyz,
+                                   seed=seed, HighFreqComp=HighFreqComp, double_xyz=double_xyz)
 
     @staticmethod
-    def generate(offset, alphaepsilon=1, L=33.6, Gamma=3.9, Nxyz=(8192, 64, 64),
+    def generate(alphaepsilon=1, L=33.6, Gamma=3.9, Nxyz=(8192, 64, 64),
                  dxyz=(1, 1, 1), seed=1, HighFreqComp=0, double_xyz=(False, False, False),
                  n_cpu=1, verbose=0, random_generator=None, cache_spectral_tensor=False):
         mtf = hipersim.MannTurbulenceField.generate(alphaepsilon=alphaepsilon, L=L, Gamma=Gamma,
@@ -67,7 +73,7 @@ class MannTurbulenceField(hipersim.MannTurbulenceField):
                                                     double_xyz=double_xyz, n_cpu=n_cpu, verbose=verbose,
                                                     random_generator=random_generator,
                                                     cache_spectral_tensor=cache_spectral_tensor)
-        return MannTurbulenceField.from_xarray(mtf.to_xarray(), offset)
+        return MannTurbulenceField.from_xarray(mtf.to_xarray())
 
     def get_axes(self, time):
         offset = self.offset.copy()

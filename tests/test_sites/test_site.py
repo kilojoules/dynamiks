@@ -13,7 +13,7 @@ from dynamiks.sites.mean_wind import ConstantWindSpeed
 
 def test_site():
     ti = 0.08
-    site = TurbulenceFieldSite(ws=10, ti=ti, turbulenceField=RandomTurbulence(ws=10, ti=ti))
+    site = TurbulenceFieldSite(ws=10, turbulenceField=RandomTurbulence(ws=10, ti=ti))
     uvw = site.get_windspeed(Points([0, 0, 0, 0], [0, 0, 0, 0], [0, 10, 20, 30]))
 
     npt.assert_array_almost_equal(uvw, [[8.86094, 11.010983, 9.303471, 9.792661],
@@ -29,10 +29,10 @@ def test_site():
 
 def test_turbulenceFieldSite():
     ws = 8
-    tf = MannTurbulenceField.from_netcdf(tfp + 'mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_256x8x8_1.000x1.00x1.00_s0001.nc',
-                                         offset=[0, 0, 0])
-    tf.transport_speed = 8
-    site = TurbulenceFieldSite(ws=ws, ti=0.1, turbulenceField=tf)
+    tf = MannTurbulenceField.from_netcdf(
+        tfp + 'mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_256x8x8_1.000x1.00x1.00_s0001.nc')
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=tf)
+    tf.transport_speed = ws
 
     time = -np.arange(0, 25, .1)
     u = np.array([site.get_windspeed(Points(0, 5, 3.5), t)[0] for t in time]).squeeze()
@@ -82,11 +82,12 @@ def test_shear(shear_cls, f):
     U = 10
 
     mannturbfield = MannTurbulenceField.from_netcdf(
-        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
-        offset=(-2500, -100, 20))
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
     mannturbfield.scale_TI(ti=0, U=U)
+    mannturbfield.offset = [-2500, -100, 20]
     for turbfield in [mannturbfield, RandomTurbulence(ti=0, ws=10)]:
-        site = TurbulenceFieldSite(ws=ConstantWindSpeed(U, shear=shear_cls()), ti=0.1, turbulenceField=turbfield)
+        site = TurbulenceFieldSite(ws=ConstantWindSpeed(U, shear=shear_cls()), turbulenceField=turbfield,
+                                   turbulence_offset=(-2500, -100, 20))
         if hasattr(turbfield, 'get_axes'):
             z = turbfield.get_axes(0)[2]
         else:

@@ -27,7 +27,7 @@ d12 = 8.1 - 4.90473373
 def test_superposition(superpositionModel, res, u_ref):
     ti = 0
     ws = 8.1
-    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=RandomTurbulence(ti=ti, ws=ws))
 
     windTurbines = PyWakeWindTurbines(x=[0, 40, 100], y=[0, 0, 0], windTurbine=NibeA0(), types=[0, 0, 1])
     wakeDeficitModel = PyWakeDeficitGenerator(deficitModel=NOJDeficit(ct2a=ct2a_mom1d, rotorAvgModel=None),

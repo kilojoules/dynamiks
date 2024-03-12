@@ -44,6 +44,7 @@ class DWMFlowSimulation():
 
         self.step_handlers = step_handlers or []
         self.site = site
+        site.initialize(self)
 
         windTurbines.initialize(self)
         self.n_wt = windTurbines.position.shape[1]
@@ -56,8 +57,6 @@ class DWMFlowSimulation():
         wt_pos = windTurbines.positions_xyz(270, None)
         self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
         self.time = 0
-
-        site.initialize(self)
 
         self.particleMotionModel.initialize(self)
         if addedTurbulenceModel:

@@ -147,9 +147,9 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     x, y = rectangle(N, columns=np.sqrt(N), distance=5 * D)
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
-        offset=(-2500, -100, 20))
+    )
     turbfield.scale_TI(ti=ti, U=ws)
-    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == ParallelPyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
         ref = [11.0, 10.6, 8.7, 8.1, 6.8, 8.5, 10.0, 11.6, 11.6, 10.1, 12.3, 10.7, 10.3, 10.7,

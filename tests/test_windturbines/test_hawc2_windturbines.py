@@ -87,13 +87,12 @@ def test_set_windfield_1wt(offset):
     ws = 20
     ti = .1
     turbfield = MannTurbulenceField.from_netcdf(
-        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
-        offset=(offset, -100, 20))
+        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     from numpy import newaxis as na
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
     turbfield.uvw[1] = np.arange(128)[na, :, na]
     turbfield.uvw[2] = np.arange(32)[na, na, :]
-    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(offset, -100, 20))
 
     wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
                            types=[0], suppress_output=True)
@@ -129,13 +128,12 @@ def test_set_windfield_3wt():
     ws = 20
     ti = .1
     turbfield = MannTurbulenceField.from_netcdf(
-        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc",
-        offset=(-2500, -100, 10))
+        tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     from numpy import newaxis as na
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
     turbfield.uvw[1] = np.arange(128)[na, :, na]
     turbfield.uvw[2] = np.arange(32)[na, na, :]
-    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 10))
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore_simple.htc"]
     wt = HAWC2WindTurbines(x=[-2500, 500, 7330.4], y=[50, 100, 150], htc_filename_lst=htc_filename_lst,
@@ -163,10 +161,9 @@ def test_HAWC2WindTurbinesDummy():
     ws = 10
     ti = 0.1
     turbfield = MannTurbulenceField.from_netcdf(
-        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
-        offset=(-2500, -100, 20))
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
     turbfield.scale_TI(ti=ti, U=ws)
-    site = TurbulenceFieldSite(ws=ws, ti=ti, turbulenceField=turbfield)
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
 
     from h2lib_tests import tfp as h2_tfp
     fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']

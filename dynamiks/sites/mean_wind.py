@@ -2,7 +2,11 @@ import numpy as np
 from py_wake.site.shear import Shear as PyWakeShear
 
 
-class ConstantWindSpeed():
+class MeanWind():
+    ""
+
+
+class ConstantWindSpeed(MeanWind):
     def __init__(self, ws, shear=None):
         self.ws = ws
         assert isinstance(shear, PyWakeShear) or shear is None, "Shear must be PyWake shear or None"

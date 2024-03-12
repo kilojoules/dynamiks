@@ -25,4 +25,5 @@ Contents
     installation   
     notebooks/QuickStart
     notebooks/WindTurbines
+    notebooks/Site
     notebooks/Visualization
