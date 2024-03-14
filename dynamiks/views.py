@@ -38,6 +38,9 @@ class Grid(View):
     def XYZ(self):
         return np.reshape(np.meshgrid(self.x, self.y, self.z, indexing='ij'), (3,) + self.shape)
 
+    def get_coords(self, flowSimulation):
+        return {n: self['xyz'.index(n)] for n in self.plane}
+
 
 class Grid3D(Grid):
     def __init__(self, x_slice, y_slice, z_slice, axes):
@@ -71,6 +74,10 @@ class View2D(Grid):
         self._ax = ax
         self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
         self.ylim = ylim or (getattr(self, self.plane[1]) is not None and getattr(self, self.plane[1])[[0, -1]])
+
+    @property
+    def view_plane(self):
+        return self.plane
 
     @property
     def ax(self):
@@ -166,9 +173,10 @@ class XYView(View2D):
 
 class EastNorthView(View2D):
     plane = 'xy'
+    view_plane = 'en'
 
-    def __init__(self, h, east=None, north=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
-        View2D.__init__(self, east, north, h, adaptive, ax, east_lim, north_lim)
+    def __init__(self, z, east=None, north=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
+        View2D.__init__(self, east, north, z, adaptive, ax, east_lim, north_lim)
 
     def XY(self, wind_direction, center_offset):
         X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])
@@ -178,6 +186,10 @@ class EastNorthView(View2D):
         wt = fs.windTurbines
         x, y = wt.position[:2]
         WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=fs.wind_direction, ax=self.ax)
+
+    def get_coords(self, flowSimulation):
+        XY = self.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
+        return {**View2D.get_coords(self, flowSimulation), 'e': (('x', 'y'), XY[0].T), 'n': (('x', 'y'), XY[1].T)}
 
 
 class XZView(View2D):

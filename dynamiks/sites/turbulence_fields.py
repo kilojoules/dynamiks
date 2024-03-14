@@ -6,7 +6,11 @@ from pathlib import Path
 from numpy import newaxis as na
 
 
-class RandomTurbulence():
+class TurbulenceField():
+    ""
+
+
+class RandomTurbulence(TurbulenceField):
     def __init__(self, ti, ws, seed=12345, uvw_scaling=[1, .8, .5]):
         self.sigma = ti * ws * np.array(uvw_scaling)
         self.rng = np.random.default_rng(seed)
@@ -25,7 +29,7 @@ class RandomTurbulence():
             return np.zeros((3,) + np.shape(x))
 
 
-class MannTurbulenceField(hipersim.MannTurbulenceField):
+class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
     def __init__(self, uvw, **kwargs):
         hipersim.MannTurbulenceField.__init__(self, uvw, **kwargs)
 

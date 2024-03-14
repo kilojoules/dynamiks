@@ -4,6 +4,7 @@ from numpy import newaxis as na
 from dynamiks.views import Grid3D, Points, Grid, View
 from py_wake.site.shear import Shear as PyWakeShear
 from dynamiks.sites.mean_wind import ConstantWindSpeed
+from dynamiks.sites.turbulence_fields import TurbulenceField
 
 
 class Site(ABC):
@@ -30,6 +31,7 @@ class TurbulenceFieldSite(Site):
         if isinstance(ws, (int, float)):
             ws = ConstantWindSpeed(ws)
         self.add_mean_windspeed = ws
+        assert isinstance(turbulenceField, TurbulenceField)
         if turbulence_transport_speed is None:
             if isinstance(self.add_mean_windspeed, ConstantWindSpeed):
                 turbulence_transport_speed = ws.ws

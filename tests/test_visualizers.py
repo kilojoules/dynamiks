@@ -90,7 +90,7 @@ def test_flowsimulation_visualize():
     if matplotlib.get_backend() == 'agg':
         pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
-    fs = DefaultDWMFlowSimulation(x=x, y=y, wd=0)
+    fs = DefaultDWMFlowSimulation(x=x, y=y, wind_direction=0)
 
     fs.run(100)
     fs.visualize(102, dt=1)

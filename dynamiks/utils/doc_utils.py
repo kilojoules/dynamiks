@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 # from dynamiks.utils import doc_utils # use cached animations in sphinx documentation
 
 # use from notebook
-# os.environ['DYNAMIKS_VISUALIZE']=["visualize","animate","reanimate"][1]
+# os.environ['DYNAMIKS_VISUALIZE']=["visualize","animate","reanimate","short"][1]
 
 # from linux bash
 # export DYNAMIKS_VISUALIZE=animate
@@ -16,12 +16,14 @@ import matplotlib.pyplot as plt
 
 
 DWMFlowSimulation._visualize = DWMFlowSimulation.visualize
+DWMFlowSimulation._run = DWMFlowSimulation.run
 
 
-def visualize(fs, *args, id, **kwargs):
-    if os.environ.get('DYNAMIKS_VISUALIZE', 'visualize') == 'visualize':
+def visualize(fs, *args, id=None, **kwargs):  # pragma: no cover
+    if os.environ.get('DYNAMIKS_VISUALIZE', 'visualize') in ['visualize', 'short']:
         fs._visualize(*args, **kwargs)
     elif os.environ['DYNAMIKS_VISUALIZE'] in ['animate', 'reanimate']:
+        assert id
         name = f"cached_{id}.gif"
         if not os.path.isfile(name) or os.environ['DYNAMIKS_VISUALIZE'] == 'reanimate':
             fs.animate(*args, **kwargs, filename=name)
@@ -33,4 +35,12 @@ def visualize(fs, *args, id, **kwargs):
             f"os.environ['DYNAMIKS_VISUALIZE']={os.environ['DYNAMIKS_VISUALIZE']} must be one of ['visualize','animate','reanimate']")
 
 
+def run(self, time_stop, verbose=False):  # pragma: no cover
+    if os.environ.get('DYNAMIKS_VISUALIZE', 'visualize') == 'short':
+        self._run(self.time + 2 * self.dt, verbose=verbose)
+    else:
+        self._run(time_stop, verbose=verbose)
+
+
 DWMFlowSimulation.visualize = visualize
+DWMFlowSimulation.run = run

@@ -34,7 +34,7 @@ dynamic = ["version"]
 
 
 [project.optional-dependencies]
-test  = ["h2lib","h2lib_tests"]
+test  = ["h2lib","h2lib_tests", "nbconvert", "ipykernel"]
 hawc2 = ["h2lib", "wetb"]
 docs = ["sphinx", "python-docs-theme", "numpydoc", "nbsphinx", "sphinx_copybutton", "sphinx_sitemap", "sphinx_rtd_theme", "ipympl", "ipykernel"]
 
@@ -43,3 +43,13 @@ packages = ["dynamiks"]
 
 [tool.setuptools_scm]
 version_file = "dynamiks/version.py"
+
+
+[tool.coverage.run]
+omit = [
+    "dynamiks/version.py",
+    "dynamiks/utils/doc_utils.py",
+    ]
+
+[tool.coverage.report]
+fail_under = 100

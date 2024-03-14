@@ -15,7 +15,7 @@ test_Dynamiks:  # name the job what we like
   - pip install "psutil~=5.0" --upgrade # >= 5.9 & <6
   - pip install -e .[test]  --ignore-installed tbb
   - python -c "from h2lib_tests.utils import install_license; install_license()"
-  - pytest
+  - pytest tests
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
   rules:
@@ -52,7 +52,8 @@ test_Dynamiks_windows:  # name the job what we like
   - pip install h2lib[test]
   - pip install -e .[test] --no-deps
   - python -c "from h2lib_tests.utils import install_license; install_license()"
-  - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc
+  - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc tests
+  - pytest docs/test_notebooks.py
   tags:  # tag for shared runner on windows machine
   - ANMH_old
   rules:

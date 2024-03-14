@@ -109,7 +109,7 @@ def test_windspeed_grid(addedTurbulenceModel):
                                        (0, [(0, 0, -100, 100), (0, 200, 0, -200)]),
                                        (240, [(0, 2 * 86.60, 50, -223.21), (0, -2 * 50, 86.60, 13.4)])])
 def test_wind_direction(wd, ref_xy):
-    fs = DefaultDWMFlowSimulation(x=[0, 200, 0, -200], y=[0, 0, 100, -100], wd=wd)
+    fs = DefaultDWMFlowSimulation(x=[0, 200, 0, -200], y=[0, 0, 100, -100], wind_direction=wd)
     npt.assert_array_almost_equal(fs.rotor_positions[:2, :], ref_xy, 2)
 
 

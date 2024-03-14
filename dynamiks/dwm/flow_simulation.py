@@ -26,6 +26,20 @@ step_handler_time = {}
 
 
 class DWMFlowSimulation():
+    """Dynamic wake meandering flow simulation.
+
+    In this model, a row of particles are assosciated with each wind turbine.
+    The particles holds information needed to calculate the deficit and added turbulence at down stream positions
+
+    In each time step, all particles, except the first, are moved (meandered) with the wind (mostly downstream,
+    but also in the crosswind and vertical direction.
+
+    The first particle is fixed to the rotor center and updated with rotor position, wind speed, induction/ct etc.
+    When the second particles has moved <d_particle> diameters downstream, the first particle is released, and
+    the last particle is reset and fixed to the rotor center.
+
+
+    """
 
     def __init__(self, site, windTurbines, wakeDeficitModel, dt,
                  particleMotionModel=ParticleMotionModel(), d_particle=0.2, n_particles=None,
@@ -35,7 +49,38 @@ class DWMFlowSimulation():
                  addedTurbulenceModel=SynchronizedAutoScalingIsotropicMannTurbulence(),
                  windTurbinesParticles_cls=WindTurbinesParticles
                  ):
-
+        """    Parameters
+        ----------
+        site : Site
+        windTurbines : WindTurbines
+        wakeDeficitModel :
+        dt : float
+            time increment in dynamiks (sub models, e.g. HAWC2, are allowed to have smaller increments)
+        particleMotionModel : ParticleMotionModel, optional
+            model to handle particles movement and velocity
+        d_particle : int or float, optional
+            Distance normalized with rotor diameter between particles.
+            Default is 0.2D
+        n_particles : int or None
+            Number of particles associated with each turbine.
+            If None, default, the number of particles is set to cover 120% of the farm size
+        wind_direction : int or float, optional
+            Wind direction used internally to rotate the wind farm (x is always the turbulence box advection direction).
+            Use the EastNorthView to see the wind from the right direction.
+        step_handlers : list
+            List of step handlers that is called in every time step.
+            Step handlers can be:
+            - step_handler, i.e. a function, f(flowSimulation)->None
+            - (<time_start>, <time_step>, step_handler)
+            - (<time_start>, <time_step>, [step_handler1, step_handler2, ...])
+        superpositionModel : py_wake.SuperpositionModel, optional
+            model used to sum up deficits from multiple wind turbines.
+            Default model is LinearSum from py_wake.py_wake.superposition_models
+        addedTurbulenceModel : AddedTurbulenceModel, optional
+        windTurbineParticles_cls : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
+            Default is WindTurbinesParticles
+            Use DistributedWindTurbinesParticles to improve parallel performance
+        """
         self.wakeDeficitModel = wakeDeficitModel
         self.superpositionModel = superpositionModel
 
@@ -178,7 +223,7 @@ class DWMFlowSimulation():
             uvw -= deficit
         if xarray:
             return xr.DataArray(uvw, dims=['uvw'] + list(view.plane),
-                                coords={'uvw': ['u', 'v', 'w'], 'x': view[0], 'y': view[1], 'z': view[2]})
+                                coords={'uvw': ['u', 'v', 'w'], 'x': view[0], **view.get_coords(self)})
         else:
             return uvw
 

@@ -1,8 +1,0 @@
-[run]
-omit = 
-	dynamiks/version.py
-	dynamiks/utils/doc_utils.py
-	tmp/*
-	
-[report]
-fail_under = 100
