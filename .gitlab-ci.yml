@@ -19,7 +19,7 @@ test_Dynamiks:  # name the job what we like
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
   rules:
-    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 
@@ -34,7 +34,7 @@ check_code_style:  # name the job what we like
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
   rules:
-  - if: $CI_COMMIT_BRANCH == "master"
+  - if: $CI_COMMIT_BRANCH == "main"
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 # ===== TEST Dynamiks on Windows with plots =====
@@ -56,7 +56,7 @@ test_Dynamiks_windows:  # name the job what we like
   tags:  # tag for shared runner on windows machine
   - ANMH_old
   rules:
-    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 
