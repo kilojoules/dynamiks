@@ -41,29 +41,38 @@ class DWMFlowSimulation():
 
     """
 
-    def __init__(self, site, windTurbines, wakeDeficitModel, dt,
+    def __init__(self, site, windTurbines, particleDeficitGenerator, dt,
                  particleMotionModel=ParticleMotionModel(), d_particle=0.2, n_particles=None,
                  wind_direction=270,
                  step_handlers=None,
                  superpositionModel=LinearSum(),
                  addedTurbulenceModel=SynchronizedAutoScalingIsotropicMannTurbulence(),
-                 windTurbinesParticles_cls=WindTurbinesParticles
+                 windTurbinesParticles=WindTurbinesParticles
                  ):
-        """    Parameters
+        """
+        Parameters
         ----------
         site : Site
+            site object, e.g. dynamiks.sites.TurbulenceFieldSite
         windTurbines : WindTurbines
-        wakeDeficitModel :
+            windTurbines object e.g. dynamiks.wind_turbines.PyWakeWindTurbines, dynamiks.wind_turbines.HAWC2WindTurbines
+        particleDeficitGenerator : ParticleDeficitGenerator
+            Model to instantiate the wake deficit model of new particles, e.g.
+            dynamiks.dwm.PyWakeDeficitGenerator, dynamiks.dwm.jDWMAinslieGenerator
         dt : float
-            time increment in dynamiks (sub models, e.g. HAWC2, are allowed to have smaller increments)
+            Time increment in dynamiks (sub models, e.g. HAWC2, are allowed to have smaller increments).
+            Must be small enough to capture the interaction between flow model and wind turbines
         particleMotionModel : ParticleMotionModel, optional
-            model to handle particles movement and velocity
+            model to handle particles movement and velocity, e.g.
+            dynamiks.particle_motion_models.ParticleMotionModel (default) or
+            dynamiks.particle_motion_models.HillVortexParticleMotion
         d_particle : int or float, optional
-            Distance normalized with rotor diameter between particles.
+            Distance between particles normalized with rotor diameter
             Default is 0.2D
+            Must be small enough to capture non-linearities in wake and the particle meandering path
         n_particles : int or None
             Number of particles associated with each turbine.
-            If None, default, the number of particles is set to cover 120% of the farm size
+            If None, default, the number of particles is set to cover 120% of the farm size (at least 10)
         wind_direction : int or float, optional
             Wind direction used internally to rotate the wind farm (x is always the turbulence box advection direction).
             Use the EastNorthView to see the wind from the right direction.
@@ -77,11 +86,12 @@ class DWMFlowSimulation():
             model used to sum up deficits from multiple wind turbines.
             Default model is LinearSum from py_wake.py_wake.superposition_models
         addedTurbulenceModel : AddedTurbulenceModel, optional
-        windTurbineParticles_cls : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
+            AddedTurbulence model object
+        windTurbineParticles : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
             Default is WindTurbinesParticles
             Use DistributedWindTurbinesParticles to improve parallel performance
         """
-        self.wakeDeficitModel = wakeDeficitModel
+        self.particleDeficitGenerator = particleDeficitGenerator
         self.superpositionModel = superpositionModel
 
         check_model(particleMotionModel, ParticleMotionModel, arg_name="particleMotionModel")
@@ -112,7 +122,7 @@ class DWMFlowSimulation():
         self.d_particle = d_particle * D
         if n_particles is None:
             farm_size = np.hypot(*[xy - xy[:, na] for xy in wt_pos[:2]]).max()
-            n_particles = int(np.ceil(farm_size * 1.2 / min(self.d_particle)))
+            n_particles = np.maximum(int(np.ceil(farm_size * 1.2 / min(self.d_particle))), 10)
 
         # assert np.all(self.d_particle * self.n_particles > farm_size)
         self.n_particles = n_particles
@@ -127,9 +137,9 @@ class DWMFlowSimulation():
         self.boundary_particle_index = np.zeros(n_wt, dtype=int)
         self._active_particles = np.full((n_wt, self.n_particles), False, dtype=bool)
 
-        self.windTurbinesParticles = windTurbinesParticles_cls(
-            windTurbines, n_particles, wakeDeficitModel, addedTurbulenceModel)
-        self.kwargs_func = self.wakeDeficitModel.get_kwargs_func()
+        self.windTurbinesParticles = windTurbinesParticles(
+            windTurbines, n_particles, particleDeficitGenerator, addedTurbulenceModel)
+        self.kwargs_func = self.particleDeficitGenerator.get_kwargs_func()
 
         for i in range(n_wt):
             kwargs = self.kwargs_func(self.windTurbines[i])

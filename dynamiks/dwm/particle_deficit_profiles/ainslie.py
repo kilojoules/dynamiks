@@ -7,15 +7,32 @@ from jDWM.Solvers import implicit
 
 
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
-    def __init__(self, boundaryConditionModel_cls=BoundaryCondition.madsen,
-                 viscosity_model_cls=EddyViscosityModel.madsen, solver=implicit(),
+    def __init__(self, boundaryConditionModel=BoundaryCondition.madsen,
+                 viscosity_model=EddyViscosityModel.madsen, solver=implicit(),
                  scale_with_freestream=False, r_max=3, n_r=51):
-        assert issubclass(viscosity_model_cls, EddyViscosityModel.EddyViscosityModel)
-        assert issubclass(boundaryConditionModel_cls, BoundaryCondition.BoundaryCondition)
+        """
+        Parameters
+        ----------
+        boundaryConditionModel : jDWM.BoundaryConditionModel, optional
+            boundary condition
+        viscosity_model : jDWM.EddyViscosityModel, optional
+            Eddy viscosity model
+        solver : jDWM.Solver, optional
+            solver
+        scale_with_freestream : bool, optional
+            Specify if normalized ainlie deficit should be scaled with freestream (i.e. without wakes) or
+            effective wind speed including wakes (default)
+        r_max : int or float
+            Width of axisymmetric control volume [R] (normalized by rotor radius)
+        n_r : int
+            Number of points in axisymmetric control volume
+        """
+        assert issubclass(viscosity_model, EddyViscosityModel.EddyViscosityModel)
+        assert issubclass(boundaryConditionModel, BoundaryCondition.BoundaryCondition)
 
-        self.viscosity_model_cls = viscosity_model_cls
+        self.viscosity_model = viscosity_model
         self.solver = solver
-        self.boundaryConditionModel = boundaryConditionModel_cls()
+        self.boundaryConditionModel = boundaryConditionModel()
         self.scale_with_freestream = scale_with_freestream
         self.r_max = r_max
         self.n_r = n_r
@@ -56,7 +73,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         self.dx = dx
         self.evolved_x_R = 0
         self.dUdr = U * 0
-        self.viscosity_model = self.generator.viscosity_model_cls(TI=TI)
+        self.viscosity_model = self.generator.viscosity_model(TI=TI)
 
     def evolve_profile(self, dx):
         self.evolved_x_R += dx

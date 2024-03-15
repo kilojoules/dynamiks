@@ -1,6 +1,4 @@
-import numpy as np
 import os
-import dynamiks
 import nbformat
 from nbconvert.preprocessors.execute import ExecutePreprocessor
 import pytest

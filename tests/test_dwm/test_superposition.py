@@ -37,7 +37,7 @@ def test_superposition(superpositionModel, res, u_ref):
     step_handlers = [data_dumper]
 
     fs = DWMFlowSimulation(site, windTurbines, dt=.1, step_handlers=step_handlers,
-                           n_particles=30, d_particle=.1, wakeDeficitModel=wakeDeficitModel,
+                           n_particles=30, d_particle=.1, particleDeficitGenerator=wakeDeficitModel,
                            particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1),
                            superpositionModel=superpositionModel, addedTurbulenceModel=None)
 

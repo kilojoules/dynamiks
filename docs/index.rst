@@ -23,7 +23,10 @@ Contents
     
     notebooks/Overview
     installation   
+    notebooks/Publications
     notebooks/QuickStart
     notebooks/WindTurbines
     notebooks/Site
+    notebooks/DWMFlowSimulation
     notebooks/Visualization
+    

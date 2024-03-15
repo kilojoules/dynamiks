@@ -49,8 +49,8 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
         DWMFlowSimulation.__init__(self, site=site, windTurbines=windTurbines, dt=dt, wind_direction=wind_direction,
                                    step_handlers=step_handlers,
                                    n_particles=n_particles, d_particle=d_particle,
-                                   wakeDeficitModel=wakeDeficitModel,
+                                   particleDeficitGenerator=wakeDeficitModel,
                                    particleMotionModel=particleMotionModel,
                                    addedTurbulenceModel=addedTurbulenceModel,
-                                   windTurbinesParticles_cls=windTurbineParticles_cls,
+                                   windTurbinesParticles=windTurbineParticles_cls,
                                    )

@@ -63,7 +63,7 @@ def test_pywake_wrapper():
     step_handlers.append(tsd)
 
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=1,
-                           wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=deficit_model),
+                           particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=deficit_model),
                            d_particle=2,
                            n_particles=10,
                            addedTurbulenceModel=None,
