@@ -87,7 +87,7 @@ class DWMFlowSimulation():
             Default model is LinearSum from py_wake.py_wake.superposition_models
         addedTurbulenceModel : AddedTurbulenceModel, optional
             AddedTurbulence model object
-        windTurbineParticles : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
+        windTurbinesParticles : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
             Default is WindTurbinesParticles
             Use DistributedWindTurbinesParticles to improve parallel performance
         """
@@ -121,7 +121,9 @@ class DWMFlowSimulation():
 
         self.d_particle = d_particle * D
         if n_particles is None:
-            farm_size = np.hypot(*[xy - xy[:, na] for xy in wt_pos[:2]]).max()
+            # farm size in downwind direction
+            x = self.rotor_positions[0]
+            farm_size = x.max() - x.min()
             n_particles = np.maximum(int(np.ceil(farm_size * 1.2 / min(self.d_particle))), 10)
 
         # assert np.all(self.d_particle * self.n_particles > farm_size)

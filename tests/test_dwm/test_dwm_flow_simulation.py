@@ -177,6 +177,8 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     npt.assert_array_almost_equal(u, ref, 1)
 
 
-def test_n_particles():
-    fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], d_particle=0.1, n_particles=None)
-    assert fs.n_particles == 60
+@pytest.mark.parametrize('wd', [270, 300, 330, 360])
+def test_n_particles(wd):
+    fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], d_particle=0.1, n_particles=None, wind_direction=wd)
+    assert fs.n_particles == np.maximum(np.ceil(np.cos(np.deg2rad(270 - wd)) * 400 * 1.2 / (.1 * 80)), 10)
+
