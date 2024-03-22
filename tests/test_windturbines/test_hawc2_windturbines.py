@@ -100,7 +100,7 @@ def test_set_windfield_1wt(offset):
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=.2,
                            d_particle=2, n_particles=100,
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
-                           particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1))
+                           particleMotionModel=ParticleMotionModel(temporal_filter=0.1))
     wt.coupling.windfield_update_interval = 0.4
 
     for _ in range(5):
@@ -141,7 +141,7 @@ def test_set_windfield_3wt():
 
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=.2, d_particle=2, n_particles=100,
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
-                           particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1))
+                           particleMotionModel=ParticleMotionModel(temporal_filter=0.1))
     fs.windTurbines.coupling.windfield_update_interval = 0.4
     wt.add_sensor('constraint bearing1 shaft_rot 2')
 

@@ -38,13 +38,13 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
         elif site == 'mann':
             site = DemoSite(ws, ti)
         elif site == 'uniform':
-            site = TurbulenceFieldSite(ws=10, turbulenceField=RandomTurbulence(ti=0, ws=ws))
+            site = TurbulenceFieldSite(ws=ws, turbulenceField=RandomTurbulence(ti=0, ws=ws))
             site.turbulenceField.ti = ti
 
         windTurbines = windTurbines or DemoWindTurbines(x=x, y=y, z=z)
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(
             deficitModel=NiayifarGaussianDeficit(use_effective_ws=True), scale_with_freestream=False)
-        particleMotionModel = particleMotionModel or ParticleMotionModel(cut_off_frequency=fc)
+        particleMotionModel = particleMotionModel or ParticleMotionModel(temporal_filter=fc)
 
         DWMFlowSimulation.__init__(self, site=site, windTurbines=windTurbines, dt=dt, wind_direction=wind_direction,
                                    step_handlers=step_handlers,

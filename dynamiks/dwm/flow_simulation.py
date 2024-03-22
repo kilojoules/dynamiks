@@ -113,7 +113,6 @@ class DWMFlowSimulation():
         self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
         self.time = 0
 
-        self.particleMotionModel.initialize(self)
         if addedTurbulenceModel:
             addedTurbulenceModel.initialize(self)
         self.n_wt = n_wt = self.windTurbines.N
@@ -132,9 +131,8 @@ class DWMFlowSimulation():
                                          self.d_particle[:, na])[na] *
                                         np.array([1., 0, 0])[:, na, na]) +
                                        self.rotor_positions[:, :, na])
-        self.particle_velocity_uip = self.particleMotionModel.initial_speed(
-        )[:, na, na] + np.zeros((3, n_wt, self.n_particles))
 
+        self.particleMotionModel.initialize(self)
         self._last_particle_index = np.full(n_wt, -1, dtype=int)
         self.boundary_particle_index = np.zeros(n_wt, dtype=int)
         self._active_particles = np.full((n_wt, self.n_particles), False, dtype=bool)
@@ -146,6 +144,8 @@ class DWMFlowSimulation():
         for i in range(n_wt):
             kwargs = self.kwargs_func(self.windTurbines[i])
             self.windTurbinesParticles[i].reset_particle(0, self.particle_positions_xip[:, i, 0], kwargs)
+
+        self.particle_velocity_uip = self.particleMotionModel(self.particle_positions_xip, None)[1]
 
     @property
     def rotor_positions(self):
@@ -175,10 +175,6 @@ class DWMFlowSimulation():
             # emit old boundary particle
             for i, p in enumerate(self.boundary_particle_index):
                 if m[i]:
-                    if not self.particleMotionModel.update_initial_speed:
-                        # reset particle speed to initial speed
-                        self.particle_velocity_uip[:, i, p] = self.particleMotionModel.initial_speed(
-                            self.windTurbines[i])
                     self.windTurbinesParticles[i].emit_particle(p, rotor_positions[:, i])
 
             # update boundary_particle_index
@@ -190,9 +186,10 @@ class DWMFlowSimulation():
                     kwargs = self.kwargs_func(self.windTurbines[i])
                     self.windTurbinesParticles[i].reset_particle(p, rotor_positions[:, i], kwargs)
 
-                    # set new boundary particle speed (will update if update_initial_speed=True)
+                    # set new boundary particle speed
                     self.particle_positions_xip[:, i, p] = rotor_positions[:, i]
-                    self.particle_velocity_uip[:, i, p] = self.particleMotionModel.initial_speed(self.windTurbines[i])
+                    self.particle_velocity_uip[:, i, p] = self.particleMotionModel(
+                        rotor_positions[:, [i], na], None, [i])[1][:, 0, 0]
 
             self.particle_positions_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
 
@@ -265,6 +262,12 @@ class DWMFlowSimulation():
             else:
                 return 0
             mask_ip = np.array([i0, i1]).T.tolist()
+        elif isinstance(view, Points):
+            deficit_up = np.zeros((3, len(x)))
+            for x_ in np.unique(x):
+                m = x_ == x
+                deficit_up[:, m] = self.get_deficit(Points(*[view[i][m] for i in [0, 1, 2]]), exclude_wake_from)
+            return deficit_up
         else:
             def get_mask(src_wt):
                 px = self.particle_positions_xip[0, src_wt]

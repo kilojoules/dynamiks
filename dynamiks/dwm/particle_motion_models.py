@@ -1,4 +1,8 @@
 import numpy as np
+from enum import Enum, auto
+from py_wake.rotor_avg_models.rotor_avg_model import NodeRotorAvgModel
+from scipy import signal
+from numpy import newaxis as na
 
 
 class CutOffFrq():
@@ -6,6 +10,15 @@ class CutOffFrq():
         self.d = d
 
     def __call__(self, U, D):
+        """Return the low pass filter cut-off frequency
+
+        Parameters
+        ----------
+        U : int or float
+            Wind speed [m/s]
+        D : int or float
+            Wind turbine rotor diameter  [m]
+        """
         return U / (self.d * D)
 
 
@@ -20,58 +33,172 @@ Renew Energ., 172, 1073–1086, 2021."""
 CutOffFrqLio2021 = CutOffFrq(16)
 
 
+class XSpeed(Enum):
+    """Particle advection speed along x axis (downstream)"""
+    Global = auto()  # advection speed = turbulence transport speed
+    Rotor = auto()  # advection speed = wind speed (U) at rotor at the moment when the particle was emitted
+    Particle = auto()  # advection speed = wind speed (U) at the current particle position (implicit for y and z speed)
+
+
+class FirstOrderLowPass():
+    def __init__(self, cut_off_frequency, dt):
+        if cut_off_frequency > .5 / dt:
+            raise ValueError(f"""The cut-off frequency ({cut_off_frequency}Hz) is too high for the time step ({dt}s).
+Please reduce to at most {.5/dt}Hz or discard the temporal filter.""")
+        wc = cut_off_frequency * dt * 2 * np.pi
+        # alpha for low pass filter with <wc> cut-off frequency, see https://dsp.stackexchange.com/a/40465
+        self.alpha = np.cos(wc) - 1 + np.sqrt(np.cos(wc) ** 2 - 4 * np.cos(wc) + 3)
+
+    def __call__(self, x, y):
+        # x is input, y is old last output
+        # same as (1 - self.alpha) * y + self.alpha * x
+        return y + self.alpha * (x - y)
+
+    def reset(self, idx_tuple):
+        pass
+
+
+class SOSFilter():
+    def __init__(self, sos, shape):
+        self.sos = sos
+        self.shape = shape
+        self.zi = np.zeros((sos.shape[0], 2, *shape))
+
+    def __call__(self, x, y):
+        zi = self.zi
+        out, zi = signal.sosfilt(self.sos, x[None], axis=0, zi=zi)
+        self.zi = zi
+        return out[0]
+
+    def reset(self, idx):
+        idx = (slice(None), slice(None)) + tuple(idx)
+        self.zi[idx] = 0
+
+
 class ParticleMotionModel():
-    def __init__(self, cut_off_frequency=CutOffFrqLio2021, update_initial_speed=True):
-        self.update_initial_speed = update_initial_speed
+    """Models the motion (position and velocity) of the particles
+
+    The velocity in the y and z direction are implicitly set to 'Particle'
+    (i.e. the v and w speed at the current particle position)
+
+    Note
+    - The time ('current' or 'moment when the particle was released') reflects
+    a low pass filtered average (see the cut_off_frequency argument)
+    - The position ('Rotor' or 'Particle') may represent a spatial average (see the avgModel argument)
+
+    parameters
+    ---------
+    x_speed : SpeedType
+        Particle advection speed along x axis (downstream)
+        - Global: advection speed = turbulence transport speed
+        - Rotor: advection speed = wind speed (U) at the rotor position at the moment
+        when the particle was emitted
+        - Particle: advection speed = current wind speed (U) at the current particle position
+    temporal_filter : float or function, optional
+        if float: cut-off frequency for a temporal first order low pass filter
+        if function: function, f(U,D)->float, returning the cut-off freqency for a temporal first order low pass filter
+        (e.g. CutOffFrqLarsen2008 or CutOffFrqLio2021(default)) providing the
+        The filter is to wind speed to obtain the particle velocity
+    spatial_filter : NodeRotorAvgModel (from py_wake.rotor_avg_models.rotor_avg_model) or None, optional
+        if NodeRotorAvgModel: The particle speed is set to a spatial (weighted) average of the wind speed at
+        a set of nodes before applying the temporal low-pass filter.
+        Examples are PyWake NodeRotorAvgModel, e.g. CGIRotorAvg, see
+        https://topfarm.pages.windenergy.dtu.dk/PyWake/notebooks/RotorAverageModels.html)
+        If None (default), the wind speed at the rotor center or current particle position
+        is used without spatial average
+      """
+
+    def __init__(self, x_speed=XSpeed.Global, temporal_filter=CutOffFrqLio2021,
+                 spatial_filter=None, include_wakes=False):
         self._alpha = None
-        self.cut_off_frequency = cut_off_frequency
+        self.x_speed = x_speed
+        self.temporal_filter = temporal_filter
+        self.spatial_filter = spatial_filter
+        self.include_wakes = include_wakes
 
     def initialize(self, flowSimulation):
-        if hasattr(self.cut_off_frequency, '__call__'):
-            self.cut_off_frequency = self.cut_off_frequency(U=flowSimulation.site.turbulence_transport_speed,
-                                                            D=np.max(flowSimulation.windTurbines.diameter()))
+        if isinstance(self.temporal_filter, CutOffFrq):
+            self.temporal_filter = self.temporal_filter(U=flowSimulation.site.turbulence_transport_speed,
+                                                        D=np.max(flowSimulation.windTurbines.diameter()))
+        elif isinstance(self.temporal_filter, np.ndarray):
+            self.temporal_filter = SOSFilter(sos=self.temporal_filter,
+                                             shape=flowSimulation.particle_positions_xip.shape)
+
         self.dt = flowSimulation.dt
+        if isinstance(self.temporal_filter, (int, float)):
+            self.temporal_filter = FirstOrderLowPass(self.temporal_filter, self.dt)
         self.flowSimulation = flowSimulation
+        self.wt_diameters = flowSimulation.windTurbines.diameter()
 
-    @property
-    def alpha(self):
-        if self._alpha is None:
+    def get_uvw(self, position, wt_index, spatial_filter):
 
-            wc = self.cut_off_frequency * self.dt * 2 * np.pi
-            # alpha for low pass filter with <wc> cut-off frequency, see https://dsp.stackexchange.com/a/40465
-            self._alpha = np.cos(wc) - 1 + np.sqrt(np.cos(wc) ** 2 - 4 * np.cos(wc) + 3)
-        return self._alpha
+        if spatial_filter is None:
+            if self.include_wakes:
+                uvw = self.flowSimulation.get_windspeed(position,
+                                                        include_wakes=self.include_wakes,
+                                                        exclude_wake_from=[wt_index])
+            else:
+                uvw = self.flowSimulation.get_windspeed(position, include_wakes=False)
+        elif isinstance(spatial_filter, NodeRotorAvgModel):
+            y, z, w = self.spatial_filter.nodes_x, self.spatial_filter.nodes_y, self.spatial_filter.nodes_weight
+            nodes_position_xpn = position[:, :, na] + np.array([y * 0, y, z])[:, na, :] * self.wt_diameters[wt_index]
+            uvw_upn = self.get_uvw(nodes_position_xpn.reshape((3, -1)), wt_index, None).reshape(
+                nodes_position_xpn.shape)
+            if w is None:
+                return np.mean(uvw_upn, -1)
+            return np.sum(w * uvw_upn, -1)
 
-    def initial_speed(self, windTurbine=None):
-        if windTurbine is None:
-            return np.array([self.flowSimulation.site.turbulence_transport_speed, 0, 0], dtype=float)
-        return windTurbine.rotor_avg_windspeed(include_wakes=True)[:, 0]
+        else:
+            raise NotImplementedError()
+        if self.x_speed == XSpeed.Global:
+            uvw[0] = self.flowSimulation.site.turbulence_transport_speed
+        return uvw
 
-    def __call__(self, position_xip, velocity_uip):
-        assert position_xip.shape == velocity_uip.shape
-        uvw = self.flowSimulation.get_windspeed(position_xip, include_wakes=False)
-        velocity = velocity_uip + self.alpha * (uvw - velocity_uip)  # low pass filter particle velocity
-        position = position_xip + velocity * self.flowSimulation.dt
-        return position, velocity
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+        assert velocity_uip is None or position_xip.shape == velocity_uip.shape
+        if wt_idx is None:
+            assert position_xip.shape[1] == self.flowSimulation.n_wt
+            wt_idx = np.arange(self.flowSimulation.n_wt)
+        new_velocity_uip = np.moveaxis([self.get_uvw(position_xip[:, i], wt_index=j,
+                                                     spatial_filter=self.spatial_filter)
+                                        for i, j in enumerate(wt_idx)], 0, 1)
+        if velocity_uip is None:
+            # reset particle
+            if self.temporal_filter:
+                for i, p in zip(wt_idx, self.flowSimulation.boundary_particle_index[wt_idx]):
+                    self.temporal_filter.reset((slice(None), i, p))
+        else:
+            if self.temporal_filter:
+                new_velocity_uip = self.temporal_filter(new_velocity_uip, velocity_uip)
+            if self.x_speed in [XSpeed.Global, XSpeed.Rotor]:
+                new_velocity_uip[0] = velocity_uip[0]
+
+        new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
+        position = position_xip + new_velocity_uip * self.dt
+        return position, new_velocity_uip
 
 
 class HillVortexParticleMotion(ParticleMotionModel):
-    def __call__(self, position_xip, velocity_uip):
-        position_xip, velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip)
-        fs = self.flowSimulation
-        dt = fs.dt
-        for i in range(fs.n_wt):
-            m = [p.initial_position is not None for p in fs.windTurbinesParticles[i].particles[0]]
-            yaw, tilt = fs.windTurbines[i].yaw_tilt()
-            x_p = position_xip[0, i]
-            delta_U_w = np.array([p.deficit_norm_magnitude([x - p.initial_position[0]])[0]
-                                 for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
-            y, t = np.deg2rad(yaw), np.deg2rad(tilt)
-            # total angle
-            total = np.arctan(np.hypot(np.tan(y), np.tan(t)))
-            u_def = -0.4 * delta_U_w * np.cos(total)
-            v_def = -0.4 * delta_U_w * np.sin(y)
-            w_def = 0.4 * delta_U_w * np.sin(t)
+    def get_uvw(self, position, wt_index, spatial_filter):
+        uvw = ParticleMotionModel.get_uvw(self, position, wt_index, spatial_filter)
 
-            position_xip[:, i, m] += np.array([u_def, v_def, w_def]) * dt
-        return position_xip, velocity_uip
+        fs = self.flowSimulation
+        i = [wt_index]
+        yaw, tilt = fs.windTurbines[i].yaw_tilt()
+        if position.shape[1] == 1:
+            p = self.flowSimulation.boundary_particle_index[i]
+            particle = fs.windTurbinesParticles[i].particles[0][p][0]
+            delta_U_w = particle.deficit_norm_magnitude(0)
+            m = [True]
+        else:
+            x_p = position[0]
+            m = [p.initial_position is not None for p in fs.windTurbinesParticles[i].particles[0]]
+            delta_U_w = np.array([p.deficit_norm_magnitude([x - p.initial_position[0]])[0]
+                                  for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
+        y, t = np.deg2rad(yaw), np.deg2rad(tilt)
+        # total angle
+        total = np.arctan(np.hypot(np.tan(y), np.tan(t)))
+        uvw_def = delta_U_w * [-0.4 * np.cos(total), -0.4 * np.sin(y), 0.4 * np.sin(t)]
+
+        uvw[:, m] += uvw_def
+        return uvw

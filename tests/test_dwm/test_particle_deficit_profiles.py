@@ -29,8 +29,8 @@ def test_pywake_wrapper():
     deficit_model = FugaDeficit()
 
     step_handlers = []
-    ref = [0.0, 0.0, 0.0, 0.0, 0.0, 0.128, 0.435, 0.958, 1.699, 2.148, 2.471, 2.483, 2.482,
-           2.472, 2.493, 2.494, 2.482, 2.489, 2.495, 2.488]
+    ref = [0., 0., 0., 0., 0., 0.122, 0.415, 0.925, 1.656,
+           2.105, 2.427, 2.439, 2.401, 2.354, 2.341, 2.334, 2.323, 2.334, 2.336, 2.325]
     if plot:
         px = 500
         py = np.linspace(-200, 400, 1000)
@@ -67,7 +67,7 @@ def test_pywake_wrapper():
                            d_particle=2,
                            n_particles=10,
                            addedTurbulenceModel=None,
-                           particleMotionModel=ParticleMotionModel(cut_off_frequency=0.1),
+                           particleMotionModel=ParticleMotionModel(temporal_filter=0.1),
                            step_handlers=step_handlers
                            )
 
@@ -75,8 +75,7 @@ def test_pywake_wrapper():
 
     # print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
     npt.assert_array_almost_equal(np.squeeze(tsd.data[::5]),
-                                  [0.0, 0.0, 0.0, 0.0, 0.0, 0.122, 0.415, 0.925, 1.656, 2.105, 2.427, 2.439, 2.402,
-                                   2.358, 2.348, 2.337, 2.327, 2.334, 2.341, 2.333], 3)
+                                  ref, 3)
 
 
 def test_profiles():

@@ -61,9 +61,9 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
     # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
     if isinstance(atm, SynchronizedAutoScalingIsotropicMannTurbulence):
         # SynchronizedAutoScalingIsotropicMannTurbulence has a random wt dependent offset
-        ref = [4.79, 4.82, 5.05, 4.34, 3.77, 4.24, 4.36, 4.4, 4.32, 4.3]
+        ref = [4.85, 4.88, 5.1, 4.42, 3.87, 4.32, 4.44, 4.47, 4.39, 4.38]
     else:
-        ref = [4.42, 4.74, 5.03, 5.46, 5.24, 4.9, 5.04, 4.79, 4.68, 4.72]
+        ref = [4.55, 4.87, 5.14, 5.56, 5.35, 5.01, 5.15, 4.91, 4.8, 4.83]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')
@@ -116,7 +116,7 @@ def test_IsotropicMannTurbulence_ainslie():
     fs.run(100)
     view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=True)
     # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
-    ref = [3.03, 3.48, 3.86, 4.44, 4.11, 3.61, 3.77, 3.4, 3.22, 3.22]
+    ref = [3.05, 3.51, 3.9, 4.47, 4.14, 3.65, 3.81, 3.44, 3.26, 3.26]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')

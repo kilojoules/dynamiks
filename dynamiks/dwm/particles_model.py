@@ -4,12 +4,8 @@ from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import Part
     ParticleDeficitProfile
 import numpy as np
 from py_wake.utils.grid_interpolator import GridInterpolator
-import os
-from numpy import newaxis as na
 from multiclass_interface.multi_object_list import MultiObjectList
-from dynamiks.views import Grid, Points, Grid3D
-from multiclass_interface.multiprocess_interface import MultiProcessClassInterface
-from py_wake.utils.profiling import timeit
+from dynamiks.views import Grid, Points
 
 
 class WindTurbinesParticles(MultiObjectList):

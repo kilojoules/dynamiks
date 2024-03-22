@@ -63,16 +63,25 @@ def test_windspeed_and_production():
                 plt.plot(da.sel(wt=wt, wakes=True), '--', color=c)
             setup_plot(title=t)
             plt.show()
-
-    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'), [1., 0.680968, 0.691742], atol=0.001)
-    npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False))
-                        [60:].max('time'), [1., 0.895994, 0.792806], atol=0.001)
-
-    # wake_loss (max, min and mean)
     eff = power.sel(wakes=True) / power.sel(wakes=False)
-    npt.assert_allclose(1 - eff.min('time'), [0., 0.698634, 0.669175], atol=0.001)
-    npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.207414, 0.427925], atol=0.002)
-    npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.452346, 0.557304], atol=0.001)
+
+    try:
+        npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'),
+                            [1., 0.67061101, 0.67490841], atol=0.001)
+        npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'),
+                            [1., 0.83502965, 0.85741936], atol=0.001)
+
+        # wake_loss (max, min and mean)
+        npt.assert_allclose(1 - eff.min('time'), [0., 0.71201486, 0.68762227], atol=0.001)
+        npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.28544604, 0.30187161], atol=0.002)
+        npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.51286991, 0.55237413], atol=0.001)
+    except BaseException:
+        print((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'))
+        print((ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'))
+        print(1 - eff.min('time'))
+        print(1 - eff[60:].max('time'))
+        print(1 - eff[60:].mean('time'))
+        raise
 
 
 def test_no_upstream_deficit():
@@ -152,14 +161,14 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == ParallelPyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
-        ref = [11.0, 10.6, 8.7, 8.1, 6.8, 8.5, 10.0, 11.6, 11.6, 10.1, 12.3, 10.7, 10.3, 10.7,
-               10.6, 10.9, 8.9, 7.2, 6.3, 7.9, 9.0]
+        ref = [11., 10.5, 8.4, 7.8, 6.9, 8.5, 10., 11.6, 11.6, 10.1, 12.3,
+               10.7, 10.3, 10.7, 10.6, 10.9, 8.9, 7.2, 6.3, 7.9, 9.]
     elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
         windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
-        ref = [10.3, 9.1, 6.9, 7.3, 5.5, 6.5, 8.8, 11.1, 11.5, 10.1,
-               12.3, 10.7, 10.2, 10.3, 9.3, 8.2, 5.3, 4.5, 2.7, 3.9, 6.5]
+        ref = [10.3, 9., 6.7, 7.1, 5.4, 6.4, 8.7, 11.1, 11.5, 10.1, 12.3,
+               10.7, 10.2, 10.3, 9.4, 8.3, 5.4, 4.5, 2.7, 3.8, 6.4]
 
     fs = DefaultDWMFlowSimulation(
         site=site,
@@ -181,4 +190,3 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
 def test_n_particles(wd):
     fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], d_particle=0.1, n_particles=None, wind_direction=wd)
     assert fs.n_particles == np.maximum(np.ceil(np.cos(np.deg2rad(270 - wd)) * 400 * 1.2 / (.1 * 80)), 10)
-

@@ -1,79 +1,323 @@
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dynamiks.dwm.particle_motion_models import ParticleMotionModel, HillVortexParticleMotion, CutOffFrqLarsen2008
+from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, CutOffFrqLarsen2008, ParticleMotionModel,\
+    XSpeed, FirstOrderLowPass, SOSFilter
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
 from dynamiks.views import XYView
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit
-
+from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 import pytest
+from dynamiks.utils.data_dumper import DataDumper
+from scipy import signal
+import re
+from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
 
 
-def test_update_initial_speed():
-    class MyPSM(ParticleMotionModel):
-        def initial_speed(self, windTurbine=None):
-            return np.array([5])
-
-    psm = MyPSM(CutOffFrqLarsen2008, update_initial_speed=False)
-    fs = DefaultDWMFlowSimulation(particleMotionModel=psm, dt=0.01, d_particle=.1)
-    fs.step()
-    while fs.particle_positions_xip[0, 0, -1] == 0:
-        fs.step()  # run until new particle is emitted
-
-    npt.assert_allclose(fs.particle_velocity_uip[0, 0, -1], 5, atol=0.03)
+def get_damping(x, y, fs):
+    n = int(len(x) / 100)
+    _, Pxx_den = signal.welch(x, fs, nperseg=n)
+    f, Pyy_den = signal.welch(y, fs, nperseg=n)
+    return f, np.log10(Pyy_den / Pxx_den) * 10
 
 
-def test_deflection_pywake_deficit():
+def plot_filter_damping(order, cutoff_frq, fs):
+    sos = signal.butter(order, cutoff_frq, 'low', fs=fs, output='sos')
+    f, h = signal.sosfreqz(sos, fs=fs, worN=4096)
+    plt.semilogx(f, 20 * np.log10(abs(h)))
+    plt.semilogx([cutoff_frq, cutoff_frq * 100], [0, -40 * order], label='20*order dB/decade')
+    plt.xlabel('Frequency [Hz]')
+    plt.ylabel('Damping [dB]')
+    plt.grid(which='both')
+    plt.axvline(cutoff_frq, color='green')
+    plt.plot(cutoff_frq, -3, '.r', label='-3db at cutoff')
+    plt.ylim([-50, 5])
+    plt.legend()
+
+
+def get_filter_damping(sos, fs):
+    f, h = signal.sosfreqz(sos, fs=fs, worN=4096)
+    return f, 20 * np.log10(abs(h))
+
+
+@pytest.mark.parametrize('Filter', [FirstOrderLowPass, SOSFilter])
+def test_first_order_filter(Filter):
+
+    cutoff_frq = 2
+    order = 1
+
+    # make signal
+    fs = 500
+    t = np.arange(50000) / fs
+    sig = np.random.normal(scale=1, size=len(t))
+
+    if 0:
+        # add two hamonics
+        add_frq = np.array([.25, 4]) * cutoff_frq
+        for f in add_frq:
+            sig += np.sin(2 * np.pi * f * t)
+
+        n = int(np.round(t.size / 100))
+        f, Pxx_den = signal.welch(sig, fs, nperseg=n)
+
+        if 0:
+            # plot signal
+            plt.semilogy(f, Pxx_den)
+            plt.xlabel('frequency [Hz]')
+            plt.ylabel('PSD [V**2/Hz]')
+            plt.xlim([0, cutoff_frq * 20])
+            for f in add_frq:
+                plt.axvline(f, color='k')
+            plt.grid()
+            plt.show()
+
+        npt.assert_array_equal(f[np.where(Pxx_den > .9 * Pxx_den.max())], add_frq)
+
+    sos = signal.butter(order, cutoff_frq, 'low', fs=fs, output='sos')
+    butter_y = signal.sosfilt(sos, sig)
+
+    filter_y = sig.copy()
+    if Filter is FirstOrderLowPass:
+        lp = Filter(cut_off_frequency=cutoff_frq, dt=1 / fs)
+    else:
+        lp = Filter(sos, tuple())
+
+    for i in range(1, len(sig)):
+        filter_y[i] = lp(sig[i], filter_y[i - 1])
+
+    if 0:
+        plt.semilogx(*get_damping(sig, butter_y, fs), '-', label='butter')
+        plt.semilogx(*get_damping(sig, filter_y, fs), '-', label='simple')
+        plt.semilogx(*get_filter_damping(sos, fs), '-k', label='filter')
+
+        plt.legend()
+        plt.semilogx([cutoff_frq, cutoff_frq * 100], [0, -40 * order], label='20*order dB/decade')
+        plt.xlabel('Frequency [Hz]')
+        plt.ylabel('Damping [dB]')
+        plt.grid(which='both')
+        plt.axvline(cutoff_frq, color='green')
+        plt.plot(cutoff_frq, -3, '.r', label='-3db at cutoff')
+        plt.show()
+
+    f, d = get_filter_damping(sos, fs)
+    f_ref, d_ref = f[64:512], d[64:512]
+
+    f, d = get_damping(sig, butter_y, fs)
+    npt.assert_allclose(np.interp(f_ref, f, d), d_ref, atol=0.5)
+    f, d = get_damping(sig, filter_y, fs)
+    npt.assert_allclose(np.interp(f_ref, f, d), d_ref, atol=0.5)
+
+
+def test_first_order_alpha():
+    if 0:
+        for dt in [0.1, 1, 2]:
+            f_lst = np.linspace(0, 1 / dt / 2, 100)
+            alpha_lst = [FirstOrderLowPass(cut_off_frequency=f, dt=dt).alpha for f in f_lst]
+            plt.plot(f_lst, alpha_lst, label=f'dt: {dt}')
+        plt.legend()
+        plt.show()
+
+    with pytest.raises(ValueError, match=re.escape(
+            """The cut-off frequency (6Hz) is too high for the time step (0.1s).\nPlease reduce to at most 5.0Hz or discard the temporal filter.""")):
+        FirstOrderLowPass(6, .1)
+
+    with pytest.raises(ValueError, match=re.escape(
+            'Digital filter critical frequencies must be 0 < Wn < fs/2 (fs=10 -> fs/2=5.0)')):
+        signal.butter(1, 6, 'low', fs=10, output='sos')
+
+
+@pytest.mark.parametrize('sos_filter', [0, 1])
+@pytest.mark.parametrize('cutoff_frq', [.1, .2])
+def test_ParticleMotionModel_temporal_filter(cutoff_frq, sos_filter):
+    dt = .1
+    if sos_filter:
+        filter = signal.butter(1, cutoff_frq, 'low', fs=1 / dt, output='sos')
+    else:
+        filter = cutoff_frq
+
+    pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=False, temporal_filter=filter)
+
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.2,
+                                  particleMotionModel=pmm,
+                                  dt=dt, d_particle=100,
+                                  site='random')
+
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+                           coords={'uvw': ['u', 'v', 'w']})
+    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
+                           coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
+    fs.step_handlers.extend([ws_dumper, pm_dumper])
+    fs.run(1000)
+
+    pm_data = pm_dumper.to_xarray()  # [:200:10]
+    ws_data = ws_dumper.to_xarray()
+
+    if 0:
+        plot_filter_damping(1, cutoff_frq, 1 / dt)
+        for uvw in 'uvw':
+            f, d = get_damping(ws_data.sel(uvw=uvw), pm_data.sel(type='vel', uvw=uvw), 1 / dt)
+            plt.semilogx(f, d, label=uvw)
+        plt.legend()
+        plt.show()
+
+    for uvw in 'uvw':
+        f, d = get_damping(ws_data.sel(uvw=uvw), pm_data.sel(type='vel', uvw=uvw), 1 / dt)
+        npt.assert_allclose(np.interp(cutoff_frq * np.array([1, 5, 10]), f, d),
+                            np.r_[-3, -20 * np.log10([5, 10])], atol=1.5)
+
+
+@pytest.mark.parametrize('sos_filter', [0, 1])
+def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
+    dt = .1
+    cutoff_frq = .1
+    if sos_filter:
+        filter = signal.butter(1, cutoff_frq, 'low', fs=1 / dt, output='sos')
+    else:
+        filter = cutoff_frq
+
+    pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=True, temporal_filter=filter)
+
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.1,
+                                  particleMotionModel=pmm,
+                                  dt=dt, d_particle=.5, n_particles=8,
+                                  site='random')
+    i = 0
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
+                           coords={'uvw': ['u', 'v', 'w']})
+    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
+                           coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
+    fs.step_handlers.extend([ws_dumper, pm_dumper])
+
+    # fs.visualize(200, dt=1, view=XYView(x=np.linspace(-300, 1000), y=np.linspace(-500, 500), z=70))
+    fs.run(60)
+
+    pm_data = pm_dumper.to_xarray()  # [:200:10]
+    # ws_data = ws_dumper.to_xarray()
+    if 0:
+        plt.figure()
+        pm_data.sel(type='pos', uvw='u').plot()
+        plt.figure()
+        pm_data.sel(type='vel', uvw='u').plot()
+        plt.show()
+
+    # when particle becomes the new particle, the velocity low pass filter must be reset
+    # and the velocity instantaneously adapt to the velocity at the rotor (which is in wake of upstream turbine)
+    i = np.where(np.diff(pm_data.sel(type='pos', uvw='u')) < 0)  # step where particle moves back to rotor
+    assert np.diff(pm_data.sel(type='vel', uvw='u'))[i] < -5
+
+
+@pytest.mark.parametrize('spatial_filter,wakes,ref', [(CGIRotorAvg(7), False, 7),
+                                                      (CGIRotorAvg(7), True, 6.38),
+                                                      (EqGridRotorAvg(), False, 8),
+                                                      (EqGridRotorAvg(3), False, (4 + 8 * 8) / 9)])
+def test_spatial_filter(spatial_filter, wakes, ref):
+    dt = 1
+    pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=wakes, temporal_filter=None,
+                              spatial_filter=spatial_filter)
+
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.1,
+                                  particleMotionModel=pmm,
+                                  dt=dt, d_particle=.5, n_particles=8,
+                                  site='uniform')
+
+    def mean_ws(xyz, uvw):
+        # 0m/s 5m around rotor center, 8m/s elsewhere
+        uvw[0] += 4 + 4 * ((xyz[1]**2 + (xyz[2] - 70)**2) > 25)
+        return uvw
+    fs.site.add_mean_windspeed = mean_ws
+    i = 0
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
+                           coords={'uvw': ['u', 'v', 'w']})
+    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
+                           coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
+    fs.step_handlers.extend([ws_dumper, pm_dumper])
+
+    #fs.visualize(60, dt=1, view=XZView(x=np.linspace(-300, 1000), z=np.linspace(0, 200), y=0))
+    fs.run(60)
+
+    pm_data = pm_dumper.to_xarray()  # [:200:10]
+    npt.assert_allclose(pm_data.sel(type='vel', uvw='u')[45:], ref, atol=0.1)
+
+
+def test_invalid_spatial_filter():
+    pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=False, temporal_filter=None,
+                              spatial_filter=10)
+    with pytest.raises(NotImplementedError):
+        DefaultDWMFlowSimulation(particleMotionModel=pmm)
+
+
+@pytest.mark.parametrize('x_speed,wake,ref', [
+    (XSpeed.Global, False, [800., -114.831533, 3.710888]),
+    (XSpeed.Global, True, [800., -114.831533, 3.710888]),
+    (XSpeed.Rotor, False, [719.199831, -25.516043, 29.340222]),
+    (XSpeed.Rotor, True, [248.677096, -67.564924, 26.358235]),
+    (XSpeed.Particle, False, [767.255322, -43.562646, 34.698689]),
+    (XSpeed.Particle, True, [609.026534, -48.869243, 25.535569]),
+])
+def test_ParticleMotionModel(x_speed, wake, ref):
+
+    pmm = ParticleMotionModel(x_speed=x_speed, include_wakes=wake)
+
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.2,
+                                  particleMotionModel=pmm,
+                                  dt=1, d_particle=5,
+                                  site='mann')
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+                           coords={'uvw': ['u', 'v', 'w']})
+    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
+                           coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
+    fs.step_handlers.extend([ws_dumper, pm_dumper])
+    fs.run(100)
+    axes = plt.subplots(2, 1)[1]
+    pm_data = pm_dumper.to_xarray()  # [:200:10]
+    ws_data = ws_dumper.to_xarray()
+    if 0:
+        n = 5
+        axes[0].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='v')[::n], '.-')
+        axes[1].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='w')[::n], '.-')
+
+        axes = plt.subplots(3, 1)[1]
+        for ax, uvw in zip(axes, 'uvw'):
+            pm_data.sel(type='vel', uvw=uvw).plot(ax=ax)
+            ax.plot(ws_data.time + 1, ws_data.sel(uvw=uvw))
+        plt.show()
+    if pmm.x_speed != XSpeed.Particle:
+        npt.assert_allclose(pm_data.sel(time=1, uvw='u', type='vel') * 100, ref[0])
+    npt.assert_allclose(pm_data.sel(type='vel').sum('time') + [0, 0, 70], ref)
+    npt.assert_array_almost_equal(fs.particle_positions_xip[:, 0, 0], ref)
+
+
+@pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
+                         [(PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 65,
+                          [-0., 2.74, 12.31, 21.89, 31.36, 40.33, 48.59, 56.03, 62.67, 68.54],
+                          [70., 70.84, 73.76, 76.69, 79.58, 82.33, 84.85, 87.13, 89.15, 90.95]),
+                          (jDWMAinslieGenerator(), 55,
+                           [-0., 0.86, 6.05, 11.24, 16.41, 21.53, 26.59, 31.59, 36.51, 41.36],
+                           [70., 70.26, 71.85, 73.43, 75.01, 76.58, 78.13, 79.65, 81.16, 82.64])
+                          ])
+def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
                                   dt=1, d_particle=.5,
-                                  wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()),
+                                  wakeDeficitModel=deficit_generator,
                                   site='uniform')
     fs.windTurbines.yaw = 20, -20
     fs.windTurbines.tilt = 6, -6
-    fs.run(65)
+    fs.run(T)
     x, y, z = fs.particle_positions_xip
-    npt.assert_array_almost_equal(y[0], -y[1] + 200)
-    npt.assert_array_almost_equal(-y[0], [-0., 2.74, 12.31, 21.85, 30.15, 36.94, 42.53, 47.19, 51.12, 54.47], 2)
-    npt.assert_array_almost_equal(z[0] - 70, 70 - z[1])
-    npt.assert_array_almost_equal(z[0], [70.0, 70.84, 73.76, 76.68, 79.22, 81.29, 83.0, 84.42, 85.62, 86.65], 2)
 
     if 0:
         print(np.round(y[0], 2).tolist())
         print(np.round(z[0], 2).tolist())
-        plt.plot(x.T, y.T)
-        plt.plot(x.T, z.T)
-
+        for i, yaw in enumerate(fs.windTurbines.yaw):
+            plt.plot(x[i], y[i], '.-', label=f'particles (x,y), yaw={yaw}')
+        for i, tilt in enumerate(fs.windTurbines.tilt):
+            plt.plot(x[i], z[i], '.-', label=f'particles (x,z), tilt={tilt}')
+        plt.legend()
         plt.show()
         fs.visualize(100, dt=1,  # xlim=[0, 100], ylim=[-100, 100],
                      view=XYView(z=70, x=np.linspace(-50, 800, 100), y=np.linspace(-100, 300)))
 
-
-def test_deflection_ainslie_deficit():
-    try:
-        import jDWM
-        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
-    except ModuleNotFoundError:
-        pytest.xfail('jDWM not installed')
-
-    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
-                                  dt=1, d_particle=.5,
-                                  wakeDeficitModel=jDWMAinslieGenerator(),
-                                  site='uniform')
-    fs.windTurbines.yaw = 20, -20
-    fs.windTurbines.tilt = 6, -6
-    fs.run(55)
-    x, y, z = fs.particle_positions_xip
     npt.assert_array_almost_equal(y[0], -y[1] + 200)
-    npt.assert_array_almost_equal(-y[0], [-0., 0.86, 6.05, 11.21, 16.27, 21.18, 25.99, 30.75, 35.41, 39.89], 2)
+    npt.assert_array_almost_equal(-y[0], ref_y, 2)
     npt.assert_array_almost_equal(z[0] - 70, 70 - z[1])
-    npt.assert_array_almost_equal(z[0], [70., 70.26, 71.85, 73.42, 74.97, 76.47, 77.94, 79.4, 80.82, 82.19], 2)
-
-    if 0:
-        print(np.round(y[0], 2).tolist())
-        print(np.round(z[0], 2).tolist())
-        plt.plot(x.T, y.T)
-        plt.plot(x.T, z.T)
-
-        plt.show()
-        fs.visualize(100, dt=1,  # xlim=[0, 100], ylim=[-100, 100],
-                     view=XYView(z=70, x=np.linspace(-50, 800, 100), y=np.linspace(-100, 300)))
+    npt.assert_array_almost_equal(z[0], ref_z, 2)
