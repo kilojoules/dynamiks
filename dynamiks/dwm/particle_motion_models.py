@@ -2,6 +2,8 @@ import numpy as np
 from enum import Enum, auto
 from py_wake.rotor_avg_models.rotor_avg_model import NodeRotorAvgModel
 from scipy import signal
+from scipy.signal._signaltools import _validate_sos
+from scipy.signal._sosfilt import _sosfilt
 from numpy import newaxis as na
 
 
@@ -48,11 +50,11 @@ Please reduce to at most {.5/dt}Hz or discard the temporal filter.""")
         wc = cut_off_frequency * dt * 2 * np.pi
         # alpha for low pass filter with <wc> cut-off frequency, see https://dsp.stackexchange.com/a/40465
         self.alpha = np.cos(wc) - 1 + np.sqrt(np.cos(wc) ** 2 - 4 * np.cos(wc) + 3)
+        self.one_minus_alpha = 1.0 - self.alpha
 
     def __call__(self, x, y):
         # x is input, y is old last output
-        # same as (1 - self.alpha) * y + self.alpha * x
-        return y + self.alpha * (x - y)
+        return self.one_minus_alpha * y + self.alpha * x
 
     def reset(self, idx_tuple):
         pass
@@ -60,19 +62,35 @@ Please reduce to at most {.5/dt}Hz or discard the temporal filter.""")
 
 class SOSFilter():
     def __init__(self, sos, shape):
+        # Check that sos is a valid filter in cascaded second-order sections format.
+        _validate_sos(sos)
+        # Copy input arguments.
         self.sos = sos
         self.shape = shape
-        self.zi = np.zeros((sos.shape[0], 2, *shape))
+        # Initialize state to 0.
+        self.zi = np.zeros((np.prod(shape), sos.shape[0], 2))
 
-    def __call__(self, x, y):
-        zi = self.zi
-        out, zi = signal.sosfilt(self.sos, x[None], axis=0, zi=zi)
-        self.zi = zi
-        return out[0]
+    def __call__(self, x, y=None):
+        # scipy.signal.sosfilt has a significant overhead,
+        # Therefore we directly call the cython version.
+        # The arguments of _sosfilt() have shape:
+        #   - sos: (n_sos, 6)
+        #   - out: (n_outputs, 1)
+        #   - zi: (n_outputs, n_sos, 2)
+        out = x.reshape(-1, 1)
+        _sosfilt(self.sos, out, self.zi)
+        return out.reshape(self.shape)
 
     def reset(self, idx):
-        idx = (slice(None), slice(None)) + tuple(idx)
-        self.zi[idx] = 0
+        # The indices specified by idx will be reset.
+
+        # Build a Boolean mask with a shape that matches the output.
+        # By default, we do not reset.
+        mask = np.full(self.shape, False)
+        # Set the specified indices to True.
+        mask[idx] = True
+        # Reshape the mask to a 1D array and apply it.
+        self.zi[mask.ravel(), :, :] = 0.0
 
 
 class ParticleMotionModel():

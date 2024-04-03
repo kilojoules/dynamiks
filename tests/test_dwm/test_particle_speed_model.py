@@ -80,10 +80,10 @@ def test_first_order_filter(Filter):
     if Filter is FirstOrderLowPass:
         lp = Filter(cut_off_frequency=cutoff_frq, dt=1 / fs)
     else:
-        lp = Filter(sos, tuple())
+        lp = Filter(sos, (1,))
 
     for i in range(1, len(sig)):
-        filter_y[i] = lp(sig[i], filter_y[i - 1])
+        filter_y[i] = np.atleast_1d(lp(sig[i], filter_y[i - 1]))[0]
 
     if 0:
         plt.semilogx(*get_damping(sig, butter_y, fs), '-', label='butter')
@@ -108,6 +108,40 @@ def test_first_order_filter(Filter):
     npt.assert_allclose(np.interp(f_ref, f, d), d_ref, atol=0.5)
 
 
+def test_sos_filter():
+    """Compare the SOS filter of DYNAMIKS against the scipy one."""
+
+    # Define the time array.
+    nyquist_frequency = 5.0  # [Hz]
+    frequency_resolution = 0.2  # [Hz]
+    sampling_frequency = 2 * nyquist_frequency  # [Hz]
+    dt = 1.0 / sampling_frequency  # [s]
+    time_end = 1 / frequency_resolution  # [s]
+    time = np.arange(0.0, time_end+dt/2, dt)  # [s]
+
+    # Create a signal with shape (n_time, uvw, n_wt, n_particles).
+    uvw = 3  # Must be 3.
+    n_wt = 2
+    n_particles = 8
+    rng = np.random.default_rng(123)
+    # Time must be the first dimension to get a C-contiguous array after reshape to column inside SOSFilter.
+    signal_original = rng.uniform(-1.0, +1.0, size=(time.size, uvw, n_wt, n_particles))
+
+    # Generate low-pass filter.
+    sos = signal.butter(6, 2.0, btype="low", output="sos", fs=sampling_frequency)
+
+    # Apply filter from scipy.
+    signal_filtered_scipy = signal.sosfilt(sos, signal_original, axis=0)
+
+    # Apply filter from DYNAMIKS.
+    filt = SOSFilter(sos, (uvw, n_wt, n_particles))
+    signal_filtered_dynamiks = np.zeros_like(signal_original)
+    for k in range(time.size):
+        signal_filtered_dynamiks[k, ...] = filt(signal_original[k, ...])
+
+    # Test.
+    npt.assert_almost_equal(signal_filtered_dynamiks, signal_filtered_scipy)
+
 def test_first_order_alpha():
     if 0:
         for dt in [0.1, 1, 2]:
@@ -120,10 +154,6 @@ def test_first_order_alpha():
     with pytest.raises(ValueError, match=re.escape(
             """The cut-off frequency (6Hz) is too high for the time step (0.1s).\nPlease reduce to at most 5.0Hz or discard the temporal filter.""")):
         FirstOrderLowPass(6, .1)
-
-    with pytest.raises(ValueError, match=re.escape(
-            'Digital filter critical frequencies must be 0 < Wn < fs/2 (fs=10 -> fs/2=5.0)')):
-        signal.butter(1, 6, 'low', fs=10, output='sos')
 
 
 @pytest.mark.parametrize('sos_filter', [0, 1])
