@@ -12,6 +12,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit
 from tests.test_windturbines.test_pywake_windturbines import get_process_id, get_var
+from wetb.hawc2.htc_file import HTCFile
+from wetb.hawc2.at_time_file import AtTimeFile
+import os
 
 
 def test_gl2uvw():
@@ -134,7 +137,13 @@ def test_set_windfield_3wt():
     turbfield.uvw[1] = np.arange(128)[na, :, na]
     turbfield.uvw[2] = np.arange(32)[na, na, :]
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 10))
-    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
+    htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc")
+    oat = htc.add_section('output_at_time aero 0.6', {'filename': './output_at_time'})
+    oat.add_sensor('windspeed', "", [1, 1, 3])
+    oat.add_sensor('windspeed', "", [1, 2, 3])
+    oat.add_sensor('windspeed', "", [1, 3, 3])
+    htc.save(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_output_at_time.htc")
+    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_output_at_time.htc",
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore_simple.htc"]
     wt = HAWC2WindTurbines(x=[-2500, 500, 7330.4], y=[50, 100, 150], htc_filename_lst=htc_filename_lst,
                            types=[0, 1, 0], suppress_output=True)
@@ -145,6 +154,8 @@ def test_set_windfield_3wt():
     fs.windTurbines.coupling.windfield_update_interval = 0.4
     wt.add_sensor('constraint bearing1 shaft_rot 2')
 
+    if os.path.isfile(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat"):
+        os.remove(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat")
     for _ in range(5):
         fs.step()
         xyz = wt.rotor_position
@@ -154,6 +165,15 @@ def test_set_windfield_3wt():
                                   [[-0.000480616303979246, -3.320634660331569e-05, -0.000480616303979246],
                                    [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
     assert wt.sensor_data_dumper.to_xarray().shape == (5, 3, 4)  # 5 timestep, 3 wt, 4 sensors
+    for i, gx, gy, gz in [(0, 14.989978262899836, 1042.1529387500973, -17.86137005992684),
+                          (2, 25.406678262899838, 1042.1529387500973, -17.86137005992684)]:
+        # gx same due to repeated turbulence
+        # gz same due to same height
+        atf = AtTimeFile(h2lib_tfp + f"DTU_10_MW/output_at_time_wt{i}.dat")
+        assert atf.attribute_names == ['radius_s', 'wsp_gx', 'wsp_gy', 'wsp_gz']
+        npt.assert_allclose(atf.wsp_gx(60, curved_length=True), gx)
+        npt.assert_allclose(atf.wsp_gy(60, curved_length=True), gy)
+        npt.assert_allclose(atf.wsp_gz(60, curved_length=True), gz)
 
 
 def test_HAWC2WindTurbinesDummy():

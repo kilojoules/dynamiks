@@ -35,6 +35,8 @@ class HAWC2WindTurbines(WindTurbines):
         for i, t in enumerate(types):
             htc = HTCFile(htc_filename_lst[t])
             htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{i}', case_name)
+            if 'output_at_time' in htc:
+                htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{i}'
             htc.save()
             model_path_lst.append(htc.modelpath)
             htc_path_lst.append(htc.filename)
