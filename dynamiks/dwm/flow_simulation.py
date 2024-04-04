@@ -54,11 +54,14 @@ class DWMFlowSimulation():
         ----------
         site : Site
             site object, e.g. dynamiks.sites.TurbulenceFieldSite
+            see https://dynamiks.pages.windenergy.dtu.dk/dynamiks/notebooks/Site.html
         windTurbines : WindTurbines
             windTurbines object e.g. dynamiks.wind_turbines.PyWakeWindTurbines, dynamiks.wind_turbines.HAWC2WindTurbines
+            see https://dynamiks.pages.windenergy.dtu.dk/dynamiks/notebooks/WindTurbines.html
         particleDeficitGenerator : ParticleDeficitGenerator
             Model to instantiate the wake deficit model of new particles, e.g.
             dynamiks.dwm.PyWakeDeficitGenerator, dynamiks.dwm.jDWMAinslieGenerator
+            see https://dynamiks.pages.windenergy.dtu.dk/dynamiks/notebooks/DWMFlowSimulation.html#ParticleDeficitGenerator
         dt : float
             Time increment in dynamiks (sub models, e.g. HAWC2, are allowed to have smaller increments).
             Must be small enough to capture the interaction between flow model and wind turbines

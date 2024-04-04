@@ -20,6 +20,9 @@ class Points(View):
         assert len(x) == len(y) == len(z)
         View.__init__(self, x, y, z)
 
+    def __getitem__(self, s):
+        return np.array([self.x, self.y, self.z])[s]
+
     # @property
     # def shape(self):
     #     return (len(self.x),)

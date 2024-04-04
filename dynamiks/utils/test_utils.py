@@ -5,7 +5,7 @@ from py_wake.deficit_models.gaussian import NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.sites._site import TurbulenceFieldSite, UniformSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
@@ -38,8 +38,7 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
         elif site == 'mann':
             site = DemoSite(ws, ti)
         elif site == 'uniform':
-            site = TurbulenceFieldSite(ws=ws, turbulenceField=RandomTurbulence(ti=0, ws=ws))
-            site.turbulenceField.ti = ti
+            site = UniformSite(ws=ws, ti=ti)
 
         windTurbines = windTurbines or DemoWindTurbines(x=x, y=y, z=z)
         wakeDeficitModel = wakeDeficitModel or PyWakeDeficitGenerator(

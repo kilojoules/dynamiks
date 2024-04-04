@@ -1,6 +1,6 @@
 import pytest
 
-from dynamiks.sites._site import TurbulenceFieldSite, Site
+from dynamiks.sites._site import TurbulenceFieldSite, Site, UniformSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 from dynamiks.views import XYView, YZView, Grid3D, Points, XZView, ZView
@@ -25,6 +25,16 @@ def test_site():
     npt.assert_array_almost_equal(np.std(uvw, 1), [.8, .64, .4], 2)
     with pytest.raises(AssertionError):
         site.get_windspeed([0, 0, 70])
+
+
+def test_uniformSite():
+    site = UniformSite(8, .06)
+    xyz = Points([0, 100], [0, 200], [0, 50])
+    npt.assert_array_equal(site.get_turbulence_intensity(xyz), 0.06)
+    u, v, w = site.get_windspeed(xyz)
+    npt.assert_array_equal(u, 8)
+    npt.assert_array_equal(v, 0)
+    npt.assert_array_equal(w, 0)
 
 
 def test_turbulenceFieldSite():

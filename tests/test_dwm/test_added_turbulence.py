@@ -84,12 +84,8 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
 
 
 def test_IsotropicMannTurbulence_ainslie():
-    try:
-        import jDWM
-        from jDWM import EddyViscosityModel
-        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
-    except ModuleNotFoundError:
-        pytest.xfail('jDWM not found')
+    from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+
     D = 80
     U = 10
     ti = .1
