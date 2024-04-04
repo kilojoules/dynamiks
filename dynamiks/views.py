@@ -171,7 +171,8 @@ class XYView(View2D):
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
         x, y = wt.positions_xyz(fs.wind_direction, fs.center_offset)[:2]
-        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax)
+        yaw, tilt = wt.yaw_tilt()
+        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax, yaw=yaw, tilt=tilt)
 
 
 class EastNorthView(View2D):

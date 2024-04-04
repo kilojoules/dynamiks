@@ -117,7 +117,7 @@ def test_sos_filter():
     sampling_frequency = 2 * nyquist_frequency  # [Hz]
     dt = 1.0 / sampling_frequency  # [s]
     time_end = 1 / frequency_resolution  # [s]
-    time = np.arange(0.0, time_end+dt/2, dt)  # [s]
+    time = np.arange(0.0, time_end + dt / 2, dt)  # [s]
 
     # Create a signal with shape (n_time, uvw, n_wt, n_particles).
     uvw = 3  # Must be 3.
@@ -141,6 +141,7 @@ def test_sos_filter():
 
     # Test.
     npt.assert_almost_equal(signal_filtered_dynamiks, signal_filtered_scipy)
+
 
 def test_first_order_alpha():
     if 0:
@@ -319,11 +320,11 @@ def test_ParticleMotionModel(x_speed, wake, ref):
 
 @pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
                          [(PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 65,
-                          [-0., 2.74, 12.31, 21.89, 31.36, 40.33, 48.59, 56.03, 62.67, 68.54],
-                          [70., 70.84, 73.76, 76.69, 79.58, 82.33, 84.85, 87.13, 89.15, 90.95]),
-                          (jDWMAinslieGenerator(), 55,
-                           [-0., 0.86, 6.05, 11.24, 16.41, 21.53, 26.59, 31.59, 36.51, 41.36],
-                           [70., 70.26, 71.85, 73.43, 75.01, 76.58, 78.13, 79.65, 81.16, 82.64])
+                           [-0.0, 2.74, 12.31, 21.89, 31.3, 40.15, 48.23, 55.46, 61.87, 67.5],
+                          [70.0, 70.84, 73.76, 76.69, 79.57, 82.27, 84.74, 86.95, 88.91, 90.63]),
+                          (jDWMAinslieGenerator(), 50,
+                           [-0.0, 2.9, 6.53, 10.15, 13.76, 17.35, 20.9, 24.42, 27.9, 31.34],
+                           [70.0, 70.89, 71.99, 73.1, 74.21, 75.3, 76.39, 77.46, 78.53, 79.58])
                           ])
 def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
@@ -336,7 +337,7 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     x, y, z = fs.particle_positions_xip
 
     if 0:
-        print(np.round(y[0], 2).tolist())
+        print(np.round(-y[0], 2).tolist())
         print(np.round(z[0], 2).tolist())
         for i, yaw in enumerate(fs.windTurbines.yaw):
             plt.plot(x[i], y[i], '.-', label=f'particles (x,y), yaw={yaw}')

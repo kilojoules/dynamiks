@@ -21,6 +21,10 @@ class Site(ABC):
 
     def get_windspeed(self, view, time=None):
         assert isinstance(view, View)
+        if isinstance(view, Grid) and any([v is None for v in view]):
+            err = f'Grid undefined. Please specify the grid explicitly when instantiating {view.__class__.__name__}'
+            raise TypeError(err)
+
         xyz = view.XYZ
         return self.add_mean_windspeed(xyz, np.array([*xyz]) * 0)
 

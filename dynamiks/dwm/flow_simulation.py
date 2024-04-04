@@ -297,14 +297,21 @@ class DWMFlowSimulation():
     def _visualization_step_handlers(self, view,
                                      flowVisualizer,
                                      particleVisualizer):
+        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
+        ax_init = AxesInitializer(ax=view.ax, xlim=view.xlim, ylim=view.ylim, axis='scaled')
+        if flowVisualizer is None:
+            flowVisualizer = Flow2DVisualizer()
+        if particleVisualizer is None:
+            particleVisualizer = ParticleVisualizer()
 
         flowVisualizer.initialize(view)
 
-        step_handlers = [AxesInitializer(ax=view.ax, xlim=view.xlim, ylim=view.ylim, axis='scaled'), flowVisualizer,
+        step_handlers = [ax_init, flowVisualizer,
                          view.get_plot_windturbines()]
         if particleVisualizer:
             particleVisualizer.initialize(view)
             step_handlers.append(particleVisualizer)
+        step_handlers.append(lambda fs, ax_init=ax_init: ax_init.ax.axis(ax_init.axis))
 
         return step_handlers
 
@@ -313,10 +320,7 @@ class DWMFlowSimulation():
                   particleVisualizer=None,
                   id=""):
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
-        if flowVisualizer is None:
-            flowVisualizer = Flow2DVisualizer()
-        if particleVisualizer is None:
-            particleVisualizer = ParticleVisualizer()
+
         with plt.ion():
             if view and view.ax:
                 fig = InteractiveFigure(view.ax.figure)
@@ -335,13 +339,19 @@ class DWMFlowSimulation():
 
         return fig
 
+    def show(self, view=None, flowVisualizer=None, particleVisualizer=None, show=True):
+
+        step_handlers = self._visualization_step_handlers(view=view, flowVisualizer=flowVisualizer,
+                                                          particleVisualizer=particleVisualizer)
+        for step_handler in step_handlers:
+            step_handler(self)
+        if show:  # pragma: no cover
+            plt.show()
+
     def animate(self, time_stop, filename=None,
                 view=None, flowVisualizer=None, particleVisualizer=None, verbose=True):
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
-        if flowVisualizer is None:
-            flowVisualizer = Flow2DVisualizer()
-        if particleVisualizer is None:
-            particleVisualizer = ParticleVisualizer()
+
         with plt.ioff():
             if view and view.ax:
                 fig = AnimationFigure(view.ax.figure)

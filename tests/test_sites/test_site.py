@@ -36,6 +36,9 @@ def test_uniformSite():
     npt.assert_array_equal(v, 0)
     npt.assert_array_equal(w, 0)
 
+    with pytest.raises(TypeError, match='Grid undefined. Please specify the grid explicitly when instantiating XYView'):
+        site.get_windspeed(XYView(z=100))
+
 
 def test_turbulenceFieldSite():
     ws = 8

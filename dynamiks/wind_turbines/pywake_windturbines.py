@@ -73,16 +73,18 @@ class PyWakeWindTurbines(WindTurbines):
         return self.windTurbine.hub_height(self.types[idx])
 
     def ct(self, ws=None, idx=slice(None)):
-        options = {'type': self.types[idx]}
-        kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
+        options = {'type': self.types[idx], 'yaw': self.yaw[idx], 'tilt': self.tilt[idx]}
+        r, o = self.windTurbine.powerCtFunction.required_inputs, self.windTurbine.powerCtFunction.optional_inputs
+        kwargs = {k: options[k] for k in set(r) | (set(o) & set(options))}
+
         if ws is None:
             ws = self.rotor_avg_windspeed(include_wakes=True, idx=idx)[0]
         return self.windTurbine.ct(ws, **kwargs)
 
     def power(self, include_wakes=True, idx=slice(None)):
-        options = {'type': self.types[idx]}
-        kwargs = {k: options[k] for k in self.windTurbine.powerCtFunction.required_inputs}
-
+        options = {'type': self.types[idx], 'yaw': self.yaw[idx], 'tilt': self.tilt[idx]}
+        r, o = self.windTurbine.powerCtFunction.required_inputs, self.windTurbine.powerCtFunction.optional_inputs
+        kwargs = {k: options[k] for k in set(r) | (set(o) & set(options))}
         return self.windTurbine.power(self.rotor_avg_windspeed(idx=idx, include_wakes=include_wakes)[0], **kwargs)
 
     def rotor_avg_induction(self, idx=slice(None)):

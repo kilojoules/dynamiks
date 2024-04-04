@@ -91,9 +91,9 @@ class AxesInitializer():
         self.axis = axis
 
     def set_lim(self):
-        if self.xlim is not None:
+        if self.xlim is not None and self.xlim is not False:
             self.ax.set_xlim(self.xlim)
-        if self.ylim is not None:
+        if self.ylim is not None and self.ylim is not False:
             self.ax.set_ylim(self.ylim)
 
     def __call__(self, fs):

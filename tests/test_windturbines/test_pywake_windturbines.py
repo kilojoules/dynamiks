@@ -38,6 +38,15 @@ def test_yaw_tilt():
     npt.assert_array_equal(wt[0].yaw_tilt(), [[10.], [1.]])
     npt.assert_array_equal(wt[1:].yaw_tilt(), [[20., 30.], [2., 3.]])
 
+    fs = DefaultDWMFlowSimulation(windTurbines=wt, site='uniform')
+    npt.assert_array_equal(wt.power(False), V80().power([10, 10, 10], yaw=[10, 20, 30], tilt=[1, 2, 3]))
+    fs = DefaultDWMFlowSimulation(windTurbines=wt, site='mann')
+    #fs.show(view=XYView(x=np.linspace(-200, 1200, 50), y=np.linspace(-200, 200, 30), z=70))
+    fs.show(show=False)
+
+    if 0:
+        plt.show()
+
 
 def get_process_id(self):
     import os
