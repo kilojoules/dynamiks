@@ -13,6 +13,7 @@ from py_wake.utils.model_utils import check_model
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from py_wake.superposition_models import LinearSum
 from dynamiks.dwm.particles_model import WindTurbinesParticles
+from types import NoneType
 
 """
 suffixes:
@@ -311,7 +312,11 @@ class DWMFlowSimulation():
         if particleVisualizer:
             particleVisualizer.initialize(view)
             step_handlers.append(particleVisualizer)
-        step_handlers.append(lambda fs, ax_init=ax_init: ax_init.ax.axis(ax_init.axis))
+
+        def set_axis_lim(fs):
+            ax_init.ax.axis(ax_init.axis)
+            ax_init.set_lim()
+        step_handlers.append(set_axis_lim)
 
         return step_handlers
 
@@ -319,6 +324,7 @@ class DWMFlowSimulation():
                   flowVisualizer=None,
                   particleVisualizer=None,
                   id=""):
+        assert isinstance(dt, (int, float, NoneType)), f"dt must be int, float or None, but is {dt}"
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
 
         with plt.ion():
