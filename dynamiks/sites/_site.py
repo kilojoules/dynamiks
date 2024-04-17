@@ -97,6 +97,7 @@ class TurbulenceFieldSite(Site):
                 slices = view.get_slices(*self.turbulenceField.get_axes(time))
             shape = self.turbulenceField.uvw.shape[1:]
             x_slice, y_slice, z_slice = [slice_repeat(s, N) for s, N in zip(slices, shape)]
+            xyz = view.XYZ  # XYZ updated in view.get_slices
             s = (3,) + view.shape
             uvw = self.turbulenceField.uvw[:, x_slice][:, :, y_slice][:, :, :, z_slice].reshape(s).copy(order='F')
             uvw = uvw.astype(float)

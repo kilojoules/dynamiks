@@ -2,7 +2,7 @@ import pytest
 
 from dynamiks.sites._site import TurbulenceFieldSite, Site, UniformSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
-from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, DemoSite
 from dynamiks.views import XYView, YZView, Grid3D, Points, XZView, ZView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 import matplotlib.pyplot as plt
@@ -113,3 +113,10 @@ def test_shear(shear_cls, f):
                 plt.plot(uvw[0], z)
                 plt.show()
             npt.assert_array_almost_equal(uvw[0].squeeze(), f(z, U))
+
+
+def test_shear_int():
+    site = DemoSite(ws=ConstantWindSpeed(ws=10, shear=PowerShear()), ti=.1)
+    fs = DefaultDWMFlowSimulation(site=site)
+    npt.assert_allclose(fs.get_windspeed(XYView(z=70), False)[0].mean(),
+                        (70 / 100)**.1 * 10 + 0.12, atol=.03)  # 0.12 offset due to non-zero mean turb at level

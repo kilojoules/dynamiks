@@ -10,6 +10,7 @@ from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceFie
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particles_model import WindTurbinesParticles
+from dynamiks.sites.mean_wind import MeanWind
 
 
 tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
@@ -24,7 +25,11 @@ def DemoSite(ws, ti):
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
     )
-    turbfield.scale_TI(ti=ti, U=ws)
+    if isinstance(ws, MeanWind):
+        _ws = ws.ws
+    else:
+        _ws = ws
+    turbfield.scale_TI(ti=ti, U=_ws)
     return TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
 
 

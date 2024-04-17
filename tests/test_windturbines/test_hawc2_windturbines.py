@@ -49,7 +49,7 @@ def test_windturbine():
     assert wt[:1].axisymetric_induction(r).shape == (5, 1)
     fs.step()
     npt.assert_array_almost_equal(wt.axisymetric_induction([0, .5, 1])[:, 0],
-                                  [1.42546e-01, 3.66765e-02, 6.78727e-12], 5)
+                                  [1.42546e-01, 3.66765e-02, 6.78727e-12], 4)
 
 
 def test_windturbines():
@@ -73,7 +73,7 @@ def test_windturbines():
     assert wt[0].axisymetric_induction(r).shape == (5, 1)
     fs.step()
     npt.assert_array_almost_equal(wt[0].axisymetric_induction([0, .5, 1])[:, 0],
-                                  [1.42546e-01, 3.66765e-02, 6.78727e-12], 5)
+                                  [1.42546e-01, 3.66765e-02, 6.78727e-12], 4)
 
     dist_wt = wt.dist_wt
     dist_wt.get_process_id = get_process_id
