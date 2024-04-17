@@ -42,7 +42,7 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
         self.offset = np.array(flowSimulation.site.turbulence_offset, dtype=float)
 
     def get_turbulence_intensity(self, xyz, U):
-        return U * 0 + self.spectrum_TI(U, T=600, cutoff_frq=10)
+        return U * 0 + self.spectrum_TI(U=self.transport_speed, T=600, cutoff_frq=10)
 
     @staticmethod
     def from_netcdf(filename):

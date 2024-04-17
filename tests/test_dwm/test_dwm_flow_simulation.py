@@ -17,7 +17,7 @@ from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
 from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy
-from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles
+from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindTurbinesParticles
 from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
@@ -145,7 +145,7 @@ def test_turbulence_intensity():
 
 
 @pytest.mark.parametrize('windTurbineParticles_cls', [
-    # WindTurbinesParticles, # only needed to ensure eq when recalculating ref
+    # WindTurbinesParticles,  # only needed to ensure eq when recalculating ref
     DistributedWindTurbinesParticles])
 @pytest.mark.parametrize('windTurbines_cls', [ParallelPyWakeWindTurbines, HAWC2WindTurbinesDummy])
 def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
@@ -157,31 +157,35 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
     )
+
     turbfield.scale_TI(ti=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == ParallelPyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
-        ref = [11., 10.5, 8.4, 7.8, 6.9, 8.5, 10., 11.6, 11.6, 10.1, 12.3,
-               10.7, 10.3, 10.7, 10.6, 10.9, 8.9, 7.2, 6.3, 7.9, 9.]
+        ref = [11.0, 10.5, 8.4, 7.8, 6.9, 8.5, 10.0, 11.6, 11.6, 10.1, 12.3,
+               10.7, 10.3, 10.7, 10.6, 10.8, 8.8, 7.5, 6.7, 8.0, 9.0]
     elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
         windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
-        ref = [10.3, 9., 6.7, 7.1, 5.4, 6.4, 8.7, 11.1, 11.5, 10.1, 12.3,
-               10.7, 10.2, 10.3, 9.4, 8.3, 5.4, 4.5, 2.7, 3.8, 6.4]
+        ref = [10.3, 9.0, 6.8, 7.1, 5.3, 6.3, 8.6, 11.1, 11.4, 10.1, 12.3,
+               10.7, 10.2, 10.3, 9.5, 8.8, 6.7, 6.6, 5.1, 5.9, 7.7]
 
     fs = DefaultDWMFlowSimulation(
         site=site,
         windTurbines=windTurbines,
         windTurbineParticles_cls=windTurbineParticles_cls)
+
     fs.run(10)
 
-    u = fs.get_windspeed(YView(x=600, z=70, y=np.linspace(-100, 500, 20)), include_wakes=True)[0]
+    view = YView(x=600, z=70, y=np.linspace(-100, 500, 20))
+    u = fs.get_windspeed(view, include_wakes=True)[0]
     if 0:
         print(np.round(u, 1).tolist())
-        plt.plot(u)
-        plt.figure()
-        fs.visualize(fs.time + 2)
+        plt.plot(np.round(u, 1),)
+        plt.plot(ref)
+        fs.show(show=False)
+        plt.plot(view.y * 0 + view.x, view.y, '.-')
         plt.show()
     npt.assert_array_almost_equal(u, ref, 1)
 

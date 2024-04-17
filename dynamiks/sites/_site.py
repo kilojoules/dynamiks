@@ -1,4 +1,4 @@
-from abc import ABC
+from abc import ABC, abstractmethod
 import numpy as np
 from numpy import newaxis as na
 from dynamiks.views import Grid3D, Points, Grid, View
@@ -15,18 +15,14 @@ class Site(ABC):
 
         self.turbulence_transport_speed = self.add_mean_windspeed.ws
         self.step_handlers = [self.step]
+        self.time = 0
 
     def initialize(self, flowSimulation):
-        pass
+        self.time = 0
 
+    @abstractmethod
     def get_windspeed(self, view, time=None):
-        assert isinstance(view, View)
-        if isinstance(view, Grid) and any([v is None for v in view]):
-            err = f'Grid undefined. Please specify the grid explicitly when instantiating {view.__class__.__name__}'
-            raise TypeError(err)
-
-        xyz = view.XYZ
-        return self.add_mean_windspeed(xyz, np.array([*xyz]) * 0)
+        ""
 
     def step(self, flowSimulation):
         pass
@@ -45,6 +41,18 @@ class UniformSite(Site):
         """
         Site.__init__(self, ws)
         self.ti = ti
+
+    def get_windspeed(self, view, time=None):
+        assert isinstance(view, View)
+        if time is None:
+            time = self.time
+        if isinstance(view, Grid) and any([v is None for v in view]):
+            err = f'Grid undefined. Please specify the grid explicitly when instantiating {view.__class__.__name__}'
+            raise TypeError(err)
+
+        xyz = view.XYZ
+        uvw = np.array([*xyz]) * 0
+        return self.add_mean_windspeed(xyz, uvw, time)
 
     def get_turbulence_intensity(self, xyz):
         return xyz.x * 0 + self.ti
@@ -70,13 +78,11 @@ class TurbulenceFieldSite(Site):
         assert isinstance(turbulenceField, TurbulenceField)
         self.turbulence_offset = turbulence_offset
         self.turbulence_transport_speed = turbulence_transport_speed or self.turbulence_transport_speed
-        self.time = 0
         self.turbulenceField = turbulenceField
 
     def initialize(self, flowSimulation):
         Site.initialize(self, flowSimulation)
         self.turbulenceField.initialize(flowSimulation)
-        self.time = 0
 
     def get_windspeed(self, view, time=None):
         if time is None:
@@ -94,7 +100,9 @@ class TurbulenceFieldSite(Site):
             if isinstance(view, Grid3D):
                 slices = view.slices
             else:
-                slices = view.get_slices(*self.turbulenceField.get_axes(time))
+
+                slices = view.get_slices(*self.turbulenceField.get_axes(time),
+                                         mirror_xyz=self.turbulenceField.double_xyz)
             shape = self.turbulenceField.uvw.shape[1:]
             x_slice, y_slice, z_slice = [slice_repeat(s, N) for s, N in zip(slices, shape)]
             xyz = view.XYZ  # XYZ updated in view.get_slices
@@ -109,10 +117,10 @@ class TurbulenceFieldSite(Site):
             uvw = self.turbulenceField(*xyz, time=time)
         else:  # pragma: no cover
             raise NotImplementedError(view.__class)
-        return self.add_mean_windspeed(xyz, uvw)
+        return self.add_mean_windspeed(xyz, uvw, time)
 
     def get_turbulence_intensity(self, xyz):
-        U = self.add_mean_windspeed(xyz, [0, 0, 0])[0]
+        U = self.add_mean_windspeed(xyz, [0, 0, 0], self.time)[0]
         return xyz.x * 0 + self.turbulenceField.get_turbulence_intensity(xyz, U)
 
     def step(self, flowSimulation):

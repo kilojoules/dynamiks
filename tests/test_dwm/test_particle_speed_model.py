@@ -238,7 +238,7 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
 
 
 @pytest.mark.parametrize('spatial_filter,wakes,ref', [(CGIRotorAvg(7), False, 7),
-                                                      (CGIRotorAvg(7), True, 6.38),
+                                                      (CGIRotorAvg(7), True, 5.7),
                                                       (EqGridRotorAvg(), False, 8),
                                                       (EqGridRotorAvg(3), False, (4 + 8 * 8) / 9)])
 def test_spatial_filter(spatial_filter, wakes, ref):
@@ -251,7 +251,7 @@ def test_spatial_filter(spatial_filter, wakes, ref):
                                   dt=dt, d_particle=.5, n_particles=8,
                                   site='uniform')
 
-    def mean_ws(xyz, uvw):
+    def mean_ws(xyz, uvw, time=None):
         # 0m/s 5m around rotor center, 8m/s elsewhere
         uvw[0] += 4 + 4 * ((xyz[1]**2 + (xyz[2] - 70)**2) > 25)
         return uvw
@@ -267,7 +267,7 @@ def test_spatial_filter(spatial_filter, wakes, ref):
     fs.run(60)
 
     pm_data = pm_dumper.to_xarray()  # [:200:10]
-    npt.assert_allclose(pm_data.sel(type='vel', uvw='u')[45:], ref, atol=0.1)
+    npt.assert_allclose(pm_data.sel(type='vel', uvw='u')[46:], ref, atol=0.1)
 
 
 def test_invalid_spatial_filter():
@@ -278,12 +278,12 @@ def test_invalid_spatial_filter():
 
 
 @pytest.mark.parametrize('x_speed,wake,ref', [
-    (XSpeed.Global, False, [800., -114.831533, 3.710888]),
-    (XSpeed.Global, True, [800., -114.831533, 3.710888]),
+    (XSpeed.Global, False, [800., -115.979996, -12.208643]),
+    (XSpeed.Global, True, [800., -115.979996, -12.208643]),
     (XSpeed.Rotor, False, [719.199831, -25.516043, 29.340222]),
     (XSpeed.Rotor, True, [248.677096, -67.564924, 26.358235]),
     (XSpeed.Particle, False, [767.255322, -43.562646, 34.698689]),
-    (XSpeed.Particle, True, [609.026534, -48.869243, 25.535569]),
+    (XSpeed.Particle, True, [609.001303, -48.867845, 25.536804]),
 ])
 def test_ParticleMotionModel(x_speed, wake, ref):
 

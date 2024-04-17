@@ -94,40 +94,41 @@ class SOSFilter():
 
 
 class ParticleMotionModel():
-    """Models the motion (position and velocity) of the particles
-
-    The velocity in the y and z direction are implicitly set to 'Particle'
-    (i.e. the v and w speed at the current particle position)
-
-    Note
-    - The time ('current' or 'moment when the particle was released') reflects
-    a low pass filtered average (see the cut_off_frequency argument)
-    - The position ('Rotor' or 'Particle') may represent a spatial average (see the avgModel argument)
-
-    parameters
-    ---------
-    x_speed : SpeedType
-        Particle advection speed along x axis (downstream)
-        - Global: advection speed = turbulence transport speed
-        - Rotor: advection speed = wind speed (U) at the rotor position at the moment
-        when the particle was emitted
-        - Particle: advection speed = current wind speed (U) at the current particle position
-    temporal_filter : float or function, optional
-        if float: cut-off frequency for a temporal first order low pass filter
-        if function: function, f(U,D)->float, returning the cut-off freqency for a temporal first order low pass filter
-        (e.g. CutOffFrqLarsen2008 or CutOffFrqLio2021(default)) providing the
-        The filter is to wind speed to obtain the particle velocity
-    spatial_filter : NodeRotorAvgModel (from py_wake.rotor_avg_models.rotor_avg_model) or None, optional
-        if NodeRotorAvgModel: The particle speed is set to a spatial (weighted) average of the wind speed at
-        a set of nodes before applying the temporal low-pass filter.
-        Examples are PyWake NodeRotorAvgModel, e.g. CGIRotorAvg, see
-        https://topfarm.pages.windenergy.dtu.dk/PyWake/notebooks/RotorAverageModels.html)
-        If None (default), the wind speed at the rotor center or current particle position
-        is used without spatial average
-      """
-
     def __init__(self, x_speed=XSpeed.Global, temporal_filter=CutOffFrqLio2021,
                  spatial_filter=None, include_wakes=False):
+        """Models the motion (position and velocity) of the particles
+
+        The velocity in the y and z direction are implicitly set to 'Particle'
+        (i.e. the v and w speed at the current particle position)
+
+        Note
+        - The time ('current' or 'moment when the particle was released') reflects
+        a low pass filtered average (see the cut_off_frequency argument)
+        - The position ('Rotor' or 'Particle') may represent a spatial average (see the avgModel argument)
+
+        parameters
+        ---------
+        x_speed : SpeedType
+            Particle advection speed along x axis (downstream)
+            - Global: advection speed = turbulence transport speed
+            - Rotor: advection speed = wind speed (U) at the rotor position at the moment
+            when the particle was emitted
+            - Particle: advection speed = current wind speed (U) at the current particle position
+        temporal_filter : float or function, optional
+            if float: cut-off frequency for a temporal first order low pass filter
+            if function: function, f(U,D)->float, returning the cut-off freqency for a temporal first order low pass filter
+            (e.g. CutOffFrqLarsen2008 or CutOffFrqLio2021(default)) providing the
+            The filter is to wind speed to obtain the particle velocity
+        spatial_filter : NodeRotorAvgModel (from py_wake.rotor_avg_models.rotor_avg_model) or None, optional
+            if NodeRotorAvgModel: The particle speed is set to a spatial (weighted) average of the wind speed at
+            a set of nodes (scaled with  before applying the temporal low-pass filter.
+            Examples are PyWake NodeRotorAvgModel, e.g. CGIRotorAvg, see
+            https://topfarm.pages.windenergy.dtu.dk/PyWake/notebooks/RotorAverageModels.html)
+            If None (default), the wind speed at the rotor center or current particle position
+            is used without spatial average
+        include_wakes : bool, optional
+
+        """
         self._alpha = None
         self.x_speed = x_speed
         self.temporal_filter = temporal_filter
@@ -159,7 +160,8 @@ class ParticleMotionModel():
                 uvw = self.flowSimulation.get_windspeed(position, include_wakes=False)
         elif isinstance(spatial_filter, NodeRotorAvgModel):
             y, z, w = self.spatial_filter.nodes_x, self.spatial_filter.nodes_y, self.spatial_filter.nodes_weight
-            nodes_position_xpn = position[:, :, na] + np.array([y * 0, y, z])[:, na, :] * self.wt_diameters[wt_index]
+            nodes_position_xpn = position[:, :, na] + \
+                np.array([y * 0, y, z])[:, na, :] * self.wt_diameters[wt_index] / 2
             uvw_upn = self.get_uvw(nodes_position_xpn.reshape((3, -1)), wt_index, None).reshape(
                 nodes_position_xpn.shape)
             if w is None:

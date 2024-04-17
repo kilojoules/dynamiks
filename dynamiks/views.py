@@ -95,28 +95,37 @@ class View2D(Grid):
     def XY(self, *_):
         return np.meshgrid(*[getattr(self, n) for n in self.plane])
 
-    def get_slices(self, x, y, z):
-        def get_slice(actual, xyz):
-            dactual = actual[1] - actual[0]
+    def get_slices(self, x, y, z, mirror_xyz):
+        def get_slice(actual, xyz, mirror):
+            dactual = np.round(actual[1] - actual[0], 10)
             desired = getattr(self, f'desired_{xyz}')
             if desired is None:
                 desired = actual
             ddesired = desired[1] - desired[0]
-            actual[0]
-            return np.arange(int(np.floor((desired.min() - actual[0]) / dactual)),
-                             int(np.floor((desired.max() - actual[0]) / dactual) + 1),
-                             np.maximum(int(np.floor(ddesired / dactual)), 1)
-                             )
+            idx = np.arange(int(np.floor((desired.min() - actual[0]) / dactual)),
+                            int(np.floor((desired.max() - actual[0]) / dactual) + 1),
+                            np.maximum(int(np.floor(ddesired / dactual)), 1))
+            axis = np.round(dactual * idx + actual[0], 10)
+            N = len(actual)
+            if mirror:
+                N1 = N - 1
+                idx = N1 - np.abs(idx % (2 * N1) - N1)
+            else:
+                idx = idx % N
+            return idx, axis
 
-        slices = []
-        for xyz, n in zip([x, y, z], 'xyz'):
+        slices, axes_lst = [], []
+        for xyz, n, mirror in zip([x, y, z], 'xyz', mirror_xyz):
             if n in self.plane:
-                slices.append(get_slice(xyz, n))
+                s, axis = get_slice(xyz, n, mirror)
+                slices.append(s)
             else:
                 i = np.argmin(np.abs(xyz - getattr(self, n)))
                 slices.append(np.array(i))
+                axis = (xyz[1] - xyz[0]) * np.array(i) + xyz[0]
+            axes_lst.append(axis)
 
-        self.x, self.y, self.z = [(x[1] - x[0]) * s + x[0] for x, s in zip([x, y, z], slices)]
+        self.x, self.y, self.z = axes_lst
         return slices
 
     def get_plot_windturbines(self):

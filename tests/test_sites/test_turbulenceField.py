@@ -6,7 +6,7 @@ from numpy import newaxis as na
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.views import Grid3D, Points
+from dynamiks.views import Grid3D, Points, XYView
 from py_wake.utils.grid_interpolator import GridInterpolator
 
 
@@ -103,3 +103,18 @@ def test_get_slices():
 
             uvw = GridInterpolator(list(grid), np.moveaxis(uvw_g, 0, -1))((x, 0, 70)).T
             npt.assert_array_almost_equal(ref, uvw)
+
+
+def test_mirror_repeat():
+    fs = DefaultDWMFlowSimulation()
+    fs.site.turbulenceField.double_xyz = (0, 1, 1)
+
+    view1 = XYView(z=70, x=np.linspace(-200, 800), y=np.linspace(-500, 500, 500), adaptive=True)
+    view2 = XYView(z=71.2, x=np.round(np.arange(-202.4, 800, 19.2), 10),
+                   y=np.round(np.arange(-500, 500, 3.2), 10), adaptive=False)
+    if 0:
+        fs.show(view=view1, show=False)
+        fs.show(view=view2)
+
+    npt.assert_array_almost_equal(fs.get_windspeed(view1, include_wakes=True),
+                                  fs.get_windspeed(view2, include_wakes=True))
