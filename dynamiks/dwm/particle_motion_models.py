@@ -32,7 +32,9 @@ CutOffFrqLarsen2008 = CutOffFrq(2)
 """Lio, W. H., Larsen, G. C., and Thorsen, G. R.:
 Dynamic wake tracking using a cost-effective LiDAR and Kalman filtering: Design, simulation and full-scale validation,
 Renew Energ., 172, 1073–1086, 2021."""
-CutOffFrqLio2021 = CutOffFrq(16)
+"""The 4 is derived from fig. 3, where the full-scale measurements time series amplitude reaches the half peak
+amplitude at 0.06 Hz. In this case the U=13m/s and D=52, which corresponds to CutOffFrq(4)"""
+CutOffFrqLio2021 = CutOffFrq(4)
 
 
 class XSpeed(Enum):
@@ -102,9 +104,10 @@ class ParticleMotionModel():
         (i.e. the v and w speed at the current particle position)
 
         Note
-        - The time ('current' or 'moment when the particle was released') reflects
-        a low pass filtered average (see the cut_off_frequency argument)
-        - The position ('Rotor' or 'Particle') may represent a spatial average (see the avgModel argument)
+        - The time ('current' or 'moment when the particle was released') may reflect
+        a low pass filtered average (see the temporal_filter argument)
+        - The position ('Rotor' or 'Particle') may represent a spatial average (see the spatial_filter argument)
+        - The temporal and spatial filter models the same effect in different ways and probably only one of them should be used
 
         parameters
         ---------
@@ -114,19 +117,24 @@ class ParticleMotionModel():
             - Rotor: advection speed = wind speed (U) at the rotor position at the moment
             when the particle was emitted
             - Particle: advection speed = current wind speed (U) at the current particle position
-        temporal_filter : float or function, optional
+        temporal_filter : float, function or ndarray, optional
+            The arguments for the temporal filter that is applied to the wind speed to obtain the particle velocity.
             if float: cut-off frequency for a temporal first order low pass filter
             if function: function, f(U,D)->float, returning the cut-off freqency for a temporal first order low pass filter
-            (e.g. CutOffFrqLarsen2008 or CutOffFrqLio2021(default)) providing the
-            The filter is to wind speed to obtain the particle velocity
+            (e.g. CutOffFrqLarsen2008 or CutOffFrqLio2021(default)), where U is the turbulence transport speed and
+            D is the largest rotor diameter.
+            If ndarray: Array of second-order filter coefficients, must have shape (n_sections, 6).
+            Each row corresponds to a second-order section, with the first three columns providing the numerator
+            coefficients and the last three providing the denominator coefficients.
         spatial_filter : NodeRotorAvgModel (from py_wake.rotor_avg_models.rotor_avg_model) or None, optional
-            if NodeRotorAvgModel: The particle speed is set to a spatial (weighted) average of the wind speed at
+            If NodeRotorAvgModel: The particle speed is set to a spatial (weighted) average of the wind speed at
             a set of nodes (scaled with  before applying the temporal low-pass filter.
             Examples are PyWake NodeRotorAvgModel, e.g. CGIRotorAvg, see
             https://topfarm.pages.windenergy.dtu.dk/PyWake/notebooks/RotorAverageModels.html)
             If None (default), the wind speed at the rotor center or current particle position
             is used without spatial average
         include_wakes : bool, optional
+            Include wake from upstream wind turbines in the wind speed used to obtain the particle velocity.
 
         """
         self._alpha = None
@@ -141,7 +149,7 @@ class ParticleMotionModel():
                                                         D=np.max(flowSimulation.windTurbines.diameter()))
         elif isinstance(self.temporal_filter, np.ndarray):
             self.temporal_filter = SOSFilter(sos=self.temporal_filter,
-                                             shape=flowSimulation.particle_positions_xip.shape)
+                                             shape=flowSimulation.particle_position_xip.shape)
 
         self.dt = flowSimulation.dt
         if isinstance(self.temporal_filter, (int, float)):

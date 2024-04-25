@@ -173,9 +173,9 @@ def test_ParticleMotionModel_temporal_filter(cutoff_frq, sos_filter):
                                   dt=dt, d_particle=100,
                                   site='random')
 
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
+    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
     fs.run(1000)
@@ -213,9 +213,9 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
                                   dt=dt, d_particle=.5, n_particles=8,
                                   site='random')
     i = 0
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
+    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
 
@@ -257,9 +257,9 @@ def test_spatial_filter(spatial_filter, wakes, ref):
         return uvw
     fs.site.add_mean_windspeed = mean_ws
     i = 0
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
+    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
 
@@ -278,12 +278,12 @@ def test_invalid_spatial_filter():
 
 
 @pytest.mark.parametrize('x_speed,wake,ref', [
-    (XSpeed.Global, False, [800., -115.979996, -12.208643]),
-    (XSpeed.Global, True, [800., -115.979996, -12.208643]),
-    (XSpeed.Rotor, False, [719.199831, -25.516043, 29.340222]),
-    (XSpeed.Rotor, True, [248.677096, -67.564924, 26.358235]),
-    (XSpeed.Particle, False, [767.255322, -43.562646, 34.698689]),
-    (XSpeed.Particle, True, [609.001303, -48.867845, 25.536804]),
+    (XSpeed.Global, False, [800., -90.5969, 3.338843]),
+    (XSpeed.Global, True, [800., -90.5969, 3.338843]),
+    (XSpeed.Rotor, False, [719.199831, 56.289753, 38.900942]),
+    (XSpeed.Rotor, True, [248.677096, -56.471363, 34.683464]),
+    (XSpeed.Particle, False, [738.790921, 41.522996, 35.505759]),
+    (XSpeed.Particle, True, [599.097489, 84.091221, 69.624099]),
 ])
 def test_ParticleMotionModel(x_speed, wake, ref):
 
@@ -293,9 +293,9 @@ def test_ParticleMotionModel(x_speed, wake, ref):
                                   particleMotionModel=pmm,
                                   dt=1, d_particle=5,
                                   site='mann')
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_positions_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_positions_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
+    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
     fs.run(100)
@@ -315,16 +315,16 @@ def test_ParticleMotionModel(x_speed, wake, ref):
     if pmm.x_speed != XSpeed.Particle:
         npt.assert_allclose(pm_data.sel(time=1, uvw='u', type='vel') * 100, ref[0])
     npt.assert_allclose(pm_data.sel(type='vel').sum('time') + [0, 0, 70], ref)
-    npt.assert_array_almost_equal(fs.particle_positions_xip[:, 0, 0], ref)
+    npt.assert_array_almost_equal(fs.particle_position_xip[:, 0, 0], ref)
 
 
 @pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
                          [(PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 65,
-                           [-0.0, 2.74, 12.31, 21.89, 31.3, 40.15, 48.23, 55.46, 61.87, 67.5],
-                          [70.0, 70.84, 73.76, 76.69, 79.57, 82.27, 84.74, 86.95, 88.91, 90.63]),
+                           [-0., 2.74, 12.31, 21.89, 30.96, 38.72, 45.17, 50.51, 54.96, 58.7],
+                          [70., 70.84, 73.76, 76.69, 79.46, 81.84, 83.81, 85.44, 86.8, 87.94]),
                           (jDWMAinslieGenerator(), 50,
-                           [-0.0, 2.9, 6.53, 10.15, 13.76, 17.35, 20.9, 24.42, 27.9, 31.34],
-                           [70.0, 70.89, 71.99, 73.1, 74.21, 75.3, 76.39, 77.46, 78.53, 79.58])
+                          [-0., 2.9, 6.53, 10.14, 13.73, 17.26, 20.73, 24.13, 27.5, 30.83],
+                          [70., 70.89, 71.99, 73.1, 74.2, 75.28, 76.33, 77.37, 78.41, 79.42])
                           ])
 def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
@@ -334,7 +334,7 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs.windTurbines.yaw = 20, -20
     fs.windTurbines.tilt = 6, -6
     fs.run(T)
-    x, y, z = fs.particle_positions_xip
+    x, y, z = fs.particle_position_xip
 
     if 0:
         print(np.round(-y[0], 2).tolist())

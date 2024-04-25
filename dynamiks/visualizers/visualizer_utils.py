@@ -137,7 +137,7 @@ class ParticleVisualizer():
         ax = self.view.ax
         for i in range(fs.n_wt):
             c = color_lst[i % len(color_lst)]
-            xy = fs.particle_positions_xip[self.xy_index, i]
+            xy = fs.particle_position_xip[self.xy_index, i]
             if isinstance(self.view, EastNorthView):
                 xy = get_east_north_height([xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
             if self.deficit_profile:

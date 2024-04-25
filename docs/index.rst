@@ -19,14 +19,30 @@ Contents
 
 
 .. toctree::
-    :maxdepth: 1
-    
+    :maxdepth: 2
+
     notebooks/Overview
     installation   
     notebooks/Publications
     notebooks/QuickStart
+
+.. toctree::
+    :maxdepth: 2
+    :caption: Main components
+
     notebooks/WindTurbines
     notebooks/Site
+    notebooks/WindFarmFlowModel
+
+.. toctree::
+    :maxdepth: 2
+    :caption: Wind farm flow models
+
     notebooks/DWMFlowSimulation
+
+.. toctree::
+    :maxdepth: 2
+    :caption: Common
+
     notebooks/Visualization
-    
+
