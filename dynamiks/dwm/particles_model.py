@@ -84,6 +84,9 @@ class WindTurbineParticles():
         deficit_uy[0] += self.get(ParticleDeficitProfile.get_profile, x, *YZ, particle_positions_xp, mask_p).reshape(s)
         return deficit_uy
 
+    def get_wake_radius(self, x):
+        return np.array([ParticleDeficitProfile.get_wake_radius(p, x_)[0] for x_, p in zip(x, self.particles)])
+
     def get(self, cls_method, x, y_j, z_j, particle_positions_xp, mask_p):
 
         x0s, y0s, z0s = particle_positions_xp[:, mask_p]

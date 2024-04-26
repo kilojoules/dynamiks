@@ -158,18 +158,18 @@ class ParticleMotionModel():
         self.wt_diameters = flowSimulation.windTurbines.diameter()
 
     def get_uvw(self, position, wt_index, spatial_filter):
-
+        fs = self.flowSimulation
         if spatial_filter is None:
             if self.include_wakes:
-                uvw = self.flowSimulation.get_windspeed(position,
-                                                        include_wakes=self.include_wakes,
-                                                        exclude_wake_from=[wt_index])
+                uvw = fs.get_windspeed(position, include_wakes=self.include_wakes, exclude_wake_from=[wt_index])
             else:
-                uvw = self.flowSimulation.get_windspeed(position, include_wakes=False)
+                uvw = fs.get_windspeed(position, include_wakes=False)
         elif isinstance(spatial_filter, NodeRotorAvgModel):
             y, z, w = self.spatial_filter.nodes_x, self.spatial_filter.nodes_y, self.spatial_filter.nodes_weight
+
+            wake_radius = fs.windTurbinesParticles[wt_index].get_wake_radius(fs.particle_position_xip[0, wt_index])[0]
             nodes_position_xpn = position[:, :, na] + \
-                np.array([y * 0, y, z])[:, na, :] * self.wt_diameters[wt_index] / 2
+                np.array([y * 0, y, z])[:, na, :] * wake_radius[na, :, na]
             uvw_upn = self.get_uvw(nodes_position_xpn.reshape((3, -1)), wt_index, None).reshape(
                 nodes_position_xpn.shape)
             if w is None:

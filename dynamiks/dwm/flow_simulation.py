@@ -91,6 +91,7 @@ class DWMFlowSimulation():
             Default model is LinearSum from py_wake.py_wake.superposition_models
         addedTurbulenceModel : AddedTurbulenceModel, optional
             AddedTurbulence model object
+            Default is SynchronizedAutoScalingIsotropicMannTurbulence
         windTurbinesParticles : {WindTurbinesParticles, DistributedWindTurbinesParticles}, optional
             Default is WindTurbinesParticles
             Use DistributedWindTurbinesParticles to improve parallel performance

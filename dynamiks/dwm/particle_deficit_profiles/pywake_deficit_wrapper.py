@@ -55,6 +55,7 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
     def _get_profile_norm(self, rel_x, rel_y, rel_z):
         assert rel_x.shape == rel_y.shape == rel_z.shape
         shape = rel_x.shape
+
         rel_x, rel_y, rel_z = rel_x.flatten(), rel_y.flatten(), rel_z.flatten()
 
         kwargs = {'dw_ijlk': rel_x[na, :, na, na],
@@ -81,3 +82,7 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
     def deficit_norm_magnitude(self, rel_x):
         return self._get_profile_norm(np.atleast_1d(rel_x), np.array(
             [0]), np.array([0])) * self.u_scale(rel_y=0, rel_z=0)
+
+    def _get_wake_radius(self, rel_x):
+        r = self.generator.deficitModel.wake_radius(dw_ijlk=rel_x[na, :, na, na], **self.kwargs).reshape(rel_x.shape)
+        return r

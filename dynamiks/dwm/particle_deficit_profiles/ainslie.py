@@ -106,3 +106,8 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         if rel_x > self.evolved_x_R * self.R:
             self._get_profile_norm(rel_x, rel_y=0, rel_z=0)
         return self.u_scale(0, 0) * (1 - self.U.min())
+
+    def _get_wake_radius(self, rel_x):
+        dU = 1 - self.U
+        lim = dU.max() * np.exp(-2)  # 2*sigma assuming gaussian profile
+        return np.reshape(self.r[np.argmin(dU > lim)] * self.R, rel_x.shape)

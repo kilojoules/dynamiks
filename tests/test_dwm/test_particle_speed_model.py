@@ -238,7 +238,7 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
 
 
 @pytest.mark.parametrize('spatial_filter,wakes,ref', [(CGIRotorAvg(7), False, 7),
-                                                      (CGIRotorAvg(7), True, 5.7),
+                                                      (CGIRotorAvg(7), True, 5.49),
                                                       (EqGridRotorAvg(), False, 8),
                                                       (EqGridRotorAvg(3), False, (4 + 8 * 8) / 9)])
 def test_spatial_filter(spatial_filter, wakes, ref):

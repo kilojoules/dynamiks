@@ -16,6 +16,7 @@ from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
+from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 
 
 def test_pywake_wrapper():
@@ -78,8 +79,16 @@ def test_pywake_wrapper():
                                   ref, 3)
 
 
-def test_profiles():
-    plot = 0
+@pytest.mark.parametrize("l,deficit_generator,wake_width_ref,ref", [
+    ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit()), 200,
+     [-0.05, -0.04, -0.02, 0.06, 0.35, 0.96, 1.82, 2.51, 2.55, 1.9, 1.1, 0.81, 1.15, 1.6, 1.75, 1.73, 1.75, 1.58, 1.05, 0.46]),
+    ('Bastankhah', PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 148,
+     [0.0, 0.0, 0.0, 0.03, 0.26, 1.14, 2.84, 4.49, 5.01, 3.45, 1.28, 0.65, 1.58, 2.78, 2.68, 2.19, 2.7, 2.76, 1.52, 0.43]),
+    ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()), 184,
+     [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5]),
+    ('ainslie', jDWMAinslieGenerator(), 120,
+     [0.0, 0.0, 0.0, 0.0, 0.06, 1.19, 3.89, 6.24, 6.23, 3.91, 1.03, 0.24, 2.07, 4.28, 3.79, 2.35, 3.84, 4.25, 1.98, 0.2])])
+def test_profiles(l, deficit_generator, wake_width_ref, ref):
     ws = 10
     ti = .12
     x, y = [0, 0, 0, 100], [0, 300, 200, 50]
@@ -89,44 +98,35 @@ def test_profiles():
     px = py * 0 + 500
     pz = py * 0 + 70
 
-    deficit_generator_lst = [
-        ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit()),
-         [-0.05, -0.04, -0.02, 0.06, 0.35, 0.96, 1.82, 2.51, 2.55, 1.9, 1.1, 0.81, 1.15, 1.61, 1.75, 1.73, 1.75, 1.59, 1.06, 0.47]),
-        ('Bastankhah', PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()),
-         [0.0, 0.0, 0.0, 0.03, 0.26, 1.14, 2.84, 4.49, 5.01, 3.45, 1.28, 0.65, 1.58, 2.78, 2.68, 2.19, 2.7, 2.76, 1.52, 0.43]),
-        ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()),
-         [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5])]
+    fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site='uniform', wakeDeficitModel=deficit_generator,
+                                  step_handlers=step_handlers)
+    fs.run(100)
 
-    try:
-        import jDWM
-        from jDWM import EddyViscosityModel
-        from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
-        deficit_generator_lst.append(
-            ('ainslie', jDWMAinslieGenerator(),
-             [0.0, 0.0, 0.0, 0.0, 0.06, 1.13, 3.82, 6.2, 6.32, 4.01, 1.02, 0.23, 2.0, 4.22, 3.72, 2.25, 3.77, 4.19, 1.92, 0.18]))
-    except ModuleNotFoundError:
-        pass
+    deficit = fs.get_deficit(Points(px, py, pz))[0]
+    wake_width = np.array([fs.windTurbinesParticles[i].get_wake_radius(fs.particle_position_xip[0, i])[0] * 2
+                           for i in range(4)])
+    if 0:
+        fs.show(view=XYView(x=np.linspace(-100, 800), y=np.linspace(-200, 500), z=70), show=False)
 
-    for l, deficit_generator, ref in deficit_generator_lst:
+        c = plt.plot(deficit * 50 + px, py, label=l)[0].get_color()
+        plt.plot(deficit[::50] * 50 + px[0], py[::50], '.', color=c)
+        plt.plot(np.array(ref) * 50 + px[0], py[::50], 'x', label='ref')
+        plt.axvline(px[0], color='k', ls=':')
+        for i, c in enumerate(['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728']):
+            plt.plot(fs.particle_position_xip[0, i], fs.particle_position_xip[1, i] - wake_width[i] / 2, '_', color=c)
+            plt.plot(fs.particle_position_xip[0, i], fs.particle_position_xip[1, i] + wake_width[i] / 2, '_', color=c)
 
-        fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site='random', wakeDeficitModel=deficit_generator,
-                                      step_handlers=step_handlers)
-        fs.run(100)
+        x, y = fs.particle_position_xip[:2, 1, 7]
+        plt.plot(x, y - wake_width[1, 7] / 2, '_k')
+        plt.plot(x, y + wake_width[1, 7] / 2, '_k')
 
-        deficit = fs.get_deficit(Points(px, py, pz))[0]
-        if plot:
-            plt.xlim([-100, 800])
-            c = plt.plot(deficit * 10 + px, py, label=l)[0].get_color()
-            plt.plot(deficit[::50] * 10 + px, py[::50], '.', color=c)
-            print(list(np.round(deficit[::50], 2)))
-
-        #npt.assert_array_almost_equal(ref, deficit[::50], 2)
-
-    if plot:
-        XYView(z=70).plot_windturbines(fs)
-        plt.axvline(px, color='k', ls=':')
         plt.legend()
         plt.show()
+        print(list(np.round(deficit[::50], 2)))
+        print(wake_width[1, 7])
+
+    npt.assert_array_almost_equal(ref, deficit[::50], 2)
+    npt.assert_allclose(wake_width_ref, wake_width[1, 7], atol=0.5)
 
 
 def test_ainslie():

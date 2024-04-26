@@ -53,6 +53,10 @@ class ParticleDeficitProfile(ABC):
         xyz = self.get_rel_xyz(x, rel_y, rel_z)
         return self._get_profile_norm_gradient(*xyz)
 
+    def get_wake_radius(self, x):
+        rel_x = self.get_rel_xyz(x, 0, 0)[0]
+        return self._get_wake_radius(rel_x)
+
     @abstractmethod
     def _get_profile_norm(self, rel_x, rel_y, rel_z):
         ""
@@ -63,6 +67,10 @@ class ParticleDeficitProfile(ABC):
 
     @abstractmethod
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
+        ""
+
+    @abstractmethod
+    def _get_wake_radius(self, rel_x):
         ""
 
 
@@ -73,8 +81,11 @@ class ParticleNoWakeProfile(ParticleDeficitProfile):
     def _get_profile_norm(self, rel_x, rel_y, rel_z):
         "return np.zeros_like(rel_y)"
 
+    def deficit_norm_magnitude(self, rel_x):
+        "return np.zeros_like(rel_x)"
+
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         "return np.zeros_like(rel_y)"
 
-    def deficit_norm_magnitude(self, rel_x):
-        "return np.zeros_like(rel_x)"
+    def _get_wake_radius(self, rel_x):
+        return np.zeros_like(rel_x)
