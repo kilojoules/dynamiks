@@ -6,7 +6,7 @@ from numpy import newaxis as na
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.views import Grid3D, Points, XYView
+from dynamiks.views import GridSlice3D, Points, XYView
 from py_wake.utils.grid_interpolator import GridInterpolator
 
 
@@ -96,7 +96,7 @@ def test_get_slices():
         site.time = t
         for x in [-3000, 0, 1000]:
             ref = site.get_windspeed(Points(x, 0, 70))
-            grid = Grid3D(
+            grid = GridSlice3D(
                 tf.get_slice(x, 0, site.time), y_slice, z_slice,
                 axes=tf.get_axes(site.time))
             uvw_g = site.get_windspeed(grid)

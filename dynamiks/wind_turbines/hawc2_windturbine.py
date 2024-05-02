@@ -4,7 +4,7 @@ from wetb.hawc2.htc_file import HTCFile
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
-from dynamiks.views import Grid3D
+from dynamiks.views import GridSlice3D
 import atexit
 import inspect
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
@@ -223,7 +223,7 @@ class FreeWindCoupling():
             else:
                 x_slice = slice(xi, xi + Nx)
             x_slice = self.get_slice(axes[0], x - x_offset, Nx)
-            grid_lst.append(Grid3D(x_slice, y_slice, z_slice, axes))
+            grid_lst.append(GridSlice3D(x_slice, y_slice, z_slice, axes))
             box_offset_x_lst.append(xi * dx + x0 - x)
 
         return grid_lst, box_offset_x_lst

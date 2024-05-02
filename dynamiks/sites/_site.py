@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 import numpy as np
 from numpy import newaxis as na
-from dynamiks.views import Grid3D, Points, Grid, View
+from dynamiks.views import GridSlice3D, Points, Grid, View
 from py_wake.site.shear import Shear as PyWakeShear
 from dynamiks.sites.mean_wind import ConstantWindSpeed
 from dynamiks.sites.turbulence_fields import TurbulenceField
@@ -91,13 +91,13 @@ class TurbulenceFieldSite(Site):
         xyz = view.XYZ
         if isinstance(view, Points):
             uvw = self.turbulenceField(*xyz, time)
-        elif (isinstance(view, Grid3D) or view.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
+        elif (isinstance(view, GridSlice3D) or view.adaptive) and hasattr(self.turbulenceField, 'get_axes'):
             def slice_repeat(s, N):
                 if isinstance(s, np.ndarray):
                     s = np.atleast_1d(s % N)
                 return s
 
-            if isinstance(view, Grid3D):
+            if isinstance(view, GridSlice3D):
                 slices = view.slices
             else:
 

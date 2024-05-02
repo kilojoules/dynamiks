@@ -3,8 +3,8 @@ from tqdm.auto import tqdm
 import matplotlib.pyplot as plt
 from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 
-from dynamiks.views import XYView, Points, View
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.views import XYView, Points, View, View2D, View1D
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
 import numpy as np
 import xarray as xr
@@ -236,7 +236,8 @@ class DWMFlowSimulation():
             uvw -= deficit
         if xarray:
             return xr.DataArray(uvw, dims=['uvw'] + list(view.plane),
-                                coords={'uvw': ['u', 'v', 'w'], 'x': view[0], **view.get_coords(self)})
+                                coords={'uvw': ['u', 'v', 'w'], **view.get_coords(self)},
+                                attrs={xyz: getattr(view, xyz) for xyz in 'xyz' if xyz not in view.plane})
         else:
             return uvw
 
@@ -299,10 +300,19 @@ class DWMFlowSimulation():
                                      flowVisualizer,
                                      particleVisualizer):
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
-        ax_init = AxesInitializer(ax=view.ax, xlim=view.xlim, ylim=view.ylim, axis='scaled')
+
+        ax_init = AxesInitializer(**view.get_ax_init_kwargs())
+
         if flowVisualizer is None:
-            flowVisualizer = Flow2DVisualizer()
-        if particleVisualizer is None:
+            if isinstance(view, View1D):
+                flowVisualizer = Flow1DVisualizer()
+            elif isinstance(view, View2D):
+                flowVisualizer = Flow2DVisualizer()
+            else:
+                raise ValueError(
+                    f"Default FlowVisualizer does not support the view {view.__class__.__name__}. Please specify the desired FlowVisualizer")
+
+        if particleVisualizer is None and isinstance(view, View2D):
             particleVisualizer = ParticleVisualizer()
 
         flowVisualizer.initialize(view)

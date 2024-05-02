@@ -5,78 +5,14 @@ from dynamiks.utils.geometry import get_east_north_height
 
 
 class View():
-    def __init__(self, x, y, z):
+    def __init__(self, x, y, z, ax=None):
         self.x = x
         self.y = y
         self.z = z
+        self._ax = ax
 
     def __getitem__(self, s):
         return [self.x, self.y, self.z][s]
-
-
-class Points(View):
-    def __init__(self, x, y, z):
-        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
-        assert len(x) == len(y) == len(z)
-        View.__init__(self, x, y, z)
-
-    def __getitem__(self, s):
-        return np.array([self.x, self.y, self.z])[s]
-
-    # @property
-    # def shape(self):
-    #     return (len(self.x),)
-
-    @property
-    def XYZ(self):
-        return self
-
-
-class Grid(View):
-    @property
-    def shape(self):
-        return np.shape(self.x) + np.shape(self.y) + np.shape(self.z)
-
-    @property
-    def XYZ(self):
-        return np.reshape(np.meshgrid(self.x, self.y, self.z, indexing='ij'), (3,) + self.shape)
-
-    def get_coords(self, flowSimulation):
-        return {n: self['xyz'.index(n)] for n in self.plane}
-
-
-class Grid3D(Grid):
-    def __init__(self, x_slice, y_slice, z_slice, axes):
-        self.x_slice = x_slice
-        self.y_slice = y_slice
-        self.z_slice = z_slice
-        self.slices = [x_slice, y_slice, z_slice]
-        self.plane = 'xyz'
-
-        def get(ax, s):
-            if isinstance(s, slice):
-                return ax[s]
-            else:
-                x0, dx = ax[0], ax[1] - ax[0]
-                assert np.allclose(np.diff(ax), dx), "axes must be equidistant"
-                return s * dx + x0
-        Grid.__init__(self, *[get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])])
-
-
-class View2D(Grid):
-
-    def __init__(self, x, y, z, adaptive, ax, xlim, ylim):
-        if any([v is None for v in [x, y, z]]) and not adaptive:
-            raise TypeError(
-                f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
-        self.desired_x = x
-        self.desired_y = y
-        self.desired_z = z
-        Grid.__init__(self, x, y, z)
-        self.adaptive = adaptive
-        self._ax = ax
-        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
-        self.ylim = ylim or (getattr(self, self.plane[1]) is not None and getattr(self, self.plane[1])[[0, -1]])
 
     @property
     def view_plane(self):
@@ -92,8 +28,56 @@ class View2D(Grid):
     def ax(self, value):
         self._ax = value
 
-    def XY(self, *_):
-        return np.meshgrid(*[getattr(self, n) for n in self.plane])
+
+class Points(View):
+    plane = 'i'
+
+    def __init__(self, x, y, z):
+        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
+        assert len(x) == len(y) == len(z)
+        View.__init__(self, x, y, z)
+
+    def get_coords(self, flowSimulation):
+        return {'i': np.arange(len(self[0]))}
+
+    def __getitem__(self, s):
+        return np.array([self.x, self.y, self.z])[s]
+
+    # @property
+    # def shape(self):
+    #     return (len(self.x),)
+
+    @property
+    def XYZ(self):
+        return self
+
+    def get_ax_init_kwargs(self):
+        return dict(ax=self.ax, ylabel=self.plane[0], axis='auto')
+
+
+class Grid(View):
+
+    def __init__(self, x, y, z, adaptive, ax):
+        if any([v is None for v in [x, y, z]]) and not adaptive:
+            raise TypeError(
+                f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
+
+        View.__init__(self, x, y, z, ax)
+        self.desired_x = x
+        self.desired_y = y
+        self.desired_z = z
+        self.adaptive = adaptive
+
+    @property
+    def shape(self):
+        return np.shape(self.x) + np.shape(self.y) + np.shape(self.z)
+
+    @property
+    def XYZ(self):
+        return np.reshape(np.meshgrid(self.x, self.y, self.z, indexing='ij'), (3,) + self.shape)
+
+    def get_coords(self, flowSimulation):
+        return {n: self['xyz'.index(n)] for n in self.plane}
 
     def get_slices(self, x, y, z, mirror_xyz):
         def get_slice(actual, xyz, mirror):
@@ -132,15 +116,49 @@ class View2D(Grid):
         return lambda fs, self=self: self.plot_windturbines(fs)
 
 
-class View1D(View2D):
+class GridSlice3D(Grid):
+    def __init__(self, x_slice, y_slice, z_slice, axes):
+        self.x_slice = x_slice
+        self.y_slice = y_slice
+        self.z_slice = z_slice
+        self.slices = [x_slice, y_slice, z_slice]
+        self.plane = 'xyz'
+
+        def get(ax, s):
+            if isinstance(s, slice):
+                return ax[s]
+            else:
+                x0, dx = ax[0], ax[1] - ax[0]
+                assert np.allclose(np.diff(ax), dx), "axes must be equidistant"
+                return s * dx + x0
+        Grid.__init__(self, *[get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])], adaptive=True, ax=None)
+
+
+class View2D(Grid):
+
+    def __init__(self, x, y, z, adaptive, ax, xlim, ylim):
+        Grid.__init__(self, x, y, z, adaptive, ax)
+        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
+        self.ylim = ylim or (getattr(self, self.plane[1]) is not None and getattr(self, self.plane[1])[[0, -1]])
+
+    def XY(self, *_):
+        return np.meshgrid(*[getattr(self, n) for n in self.plane])
+
+    def get_ax_init_kwargs(self):
+        return dict(ax=self.ax, xlim=self.xlim, ylim=self.ylim,
+                    xlabel=self.plane[0], ylabel=self.plane[1], axis='scaled')
+
+
+class View1D(Grid):
     def __init__(self, x, y, z, adaptive, ax, xlim):
         x = self.desired_x = [np.asarray(x), None][x is None]
         y = self.desired_y = [np.asarray(y), None][y is None]
         z = self.desired_z = [np.asarray(z), None][z is None]
-        Grid.__init__(self, x, y, z)
+        Grid.__init__(self, x, y, z, adaptive=adaptive, ax=ax)
         self.adaptive = adaptive
-        self._ax = ax
+
         self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
+        self.ylim = None
 
     @property
     def X(self):
@@ -148,6 +166,9 @@ class View1D(View2D):
 
     def plot_windturbines(self, fs, ax=None):
         ""
+
+    def get_ax_init_kwargs(self):
+        return dict(ax=self.ax, xlim=self.xlim, xlabel=self.plane[0], axis='auto')
 
 
 class XView(View1D):
@@ -169,6 +190,9 @@ class ZView(View1D):
 
     def __init__(self, x, y, z=None, adaptive=True, ax=None, zlim=None):
         View1D.__init__(self, x, y, z, adaptive, ax, zlim)
+
+    def get_ax_init_kwargs(self):
+        return dict(ax=self.ax, ylim=self.xlim, ylabel=self.plane[0], axis='auto')
 
 
 class XYView(View2D):
@@ -204,6 +228,9 @@ class EastNorthView(View2D):
         XY = self.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
         return {**View2D.get_coords(self, flowSimulation), 'e': (('x', 'y'), XY[0].T), 'n': (('x', 'y'), XY[1].T)}
 
+    def get_ax_init_kwargs(self):
+        return {**View2D.get_ax_init_kwargs(self), 'xlabel': 'east', 'ylabel': 'north'}
+
 
 class XZView(View2D):
     plane = 'xz'
@@ -230,3 +257,13 @@ class YZView(View2D):
         wt = fs.windTurbines
         y, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[1, 2]]
         WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
+
+
+class XYZView(Grid):
+    plane = 'xyz'
+
+    def __init__(self, x, y, z, adaptive=True):
+        Grid.__init__(self, x, y, z, adaptive, ax=None)
+
+    def get_ax_init_kwargs(self):
+        return {'ax': self.ax}

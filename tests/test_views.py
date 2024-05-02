@@ -1,12 +1,42 @@
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, tfp, npt
-from dynamiks.views import XYView, XZView, YZView, EastNorthView, Points
+from dynamiks.views import XYView, XZView, YZView, EastNorthView, Points, XView, YView, ZView, XYZView
 import matplotlib.pyplot as plt
 import numpy as np
-import matplotlib
 from io import BytesIO
+import pytest
 
 
-def test_views():
+def test_Points():
+    fs = DefaultDWMFlowSimulation(x=[25], y=[0], site='uniform', d_particle=.2)
+    fs.run(100)
+    view = Points(y=[0] * 10, z=[70] * 10, x=np.linspace(0, 200, 10))
+    ref = [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]
+
+    with pytest.raises(ValueError, match='Default FlowVisualizer does not support the view Points. Please specify the desired FlowVisualizer'):
+        fs.show(view, show=False)
+
+    # print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
+    npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
+
+
+@pytest.mark.parametrize("view,ref", [
+    (XView(y=0, z=70, x=np.linspace(0, 200, 10)), [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]),
+    (YView(x=100, z=70, y=np.linspace(-100, 100, 10)),
+     [10.0, 9.96, 9.42, 6.45, 1.24, 1.24, 6.45, 9.42, 9.96, 10.0]),
+    (ZView(x=100, y=0, z=np.linspace(0, 150, 10)), [9.89, 9.27, 7.13, 3.2, 0.29, 1.66, 5.7, 8.66, 9.75, 9.97])
+])
+def test_1d_views(view, ref):
+    fs = DefaultDWMFlowSimulation(x=[25], y=[0], site='uniform', d_particle=.2)
+    fs.run(100)
+
+    fs.show(view, show=False)
+    if 0:
+        print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
+        plt.show()
+    npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
+
+
+def test_2d_views():
 
     for wd in [270, 300, 0]:
         x_lst = np.linspace(-200, 500, 20)
@@ -58,6 +88,20 @@ def test_views():
     plt.close('all')
 
 
+def test_3d_views():
+    fs = DefaultDWMFlowSimulation(x=[25], y=[0], site='uniform', d_particle=.2)
+    fs.run(100)
+
+    view = XYZView(x=np.linspace(0, 200, 10), y=[0, 50], z=[50, 70, 100])
+    ref = [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]
+
+    with pytest.raises(ValueError, match='Default FlowVisualizer does not support the view XYZView. Please specify the desired FlowVisualizer'):
+        fs.show(view, show=False)
+
+    npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u', y=0, z=70),
+                                  ref, 2)
+
+
 def test_views_coords():
 
     for wd in [270, 300, 0]:
@@ -83,6 +127,7 @@ def test_views_coords():
     if 0:
         plt.show()
     plt.close('all')
+
 
 # def test_points_shape():
 #     p = Points(x=[1, 2, 3], y=[0, 0, 0], z=[70, 70, 70])

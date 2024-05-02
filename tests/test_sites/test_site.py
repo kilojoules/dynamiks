@@ -3,7 +3,7 @@ import pytest
 from dynamiks.sites._site import TurbulenceFieldSite, Site, UniformSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, DemoSite
-from dynamiks.views import XYView, YZView, Grid3D, Points, XZView, ZView
+from dynamiks.views import XYView, YZView, GridSlice3D, Points, XZView, ZView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 import matplotlib.pyplot as plt
 import numpy as np
@@ -107,7 +107,7 @@ def test_shear(shear_cls, f):
             z = np.linspace(0, 100)[1:]
         for grid in [ZView(0, 0, z, adaptive=False),
                      Points(x=z * 0, y=z * 0, z=z),
-                     Grid3D(slice(1), slice(1), slice(None), axes=[[0], [0], z])]:
+                     GridSlice3D(slice(1), slice(1), slice(None), axes=[[0], [0], z])]:
             uvw = site.get_windspeed(grid)
             if 0:
                 plt.plot(uvw[0], z)

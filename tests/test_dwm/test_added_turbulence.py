@@ -1,7 +1,7 @@
 from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence,\
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, tfp
-from dynamiks.views import XYView, YView, Grid3D
+from dynamiks.views import XYView, YView, GridSlice3D
 import numpy as np
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
@@ -77,9 +77,9 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
                                   ref, 2)
 
     axes = turbfield.get_axes(fs.time)
-    grid3d = Grid3D(x_slice=slice(5, 6), y_slice=slice(0, 17), z_slice=slice(10, 11), axes=axes)
-    grid1d = YView(x=grid3d.x, z=grid3d.z, y=grid3d.y, adaptive=False)
-    npt.assert_array_almost_equal(fs.get_windspeed(grid3d, include_wakes=True)[0].squeeze(),
+    gridSlice3D = GridSlice3D(x_slice=slice(5, 6), y_slice=slice(0, 17), z_slice=slice(10, 11), axes=axes)
+    grid1d = YView(x=gridSlice3D.x, z=gridSlice3D.z, y=gridSlice3D.y, adaptive=False)
+    npt.assert_array_almost_equal(fs.get_windspeed(gridSlice3D, include_wakes=True)[0].squeeze(),
                                   fs.get_windspeed(grid1d, include_wakes=True)[0].squeeze())
 
 

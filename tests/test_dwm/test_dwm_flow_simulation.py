@@ -6,7 +6,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import Grid3D, YView
+from dynamiks.views import GridSlice3D, YView
 
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
@@ -90,7 +90,7 @@ def test_no_upstream_deficit():
     ref_uvw = fs.get_windspeed([0, 0, 70], include_wakes=False, exclude_wake_from=[])
     npt.assert_array_equal(ref_uvw, fs.get_windspeed([0, 0, 70], include_wakes=True, exclude_wake_from=[0]))
 
-    grid = Grid3D(x_slice=slice(749, 752), y_slice=slice(31, 33), z_slice=slice(15, 17),
+    grid = GridSlice3D(x_slice=slice(749, 752), y_slice=slice(31, 33), z_slice=slice(15, 17),
                   axes=fs.site.turbulenceField.get_axes(fs.time))
     uvw = fs.get_windspeed(grid, include_wakes=True, exclude_wake_from=[0])
     da = xr.DataArray(uvw, dims=['uvw', 'x', 'y', 'z'],
@@ -106,7 +106,7 @@ def test_windspeed_grid(addedTurbulenceModel):
     for exclude_wake_from in [[], [0], [1], [0, 1]]:
         for x in [-200, 200, 700]:
             x_idx = np.searchsorted(fs.site.turbulenceField.get_axes(fs.time)[0], x)
-            grid = Grid3D(x_slice=slice(x_idx - 2, x_idx + 2), y_slice=slice(30, 33), z_slice=slice(14, 17),
+            grid = GridSlice3D(x_slice=slice(x_idx - 2, x_idx + 2), y_slice=slice(30, 33), z_slice=slice(14, 17),
                           axes=fs.site.turbulenceField.get_axes(fs.time))
             uvw = fs.get_windspeed(grid, include_wakes=True, exclude_wake_from=exclude_wake_from, xarray=True)
             xp, yp, zp = grid.x[0], grid.y[0], grid.z[0]

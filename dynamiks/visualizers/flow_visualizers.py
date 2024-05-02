@@ -40,4 +40,7 @@ class Flow1DVisualizer(Flow2DVisualizer):
 
     def __call__(self, flowSimulation):
         flow = self.flow(flowSimulation, self.view)
-        self.view.ax.plot(self.view.X, flow)
+        if self.view.plane[0] == 'z':
+            self.view.ax.plot(flow, self.view.X)
+        else:
+            self.view.ax.plot(self.view.X, flow)

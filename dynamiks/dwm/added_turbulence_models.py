@@ -3,7 +3,7 @@ from hipersim._hipersim import MannTurbulenceField
 from numpy import newaxis as na
 from hipersim.turbgen.spectral_tensor import MannTurbulenceInput
 import os
-from dynamiks.views import Grid3D, Grid
+from dynamiks.views import GridSlice3D, Grid
 
 
 class AddedTurbulenceModel():
@@ -97,7 +97,7 @@ class SynchronizedAutoScalingIsotropicMannTurbulence(AutoScalingIsotropicMannTur
         self.main_turublenceField_Nxyz = flowSimulation.site.turbulenceField.Nxyz
 
     def __call__(self, xyz, time, wt_idx, rotor_position, deficit_norm, deficit_norm_gradient):
-        if isinstance(xyz, Grid3D):
+        if isinstance(xyz, GridSlice3D):
             added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
             grid = xyz
 

@@ -45,4 +45,5 @@ Contents
     :caption: Common
 
     notebooks/Visualization
+    notebooks/Views
 
