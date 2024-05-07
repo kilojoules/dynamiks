@@ -1,1 +1,1 @@
-"dynamiks[hawc2] @ git+https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks.git"
+dynamiks @ git+https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks.git
