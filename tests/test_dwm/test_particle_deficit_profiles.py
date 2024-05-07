@@ -130,13 +130,6 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
 
 
 def test_ainslie():
-    try:
-        import jDWM
-    except ModuleNotFoundError:
-        pytest.xfail("jDWM not present")
-    from jDWM import EddyViscosityModel
-    from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
-
     fs = DefaultDWMFlowSimulation(
         x=[0, 400], y=[0, 0],
         dt=0.01,

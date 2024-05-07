@@ -14,6 +14,13 @@ from dynamiks.sites.mean_wind import MeanWind
 
 
 tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
+if not os.path.exists(tfp):  # pragma: no cover
+    # on binder, the tests folder is some levels up relative to the notebook
+    for i in range(4):
+        f = "../" * i + "tests/test_files/"
+        if os.path.exists(f + "mann_turb"):
+            tfp = f
+            break
 npt = numpy.testing
 
 
