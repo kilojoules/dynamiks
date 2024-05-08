@@ -14,12 +14,12 @@ import atexit
 
 class PyWakeWindTurbines(WindTurbines):
     def __init__(self, x, y, windTurbine, types=0, z=0, inductionModel=None):
-        assert len(x) == len(y)
-        WindTurbines.__init__(self, windTurbine._names, N=len(x))
+
+        WindTurbines.__init__(self, windTurbine._names, x, y, z)
         assert isinstance(windTurbine, WindTurbinesPW)
-        z = np.zeros_like(x) + z
-        self.position = np.array([x, y, z])
-        self.rotor_position = np.array([x, y, z + windTurbine.hub_height(types)])
+
+        self.rotor_positions_east_north = self.positions_east_north.copy()
+        self.rotor_positions_east_north[2] += windTurbine.hub_height(types)
 
         self.inductionModel = inductionModel or InductionMatch()
         self.windTurbine = windTurbine
@@ -50,8 +50,8 @@ class PyWakeWindTurbines(WindTurbines):
                 self.idx = idx
 
             @property
-            def rotor_position(self):
-                return self.windTurbines.rotor_position[:, idx]
+            def rotor_positions_east_north(self):
+                return self.windTurbines.rotor_positions_east_north[:, idx]
 
             def __getattr__(self, name):
                 attr = getattr(self.windTurbines, name)

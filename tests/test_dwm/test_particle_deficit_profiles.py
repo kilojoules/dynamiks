@@ -138,10 +138,10 @@ def test_ainslie():
 
     )
     # new boundary particle 1m downstream of wt1
-    fs.windTurbines.rotor_position[0, 1] = 401
+    fs.windTurbines.rotor_positions_east_north[0, 1] = 401
     fs.d_particle = 0
     fs.step()
-    fs.windTurbines.rotor_position[0, 1] = 400
+    fs.windTurbines.rotor_positions_east_north[0, 1] = 400
     fs.d_particle = 160
     # failed previously when trying to calculate deficit profile upstream of boundary particle initial position
     fs.run(20)

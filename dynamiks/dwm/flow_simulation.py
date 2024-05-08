@@ -13,6 +13,7 @@ from py_wake.utils.model_utils import check_model
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from py_wake.superposition_models import LinearSum
 from dynamiks.dwm.particles_model import WindTurbinesParticles
+from dynamiks.utils.geometry import get_east_north_height, get_xyz
 
 """
 suffixes:
@@ -105,16 +106,15 @@ class DWMFlowSimulation():
         self.site = site
         site.initialize(self)
 
+        self._wind_direction = wind_direction
+        wt_pos = windTurbines.positions_east_north
+        self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
         windTurbines.initialize(self)
-        self.n_wt = windTurbines.position.shape[1]
+        self.n_wt = windTurbines.N
         self.windTurbines = windTurbines
-
-        self.wind_direction = wind_direction
 
         self.step_handlers = site.step_handlers + windTurbines.step_handlers + self.step_handlers
         self.dt = float(dt)
-        wt_pos = windTurbines.positions_xyz(270, None)
-        self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
         self.time = 0
 
         if addedTurbulenceModel:
@@ -125,7 +125,7 @@ class DWMFlowSimulation():
         self.d_particle = d_particle * D
         if n_particles is None:
             # farm size in downwind direction
-            x = self.rotor_positions[0]
+            x = self.windTurbines.rotor_positions_xyz[0]
             farm_size = x.max() - x.min()
             n_particles = np.maximum(int(np.ceil(farm_size * 1.2 / min(self.d_particle))), 10)
 
@@ -134,7 +134,7 @@ class DWMFlowSimulation():
         self.particle_position_xip = (((np.arange(self.n_particles)[na] *
                                         self.d_particle[:, na])[na] *
                                        np.array([1., 0, 0])[:, na, na]) +
-                                      self.rotor_positions[:, :, na])
+                                      self.windTurbines.rotor_positions_xyz[:, :, na])
 
         self.particleMotionModel.initialize(self)
         self._last_particle_index = np.full(n_wt, -1, dtype=int)
@@ -152,12 +152,16 @@ class DWMFlowSimulation():
         self.particle_velocity_uip = self.particleMotionModel(self.particle_position_xip, None)[1]
 
     @property
-    def rotor_positions(self):
-        return self.windTurbines.rotor_positions_xyz(self.wind_direction, self.center_offset)
+    def wind_direction(self):
+        return self._wind_direction
 
-    @property
-    def windturbine_positions(self):
-        return self.windTurbines.positions_xyz(self.wind_direction, self.center_offset)
+    @wind_direction.setter
+    def wind_direction(self, wd):
+        p_pos_eip = get_east_north_height(self.particle_position_xip, self.wind_direction, self.center_offset)
+        p_vel_eip = get_east_north_height(self.particle_velocity_uip, self.wind_direction, np.array([0, 0, 0]))
+        self._wind_direction = wd
+        self.particle_position_xip = get_xyz(p_pos_eip, self.wind_direction, self.center_offset)
+        self.particle_velocity_uip = get_xyz(p_vel_eip, self.wind_direction, np.array([0, 0, 0]))
 
     def run(self, time_stop, verbose=False):
         steps = int(np.ceil(np.round((time_stop - self.time) / self.dt, 6)))
@@ -167,8 +171,8 @@ class DWMFlowSimulation():
     def step(self):
         self.time = np.round(self.time + self.dt, 6)
 
-        windturbine_positions = self.windturbine_positions
-        rotor_positions = self.rotor_positions
+        windturbine_positions = self.windTurbines.positions_xyz
+        rotor_positions = self.windTurbines.rotor_positions_xyz
 
         dx = (self.particle_position_xip[0, np.arange(self.n_wt), (self.boundary_particle_index + 1) % self.n_particles] -
               windturbine_positions[0])  # could also be rotor_position
@@ -286,7 +290,7 @@ class DWMFlowSimulation():
 
         deficit_iug = self.windTurbinesParticles[src_wt_lst].get_deficit(
             view, [self.particle_position_xip[:, i] for i in src_wt_lst], mask_ip,
-            self.time, self.rotor_positions[:, src_wt_lst].T.tolist())
+            self.time, self.windTurbines.rotor_positions_xyz[:, src_wt_lst].T.tolist())
         return self.superpositionModel(deficit_iug)
 
     def get_turbulence_intensity(self, xyz, include_wake_turbulence):

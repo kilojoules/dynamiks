@@ -65,16 +65,20 @@ class InteractiveFigure():
         self.clf = self.fig.clf
 
     def __call__(self, flowSimulation):
-        try:  # pragma: no cover
-            from IPython import get_ipython
-            assert 'IPKernelApp' in get_ipython().config
-            from IPython import display
-            display.display(self.fig)
-            display.clear_output(wait=True)
-        except (ModuleNotFoundError, AttributeError, AssertionError):
-            self.fig.canvas.draw()
-            self.fig.canvas.flush_events()
-            plt.show()
+        update_figure(self.fig)
+
+
+def update_figure(fig):
+    try:  # pragma: no cover
+        from IPython import get_ipython
+        assert 'IPKernelApp' in get_ipython().config
+        from IPython import display
+        display.display(fig)
+        display.clear_output(wait=True)
+    except (ModuleNotFoundError, AttributeError, AssertionError):
+        fig.canvas.draw()
+        fig.canvas.flush_events()
+        plt.show()
 
 
 class AxesInitializer():
@@ -120,8 +124,9 @@ class AxesInitializer():
 
 
 class ParticleVisualizer():
-    def __init__(self, deficit_profile=False, view=None):
+    def __init__(self, deficit_profile=False, velocity=False, view=None):
         self.deficit_profile = deficit_profile
+        self.velocity = velocity
         if view:
             self.initialize(view)
 
@@ -140,6 +145,13 @@ class ParticleVisualizer():
             xy = fs.particle_position_xip[self.xy_index, i]
             if isinstance(self.view, EastNorthView):
                 xy = get_east_north_height([xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
+
+            x, y = xy[:, np.argsort(xy[0])]
+
+            style = ['.-', '.'][self.velocity]
+
+            ax.plot(x, y, style, color=c)
+
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
                     # TODO: 5x max(R)???
@@ -149,6 +161,8 @@ class ParticleVisualizer():
 
                     ax.plot(x + deficit * 10, y + hcw, color=c)
 
-            x, y = xy[:, np.argsort(xy[0])]
-
-            ax.plot(x, y, '.-', color=c)
+            if self.velocity:
+                u, v = fs.particle_velocity_uip[self.xy_index, i]
+                if isinstance(self.view, EastNorthView):
+                    u, v = get_east_north_height([u, v, u * 0], fs.wind_direction, np.array([0, 0, 0]))[:2]
+                ax.quiver(*xy, u, v, color=c)

@@ -1,6 +1,4 @@
 import numpy as np
-from h2lib._h2lib import MultiH2Lib
-from wetb.hawc2.htc_file import HTCFile
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
@@ -9,6 +7,7 @@ import atexit
 import inspect
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
 from dynamiks.utils.data_dumper import DataDumper
+from dynamiks.utils.geometry import get_east_north_height
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -22,13 +21,16 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 class HAWC2WindTurbines(WindTurbines):
     def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
-        assert len(x) == len(y)
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], N=len(x))
+        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0)
         self.step_handlers.append(self.step)
         self.types = types = np.zeros(len(x), dtype=int) + types
         self.N = N = len(x)
         self.idx = np.arange(N)
         self.time = 0
+
+        from h2lib._h2lib import MultiH2Lib
+        from wetb.hawc2.htc_file import HTCFile
+
         self.h2 = MultiH2Lib(N, suppress_output=suppress_output)
         self.dist_wt = self.h2
         self.htc_lst, htc_path_lst, model_path_lst = [], [], []
@@ -47,15 +49,14 @@ class HAWC2WindTurbines(WindTurbines):
         self.power_sensor = np.array(self.add_sensor('aero power'))[:, 0]
         self.thrust_sensor = np.array(self.add_sensor('aero thrust'))[:, 0]
         self.h2.init()
-        z = np.zeros_like(x)
-        self.position = np.array([x, y, z], dtype=float)
+
         self.init_rotor_variables()
         atexit.register(self.h2.close)
 
     def initialize(self, flowSimulation):
         WindTurbines.initialize(self, flowSimulation)
         if isinstance(flowSimulation, DWMFlowSimulation):
-            self.coupling = FreeWindCoupling(self, flowSimulation.site)
+            self.coupling = FreeWindCoupling(flowSimulation, self)
 
     def init_rotor_variables(self):
         self._rotor_position = self.h2.get_rotor_position()
@@ -85,9 +86,14 @@ class HAWC2WindTurbines(WindTurbines):
         return self.h2.get_sensor_values(self.sensor_id_lst)
 
     @property
-    def rotor_position(self):
+    def rotor_positions_east_north(self):
         xyz = [np.atleast_1d(v) for v in np.transpose(self._rotor_position)]
-        return hawc2gl_to_uvw(xyz, axis=0) + self.position
+        xyz = hawc2gl_to_uvw(xyz, axis=0)
+        if hasattr(self, "flowSimulation"):
+            enh = get_east_north_height(xyz, self.flowSimulation.wind_direction, self.flowSimulation.center_offset)
+        else:
+            enh = xyz
+        return enh + self.positions_east_north
 
     def hub_height(self, idx=slice(None)):
         return -np.atleast_2d(self._rotor_position)[self.idx[idx], 2]
@@ -111,8 +117,8 @@ class HAWC2WindTurbines(WindTurbines):
                 self.idx = idx
 
             @property
-            def rotor_position(self):
-                return self.windTurbines.rotor_position[:, idx]
+            def rotor_positions_east_north(self):
+                return self.windTurbines.rotor_positions_east_north[:, idx]
 
             def __getattr__(self, name):
                 attr = getattr(self.windTurbines, name)
@@ -158,15 +164,16 @@ class HAWC2WindTurbines(WindTurbines):
         return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T
 
     def get_windspeed(self, x, y, z):
-        wt_x, wt_y, wt_z = self.position
+        wt_x, wt_y, wt_z = self.positions_east_north
         return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
 
 class FreeWindCoupling():
-    def __init__(self, windTurbine, site, windfield_update_interval=5):
+    def __init__(self, flowSimulation, windTurbine, windfield_update_interval=5):
         self.windTurbine = windTurbine
         self.windfield_update_interval = windfield_update_interval
-        self.init_windfield(site)
+        self.flowSimulation = flowSimulation
+        self.init_windfield(flowSimulation)
 
     def get_slice(self, ax, start, N):
         x0, dx = ax[0], ax[1] - ax[0]
@@ -178,8 +185,9 @@ class FreeWindCoupling():
         else:
             return slice(xi, xi + N)
 
-    def init_windfield(self, site):
+    def init_windfield(self, flowSimulation):
         update_interval = self.windfield_update_interval
+        site = flowSimulation.site
         Xs, Ys, Zs = site.turbulenceField.get_axes(0)
         dxyz = np.diff([Xs[:2], Ys[:2], Zs[:2]])
         D = self.windTurbine.diameter()
@@ -190,7 +198,7 @@ class FreeWindCoupling():
         Lx = update_interval * site.turbulence_transport_speed + Lx
         self.Nxyz = Nxyz = np.ceil(np.round([Lx, Ly, Lz] / dxyz + 1, 6)).astype(int)
 
-        y, z = self.windTurbine.position[1:]
+        y, z = self.windTurbine.positions_xyz[1:]
         yi = np.maximum(np.searchsorted(Ys, y - Ly / 2) - 1, 0)
         zi = np.maximum(np.searchsorted(Zs, z - Lz / 2) - 1, 0)
         box_offset_yz = np.array([Ys[yi] - y, Zs[:1] - z])
@@ -209,7 +217,7 @@ class FreeWindCoupling():
     def get_grid(self, site):
         grid_lst = []
         box_offset_x_lst = []
-        for x, x_offset, Nx, y_slice, z_slice in zip(self.windTurbine.position[0], self.x_offset, self.Nxyz[0],
+        for x, x_offset, Nx, y_slice, z_slice in zip(self.windTurbine.positions_xyz[0], self.x_offset, self.Nxyz[0],
                                                      self.y_slice_lst, self.z_slice_lst):
             axes = site.turbulenceField.get_axes(self.windTurbine.time)
 

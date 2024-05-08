@@ -203,7 +203,7 @@ class XYView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        x, y = wt.positions_xyz(fs.wind_direction, fs.center_offset)[:2]
+        x, y = wt.positions_xyz[:2]
         yaw, tilt = wt.yaw_tilt()
         WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax, yaw=yaw, tilt=tilt)
 
@@ -221,7 +221,7 @@ class EastNorthView(View2D):
 
     def plot_windturbines(self, fs, ax=None):
         wt = fs.windTurbines
-        x, y = wt.position[:2]
+        x, y = wt.positions_east_north[:2]
         WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=fs.wind_direction, ax=self.ax)
 
     def get_coords(self, flowSimulation):
@@ -240,7 +240,7 @@ class XZView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        x, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[0, 2]]
+        x, z = wt.positions_xyz[[0, 2]]
         WindTurbinesPW.plot_yz(wt, x, z, types=wt.types, wd=180, ax=self.ax)
 
 
@@ -255,7 +255,7 @@ class YZView(View2D):
 
     def plot_windturbines(self, fs):
         wt = fs.windTurbines
-        y, z = wt.positions_xyz(fs.wind_direction, fs.center_offset)[[1, 2]]
+        y, z = wt.positions_xyz[[1, 2]]
         WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
 
 

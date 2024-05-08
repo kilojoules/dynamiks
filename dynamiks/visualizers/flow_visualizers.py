@@ -1,14 +1,21 @@
 import matplotlib.pyplot as plt
-from dynamiks.utils.geometry import get_xyz
+import numpy as np
 
 
 class Flow():
     def __init__(self, uvw='u', include_wakes=True):
-        self.comp = 'uvw'.index(uvw)
+        if len(uvw) == 1:
+            self.comp = 'uvw'.index(uvw)
+        else:
+            self.comp = ['uvw'.index(uvw) for uvw in uvw]
         self.include_wakes = include_wakes
 
     def __call__(self, flowSimulation, view):
-        return flowSimulation.get_windspeed(view, self.include_wakes)[self.comp]
+        flow = flowSimulation.get_windspeed(view, self.include_wakes)[self.comp]
+        if isinstance(self.comp, int):
+            return flow
+        else:
+            return np.sqrt(np.sum(flow**2, 0))
 
 
 class Flow2DVisualizer():

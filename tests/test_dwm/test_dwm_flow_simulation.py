@@ -6,7 +6,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import GridSlice3D, YView
+from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView
 
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
@@ -21,6 +21,9 @@ from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindT
 from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel, XSpeed
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow
+from dynamiks.visualizers.visualizer_utils import ParticleVisualizer
 
 
 def test_windspeed_and_production():
@@ -91,7 +94,7 @@ def test_no_upstream_deficit():
     npt.assert_array_equal(ref_uvw, fs.get_windspeed([0, 0, 70], include_wakes=True, exclude_wake_from=[0]))
 
     grid = GridSlice3D(x_slice=slice(749, 752), y_slice=slice(31, 33), z_slice=slice(15, 17),
-                  axes=fs.site.turbulenceField.get_axes(fs.time))
+                       axes=fs.site.turbulenceField.get_axes(fs.time))
     uvw = fs.get_windspeed(grid, include_wakes=True, exclude_wake_from=[0])
     da = xr.DataArray(uvw, dims=['uvw', 'x', 'y', 'z'],
                       coords={'uvw': ['u', 'v', 'w'], 'x': grid.x, 'y': grid.y, 'z': grid.z})
@@ -107,7 +110,7 @@ def test_windspeed_grid(addedTurbulenceModel):
         for x in [-200, 200, 700]:
             x_idx = np.searchsorted(fs.site.turbulenceField.get_axes(fs.time)[0], x)
             grid = GridSlice3D(x_slice=slice(x_idx - 2, x_idx + 2), y_slice=slice(30, 33), z_slice=slice(14, 17),
-                          axes=fs.site.turbulenceField.get_axes(fs.time))
+                               axes=fs.site.turbulenceField.get_axes(fs.time))
             uvw = fs.get_windspeed(grid, include_wakes=True, exclude_wake_from=exclude_wake_from, xarray=True)
             xp, yp, zp = grid.x[0], grid.y[0], grid.z[0]
             ref_uvw = fs.get_windspeed([xp, yp, zp], include_wakes=True, exclude_wake_from=exclude_wake_from)
@@ -119,7 +122,7 @@ def test_windspeed_grid(addedTurbulenceModel):
                                        (240, [(0, 2 * 86.60, 50, -223.21), (0, -2 * 50, 86.60, 13.4)])])
 def test_wind_direction(wd, ref_xy):
     fs = DefaultDWMFlowSimulation(x=[0, 200, 0, -200], y=[0, 0, 100, -100], wind_direction=wd)
-    npt.assert_array_almost_equal(fs.rotor_positions[:2, :], ref_xy, 2)
+    npt.assert_array_almost_equal(fs.windTurbines.rotor_positions_xyz[:2, :], ref_xy, 2)
 
 
 @pytest.mark.parametrize('windTurbines', [
@@ -135,6 +138,27 @@ def test_combinations(windTurbines):
     for atm in atm_lst:
         fs.addedTurbulenceModel = atm
         fs.run(6)
+
+
+def test_changing_winddirection():
+    def wd_changer(fs):
+        fs.wind_direction += 1
+
+    power_dumper = DataDumper(lambda fs: np.round(fs.windTurbines.power() / 1000), coords={'wt': [0, 1]})
+    fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0], site='uniform',
+                                  step_handlers=[((50, 1), wd_changer), power_dumper])
+    ref = [1341.0, 1341.0, 1341.0, 831.0, 522.0, 511.0, 592.0, 768.0, 1169.0, 1329.0, 1341.0]
+    if 0:
+        fs.visualize(100, view=EastNorthView(z=70, east=np.linspace(-800, 800), north=np.linspace(-800, 800)))
+    fs.run(110)
+    da = power_dumper.to_xarray()
+    if 0:
+        da.sel(wt=0).plot(label='wt0')
+        da.sel(wt=1).plot(label='wt1')
+        print(da.sel(wt=1)[::10].values.tolist())
+        setup_plot()
+        plt.show()
+    npt.assert_array_almost_equal(da.sel(wt=1)[::10], ref)
 
 
 def test_turbulence_intensity():

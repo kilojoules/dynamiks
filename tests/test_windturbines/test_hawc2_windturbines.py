@@ -37,7 +37,7 @@ def test_windturbine():
     from h2lib_tests.test_files import tfp as h2lib_tfp
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"]
     wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_filename_lst, types=0, suppress_output=True)
-    npt.assert_array_almost_equal(wt.rotor_position.squeeze(), [42.927018, 100, 118.99880577])
+    npt.assert_array_almost_equal(wt.rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
 
     npt.assert_array_almost_equal(wt.diameter() / 2, 88.95765294)
     npt.assert_array_almost_equal(wt.hub_height(), 118.99880577)
@@ -58,10 +58,10 @@ def test_windturbines():
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore.htc"]
     wt = HAWC2WindTurbines(x=[50, 500, 1000], y=[100, 0, -100], htc_filename_lst=htc_filename_lst, types=[0, 1, 0],
                            suppress_output=True)
-    npt.assert_array_almost_equal(wt.rotor_position, [[42.927018, 487.9687, 992.927018],
-                                                      [100., 0., -100.],
-                                                      [118.998806, 150., 118.998806]])
-    npt.assert_array_almost_equal(wt[0].rotor_position.squeeze(), [42.927018, 100, 118.99880577])
+    npt.assert_array_almost_equal(wt.rotor_positions_east_north, [[42.927018, 487.9687, 992.927018],
+                                                                  [100., 0., -100.],
+                                                                  [118.998806, 150., 118.998806]])
+    npt.assert_array_almost_equal(wt[0].rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
 
     npt.assert_array_almost_equal(wt.diameter() / 2, [88.95765294, 120.40297962, 88.95765294])
     npt.assert_array_almost_equal(wt[1].diameter() / 2, 120.40297962)
@@ -158,7 +158,7 @@ def test_set_windfield_3wt():
         os.remove(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat")
     for _ in range(5):
         fs.step()
-        xyz = wt.rotor_position
+        xyz = wt.rotor_positions_east_north
         npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
                                       wt.get_windspeed(*xyz))
     npt.assert_array_almost_equal(wt.yaw_tilt(),

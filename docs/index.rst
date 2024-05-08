@@ -10,7 +10,8 @@ Welcome to Dynamiks's documentation!
 Dynamic wind system simulator
 
 
-
+Source code repository and issue tracker:
+    https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks
 
 
 Contents
@@ -46,4 +47,5 @@ Contents
 
     notebooks/Visualization
     notebooks/Views
+    notebooks/StepHandlers
 

@@ -4,7 +4,7 @@ from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWake
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation
-from dynamiks.views import XYView, XZView, YView, YZView, XView
+from dynamiks.views import XYView, XZView, YView, YZView, XView, Points, EastNorthView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1DVisualizer
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleVisualizer
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
@@ -37,8 +37,8 @@ def test_flow_visualizer():
 
     ax1, ax2, ax3, ax4, ax5 = fig.subplots(5)
 
-    xy_view = XYView(z=70, ax=ax1)
-    xy_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=xy_view)
+    en_view = EastNorthView(z=70, ax=ax1)
+    xy_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='uv', include_wakes=True), view=en_view)
 
     xz_view = XZView(y=0, ax=ax2)
     xz_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=xz_view)
@@ -68,8 +68,8 @@ def test_flow_visualizer():
         x_flow1DVisualizer,
         y_flow1DVisualizer,
 
-        ParticleVisualizer(True, xy_view),
-        xy_view.get_plot_windturbines(),
+        ParticleVisualizer(True, velocity=True, view=en_view),
+        en_view.get_plot_windturbines(),
         xz_view.get_plot_windturbines(),
         yz_view.get_plot_windturbines(),
         fig
@@ -84,6 +84,19 @@ def test_flow_visualizer():
         fs.run(153)
         plt.show()
     plt.close('all')
+
+
+def test_flow():
+    fs = DefaultDWMFlowSimulation(site='uniform')
+
+    def mean_wsp(xyz, uvw, time):
+        uvw[0] = 3
+        uvw[1] = 4
+        return uvw
+
+    fs.site.add_mean_windspeed = mean_wsp
+    for uvw, ref in [('u', 3), ('v', 4), ('uv', 5)]:
+        assert(Flow(uvw=uvw, include_wakes=False)(fs, Points([0], [0], [0])), ref)
 
 
 def test_flowsimulation_visualize():

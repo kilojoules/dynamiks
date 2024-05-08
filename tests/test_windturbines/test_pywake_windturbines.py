@@ -13,10 +13,10 @@ def test_windturbines():
                                                                           hub_height=80, power_norm=2300)])
     wt = PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
                             windTurbine=wt_lst, types=[0, 1, 0])
-    npt.assert_array_equal(wt.rotor_position, [[50, 500, 1000],
-                                               [100, 0, -100],
-                                               [70, 80, 70]])
-    npt.assert_array_equal(wt[0].rotor_position, [50, 100, 70])
+    npt.assert_array_equal(wt.rotor_positions_east_north, [[50, 500, 1000],
+                                                           [100, 0, -100],
+                                                           [70, 80, 70]])
+    npt.assert_array_equal(wt[0].rotor_positions_east_north, [50, 100, 70])
     assert wt[0].inductionModel.__class__.__name__ == 'InductionMatch'
 
     npt.assert_array_equal(wt.diameter(), [80, 100, 80])
@@ -62,10 +62,10 @@ def test_parallel_windturbines():
                                                                           hub_height=80, power_norm=2300)])
     with ParallelPyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
                                     windTurbine=wt_lst, types=[0, 1, 0]) as wt:
-        npt.assert_array_equal(wt.rotor_position, [[50, 500, 1000],
-                                                   [100, 0, -100],
-                                                   [70, 80, 70]])
-        npt.assert_array_equal(wt[0].rotor_position, [50, 100, 70])
+        npt.assert_array_equal(wt.rotor_positions_east_north, [[50, 500, 1000],
+                                                               [100, 0, -100],
+                                                               [70, 80, 70]])
+        npt.assert_array_equal(wt[0].rotor_positions_east_north, [50, 100, 70])
 
         npt.assert_array_equal(wt.diameter(), [80, 100, 80])
         assert wt[1].diameter() == 100

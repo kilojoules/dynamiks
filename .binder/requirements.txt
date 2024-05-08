@@ -1,1 +1,2 @@
 dynamiks @ git+https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks.git
+h2lib-tests
