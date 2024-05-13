@@ -22,7 +22,7 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 class HAWC2WindTurbines(WindTurbines):
     def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
         WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0)
-        self.step_handlers.append(self.step)
+        self.step_handlers.insert(0, self.step)
         self.types = types = np.zeros(len(x), dtype=int) + types
         self.N = N = len(x)
         self.idx = np.arange(N)
@@ -46,8 +46,11 @@ class HAWC2WindTurbines(WindTurbines):
 
         self.h2.read_input(htc_path_lst, model_path_lst)
         self.sensor_id_lst = [[] for _ in range(N)]
-        self.power_sensor = np.array(self.add_sensor('aero power'))[:, 0]
-        self.thrust_sensor = np.array(self.add_sensor('aero thrust'))[:, 0]
+
+        self.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
+        self.add_sensor('aero_power', 'aero power')
+        self.add_sensor('aero_thrust', 'aero thrust')
+
         self.h2.init()
 
         self.init_rotor_variables()
@@ -62,28 +65,34 @@ class HAWC2WindTurbines(WindTurbines):
         self._rotor_position = self.h2.get_rotor_position()
         self._diameter = self.h2.get_diameter()
 
-    def add_sensor(self, sensor_line):
-        idx = self.h2.add_sensor(sensor_line)
-        assert len(idx) == len(self.sensor_id_lst)
-        for i, new_idx in enumerate(idx):
-            self.sensor_id_lst[i].extend(new_idx)
-        self.sensor_data_dumper = DataDumper(data_dumper_function=lambda fs, self=self: self.get_all_sensor_values())
-        return idx
+    def add_sensor(self, name, getter, setter=None):
+        """add a wind turbine sensor
 
-    # def get_sensor_value(self, id_lst):
-    #     return self.h2.get_sensor_values(id_lst)
-    #
-    # def get_sensor_info(self, id_lst):
-    #     self.h2.step()
-    #     return self.h2.get_sensor_info(id_lst)
+        Sensor values available using: windTurbines.sensors.<name>
 
-    def get_all_sensor_values(self):
-        if not self.sensor_data_dumper.coords:
-            # for now assume sensors have same name,unit and desc for all wt
-            n, u, d = zip(*self.h2.get_sensor_info([tuple(lst) for lst in self.sensor_id_lst])[0])
-            self.sensor_data_dumper.coords = {'wt': np.arange(self.N), 'sensor': list(n),
-                                              'unit': (('sensor'), list(u)), 'description': (('sensor'), list(d))}
-        return self.h2.get_sensor_values(self.sensor_id_lst)
+        Parameters
+        ----------
+        name : str
+            Name of sensor. Cannot contain spaces
+        getter : str, function
+            if str: HAWC2 sensor string, e.g. "constraint bearing1 shaft_rot 2"
+            if function: f(wt) -> sensor_value
+        setter : int, function or None, optional
+            if int, index of the HAWC2 'general variable' sensor to set
+            if function, f(wt, value) -> None,
+        """
+        if isinstance(getter, str):
+            idx = self.h2.add_sensor(getter)
+
+            def getter(wt):
+                return np.array(wt.h2.get_sensor_values(idx))
+
+        if isinstance(setter, int):
+            variable_sensor_index = setter
+
+            def setter(wt, value):
+                wt.h2.set_variable_sensor_value(variable_sensor_index, value)
+        WindTurbines.add_sensor(self, name, getter, setter)
 
     @property
     def rotor_positions_east_north(self):
@@ -106,7 +115,6 @@ class HAWC2WindTurbines(WindTurbines):
         self.coupling.step(flowSimulation)
         self.time = self.h2.run(flowSimulation.time)[0]
         self._rotor_position = self.h2.get_rotor_position()
-        self.sensor_data_dumper(flowSimulation)
 
     def __getitem__(self, idx):
         class WindTurbine():
@@ -138,14 +146,15 @@ class HAWC2WindTurbines(WindTurbines):
     def ct(self, idx=slice(None), **_):
         # Tn = 1/2 rho ctn A (U cos theta)^2
         # ctx = ctn (cos theta)^2 = 2 Tn / (rho A U^2)
-        T = np.array(self.h2[idx].get_sensor_values(self.thrust_sensor[idx].tolist())) * 1000
+        T = self.sensors.aero_thrust[idx, 0] * 1000
         A = np.pi * (self.diameter(idx=idx) / 2)**2
         U = np.array(self.rotor_avg_windspeed(include_wakes=True, idx=idx))[0]
         ct_x = 2 * T / (1.225 * A * U**2)
         return ct_x
 
     def power(self, include_wakes=True, idx=slice(None)):
-        return np.array(self.h2[idx].get_sensor_values(self.power_sensor[idx].tolist()))
+        assert include_wakes, "HAWC2WindTurbines cannot calculate power without wakes"
+        return self.sensors.aero_power[idx, 0]
 
     def axisymetric_induction(self, r, idx=slice(None)):
         R_lst = np.array(self.diameter(idx)) / 2

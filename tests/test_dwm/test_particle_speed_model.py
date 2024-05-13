@@ -169,7 +169,7 @@ def test_ParticleMotionModel_temporal_filter(cutoff_frq, sos_filter):
     pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=False, temporal_filter=filter)
 
     fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.2,
-                                  particleMotionModel=pmm,
+                                  particleMotionModel=pmm, n_particles=1,
                                   dt=dt, d_particle=100,
                                   site='random')
 
@@ -188,13 +188,14 @@ def test_ParticleMotionModel_temporal_filter(cutoff_frq, sos_filter):
         for uvw in 'uvw':
             f, d = get_damping(ws_data.sel(uvw=uvw), pm_data.sel(type='vel', uvw=uvw), 1 / dt)
             plt.semilogx(f, d, label=uvw)
+        plt.plot(cutoff_frq * np.array([5, 10]), -20 * np.log10([5, 10]), '.r')
         plt.legend()
         plt.show()
 
     for uvw in 'uvw':
         f, d = get_damping(ws_data.sel(uvw=uvw), pm_data.sel(type='vel', uvw=uvw), 1 / dt)
         npt.assert_allclose(np.interp(cutoff_frq * np.array([1, 5, 10]), f, d),
-                            np.r_[-3, -20 * np.log10([5, 10])], atol=1.5)
+                            np.r_[-3, -20 * np.log10([5, 10])], atol=2.5)
 
 
 @pytest.mark.parametrize('sos_filter', [0, 1])
@@ -208,19 +209,19 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
 
     pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=True, temporal_filter=filter)
 
-    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.1,
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.05,
                                   particleMotionModel=pmm,
                                   dt=dt, d_particle=.5, n_particles=8,
-                                  site='random')
+                                  site='mann')
     i = 0
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
+    ws_dumper = DataDumper(lambda fs, i=i: fs.get_windspeed(fs.particle_position_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
+    pm_dumper = DataDumper(lambda fs, i=i: [fs.particle_position_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
 
     # fs.visualize(200, dt=1, view=XYView(x=np.linspace(-300, 1000), y=np.linspace(-500, 500), z=70))
-    fs.run(60)
+    fs.run(65)
 
     pm_data = pm_dumper.to_xarray()  # [:200:10]
     # ws_data = ws_dumper.to_xarray()

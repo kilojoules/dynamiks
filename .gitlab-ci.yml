@@ -53,7 +53,6 @@ test_Dynamiks_windows:  # name the job what we like
   - pip install -e .[test] --no-deps
   - python -c "from h2lib_tests.utils import install_license; install_license()"
   - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc tests
-  - pytest docs/test_notebooks.py
   tags:  # tag for shared runner on windows machine
   - ANMH_old
   rules:

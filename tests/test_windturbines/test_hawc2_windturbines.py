@@ -100,6 +100,13 @@ def test_set_windfield_1wt(offset):
     wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
                            types=[0], suppress_output=True)
 
+    with pytest.raises(ValueError, match='Space not allowed in sensor name'):
+        wt.add_sensor('aero thrust', 'aero thrust')
+
+    wt.add_sensor('rotor_speed', 'constraint bearing1 shaft_rot 2')
+    wt.add_sensor('yaw', lambda wt: np.rad2deg(wt.yaw_tilt()[0]),
+                  lambda wt, value: wt.h2.set_variable_sensor_value(1, np.deg2rad(value)))
+
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=.2,
                            d_particle=2, n_particles=100,
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
@@ -113,6 +120,7 @@ def test_set_windfield_1wt(offset):
         npt.assert_array_almost_equal(fs.get_windspeed([0, 50, 100], include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
 
+    print(wt.sensors.rotor_speed)
     if offset == -2500:
         r = np.linspace(0, 1, 10)
         a = wt.axisymetric_induction(r)[:, 0]
@@ -152,19 +160,26 @@ def test_set_windfield_3wt():
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
                            particleMotionModel=ParticleMotionModel(temporal_filter=0.1))
     fs.windTurbines.coupling.windfield_update_interval = 0.4
-    wt.add_sensor('constraint bearing1 shaft_rot 2')
+    wt.add_sensor('rotor_speed', 'constraint bearing1 shaft_rot 2')
+    wt.add_sensor('yaw', 'general variable 1 0', 1)
 
     if os.path.isfile(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat"):
         os.remove(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat")
-    for _ in range(5):
+    for i in range(5):
+        wt.sensors.yaw = 10 + i
         fs.step()
         xyz = wt.rotor_positions_east_north
         npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
                                       wt.get_windspeed(*xyz))
+
     npt.assert_array_almost_equal(wt.yaw_tilt(),
                                   [[-0.000480616303979246, -3.320634660331569e-05, -0.000480616303979246],
                                    [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
-    assert wt.sensor_data_dumper.to_xarray().shape == (5, 3, 4)  # 5 timestep, 3 wt, 4 sensors
+
+    da = wt.sensors.to_xarray()
+    assert da.shape == (5, 3, len(da.sensor))  # 5 timestep, 3 wt
+    npt.assert_array_equal(da.sel(sensor='yaw', wt=0), [10, 11, 12, 13, 14])
+
     for i, gx, gy, gz in [(0, 14.989978262899836, 1042.1529387500973, -17.86137005992684),
                           (2, 25.406678262899838, 1042.1529387500973, -17.86137005992684)]:
         # gx same due to repeated turbulence

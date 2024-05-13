@@ -3,6 +3,51 @@ from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from abc import ABC, abstractmethod
 import numpy as np
 from dynamiks.utils.geometry import get_xyz
+from dynamiks.utils.data_dumper import DataDumper
+from numpy import newaxis as na
+
+
+class Sensors(DataDumper):
+    windTurbines = None
+
+    def __init__(self, windTurbines):
+        self.dict = {}
+        self.windTurbines = windTurbines
+        DataDumper.__init__(self, data_dumper_function=self.get_all_sensor_values)
+
+    def add_sensor(self, name, getter, setter=None):
+        if name in self.dict:
+            raise ValueError(f"'{name}' is already a sensor name. Please use another name")
+        if ' ' in name:
+            raise ValueError(f"Space not allowed in sensor name ('{name}')")
+        self.dict[name] = (getter, setter)
+
+    def __getattr__(self, name):
+        return self.dict[name][0](self.windTurbines)
+
+    def __setattr__(self, name, value):
+        if name in ['dict', 'windTurbines', 'data_dumper_function',
+                    'time_step_interval', 'coords', 'data', 'time', 'time_step']:
+            return object.__setattr__(self, name, value)
+        setter = self.dict[name][1]
+        if setter is None:
+            raise Exception(f"The '{name}' sensor has no setter")
+        setter(self.windTurbines, value)
+
+    def __call__(self, flowSimulation):
+        if self.coords == {}:
+            def get_names(name, n):
+                if n == 1:
+                    return [name]
+                else:
+                    return [f'{name}_{i}' for i in range(n)]
+            names = [n for name, (g, _) in self.dict.items()
+                     for n in get_names(name, np.array(g(self.windTurbines))[..., na].shape[1])]
+            self.coords = {'wt': np.arange(self.windTurbines.N), 'sensor': names}
+        DataDumper.__call__(self, flowSimulation)
+
+    def get_all_sensor_values(self, flowSimulation):
+        return np.array([v for g, _ in self.dict.values() for v in np.atleast_2d(g(self.windTurbines).T)]).T
 
 
 class WindTurbines(ABC):
@@ -13,7 +58,8 @@ class WindTurbines(ABC):
         self.positions_east_north = np.array([x, y, z], dtype=float)
         self.idx = np.arange(self.N)
         self._names = names
-        self.step_handlers = []
+        self.sensors = Sensors(self)
+        self.step_handlers = [self.sensors]
 
     def initialize(self, flowSimulation):
         self.flowSimulation = flowSimulation
@@ -77,3 +123,23 @@ class WindTurbines(ABC):
     @abstractmethod
     def yaw_tilt(self):
         ""
+
+    def add_sensor(self, name, getter, setter=None):
+        """add a wind turbine sensor
+
+        Sensor values available using: windTurbines.sensors.<name>
+
+        Parameters
+        ----------
+        name : str
+            Name of sensor. Cannot contain spaces
+        getter : function
+            function, f(wt) -> sensor_value
+        setter : function, optional
+            function, f(wt, value) -> None,
+
+        Examples
+        --------
+        windTurbines.add_sensor('power', lambda wt: wt.power())
+        """
+        self.sensors.add_sensor(name, getter, setter)

@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 # from dynamiks.utils import doc_utils # use cached animations in sphinx documentation
 
 # use from notebook
+# import os
 # os.environ['DYNAMIKS_VISUALIZE']=["visualize","animate","reanimate","short"][1]
 
 # from linux bash

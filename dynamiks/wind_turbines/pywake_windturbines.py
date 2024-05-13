@@ -26,6 +26,11 @@ class PyWakeWindTurbines(WindTurbines):
         self.types = np.zeros(len(x), dtype=int) + types
         self._yaw = np.zeros(len(x))
         self._tilt = np.zeros(len(x))
+        self.add_sensor('wind_speed', lambda wt: self.rotor_avg_windspeed(include_wakes=True)[0])
+        self.add_sensor('freestream_wind_speed', lambda wt: self.rotor_avg_windspeed(include_wakes=False)[0])
+        self.add_sensor('power', lambda wt: wt.power())
+        self.add_sensor('ct', lambda wt: wt.ct())
+        self.add_sensor('yaw', (lambda wt: wt.yaw), (lambda wt, value: wt.__class__.yaw.fset(wt, value)))
 
     @property
     def yaw(self):

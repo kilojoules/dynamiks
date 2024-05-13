@@ -5,9 +5,7 @@ from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
-from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.sites.turbulence_fields import MannTurbulenceField
-from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation
+from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation, npt
 from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, HAWC2WindTurbinesDummy
 
 import numpy as np
@@ -37,3 +35,20 @@ def test_dims(windTurbines):
             assert wts.rotor_avg_induction().shape == (N,)
             assert np.shape(wts.axisymetric_induction(r=np.linspace(0, 1, 5))) == (5, N)
         fs.step()
+
+
+def test_sensor_setter():
+    fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0])
+    wt = fs.windTurbines
+    wt.sensors.yaw = 30
+    npt.assert_array_equal(wt.sensors.yaw, (30, 30))
+    wt.sensors.yaw = 10, 20
+    npt.assert_array_equal(wt.sensors.yaw, (10, 20))
+    with pytest.raises(Exception, match="The 'wind_speed' sensor has no setter"):
+        wt.sensors.wind_speed = 10
+
+    with pytest.raises(ValueError, match="'yaw' is already a sensor name. Please use another name"):
+        wt.add_sensor('yaw', lambda wt: wt.yaw)
+
+    with pytest.raises(ValueError, match="Space not allowed in sensor name \('sensor with space'\)"):
+        wt.add_sensor('sensor with space', lambda wt: wt.yaw)
