@@ -47,7 +47,7 @@ class Sensors(DataDumper):
         DataDumper.__call__(self, flowSimulation)
 
     def get_all_sensor_values(self, flowSimulation):
-        return np.array([v for g, _ in self.dict.values() for v in np.atleast_2d(g(self.windTurbines).T)]).T
+        return np.array([v for g, _ in self.dict.values() for v in np.atleast_2d(np.transpose(g(self.windTurbines)))]).T
 
 
 class WindTurbines(ABC):

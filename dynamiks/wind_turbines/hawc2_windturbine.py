@@ -170,7 +170,7 @@ class HAWC2WindTurbines(WindTurbines):
         return np.array(self.h2[idx].get_induction_rotoravg())
 
     def yaw_tilt(self, idx=slice(None)):
-        return np.array(self.h2[idx].get_rotor_orientation())[:, :2].T
+        return np.array(self.h2[idx].get_rotor_orientation(deg=True))[:, :2].T
 
     def get_windspeed(self, x, y, z):
         wt_x, wt_y, wt_z = self.positions_east_north

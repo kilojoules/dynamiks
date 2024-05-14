@@ -172,7 +172,7 @@ def test_set_windfield_3wt():
         npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
                                       wt.get_windspeed(*xyz))
 
-    npt.assert_array_almost_equal(wt.yaw_tilt(),
+    npt.assert_array_almost_equal(np.deg2rad(wt.yaw_tilt()),
                                   [[-0.000480616303979246, -3.320634660331569e-05, -0.000480616303979246],
                                    [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
 
