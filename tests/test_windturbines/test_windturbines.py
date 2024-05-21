@@ -9,6 +9,7 @@ from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation, npt
 from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, HAWC2WindTurbinesDummy
 
 import numpy as np
+from py_wake.examples.data.dtu10mw._dtu10mw import DTU10MW
 
 
 fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
@@ -16,10 +17,8 @@ x, y = [50, 500, 1000], [100, 0, -100]
 
 
 @pytest.mark.parametrize('windTurbines', [
-    lambda: PyWakeWindTurbines(x=x, y=y,
-                               windTurbine=WindTurbines.from_WindTurbine_lst([
-                                   V80(),
-                                   GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)])),
+    lambda: PyWakeWindTurbines(x=x, y=y, windTurbine=[
+        V80(), GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]),
     lambda:HAWC2WindTurbines(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True),
     lambda: HAWC2WindTurbinesDummy(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)])
 def test_dims(windTurbines):
@@ -52,3 +51,9 @@ def test_sensor_setter():
 
     with pytest.raises(ValueError, match="Space not allowed in sensor name \('sensor with space'\)"):
         wt.add_sensor('sensor with space', lambda wt: wt.yaw)
+
+
+def test_plot():
+
+    wts = PyWakeWindTurbines(x=[0, 400, 800], y=[0, 0, 0], windTurbine=[V80(), DTU10MW()], types=[1, 0, 1])
+    fs = DefaultDWMFlowSimulation(windTurbines=wts)

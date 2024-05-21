@@ -45,7 +45,7 @@ def test_2d_views():
         view_lst = [XYView(z=70, x=x_lst, y=y_lst),
                     XZView(y=0, x=x_lst, z=z_lst),
                     YZView(x=100, y=y_lst, z=z_lst),
-                    EastNorthView(z=70, east=x_lst, north=y_lst)]
+                    EastNorthView(z=70, x=x_lst, y=y_lst)]
         fs = DefaultDWMFlowSimulation(x=[200, 0], y=[0, 100], wind_direction=wd, site='uniform')
         fs.run(10)
 
@@ -111,7 +111,7 @@ def test_views_coords():
         view_lst = [XYView(z=70, x=x_lst, y=y_lst),
                     XZView(y=0, x=x_lst, z=z_lst),
                     YZView(x=100, y=y_lst, z=z_lst),
-                    EastNorthView(z=70, east=x_lst, north=y_lst)]
+                    EastNorthView(z=70, x=x_lst, y=y_lst)]
         fs = DefaultDWMFlowSimulation(x=[200, 0], y=[0, 100], wind_direction=wd, site='uniform')
         fs.run(10)
 

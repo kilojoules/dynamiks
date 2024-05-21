@@ -212,8 +212,8 @@ class EastNorthView(View2D):
     plane = 'xy'
     view_plane = 'en'
 
-    def __init__(self, z, east=None, north=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
-        View2D.__init__(self, east, north, z, adaptive, ax, east_lim, north_lim)
+    def __init__(self, z, x=None, y=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
+        View2D.__init__(self, x, y, z, adaptive, ax, east_lim, north_lim)
 
     def XY(self, wind_direction, center_offset):
         X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])

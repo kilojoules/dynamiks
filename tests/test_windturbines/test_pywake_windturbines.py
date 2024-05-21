@@ -60,8 +60,7 @@ def get_var(self, name):
 
 
 def test_parallel_windturbines():
-    wt_lst = WindTurbines.from_WindTurbine_lst([V80(), GenericWindTurbine(name='G100', diameter=100,
-                                                                          hub_height=80, power_norm=2300)])
+    wt_lst = [V80(), GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]
     with ParallelPyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
                                     windTurbine=wt_lst, types=[0, 1, 0]) as wt:
         npt.assert_array_equal(wt.rotor_positions_east_north, [[50, 500, 1000],

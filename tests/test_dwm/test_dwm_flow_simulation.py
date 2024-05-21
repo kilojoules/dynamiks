@@ -127,9 +127,8 @@ def test_wind_direction(wd, ref_xy):
 
 @pytest.mark.parametrize('windTurbines', [
     lambda: PyWakeWindTurbines(x=[0, 0, 0], y=[0, 500, 1000],
-                               windTurbine=WindTurbines.from_WindTurbine_lst([
-                                   V80(),
-                                   GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)])),
+                               windTurbine=[V80(),
+                                            GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]),
     lambda: HAWC2WindTurbinesDummy(x=[0, 0, 0], y=[0, 500, 1000], htc_filename_lst=[''], types=[0], suppress_output=True)])
 def test_combinations(windTurbines):
     fs = DefaultDWMFlowSimulation(windTurbines=windTurbines())
@@ -149,7 +148,7 @@ def test_changing_winddirection():
                                   step_handlers=[((50, 1), wd_changer), power_dumper])
     ref = [1341.0, 1341.0, 1341.0, 831.0, 522.0, 511.0, 592.0, 768.0, 1169.0, 1329.0, 1341.0]
     if 0:
-        fs.visualize(100, view=EastNorthView(z=70, east=np.linspace(-800, 800), north=np.linspace(-800, 800)))
+        fs.visualize(100, view=EastNorthView(z=70, x=np.linspace(-800, 800), y=np.linspace(-800, 800)))
     fs.run(110)
     da = power_dumper.to_xarray()
     if 0:

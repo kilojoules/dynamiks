@@ -14,6 +14,8 @@ import atexit
 
 class PyWakeWindTurbines(WindTurbines):
     def __init__(self, x, y, windTurbine, types=0, z=0, inductionModel=None):
+        if isinstance(windTurbine, (list, tuple)):
+            windTurbine = WindTurbinesPW.from_WindTurbine_lst(windTurbine)
 
         WindTurbines.__init__(self, windTurbine._names, x, y, z)
         assert isinstance(windTurbine, WindTurbinesPW)
