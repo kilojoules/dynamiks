@@ -6,24 +6,19 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView
-
+from dynamiks.views import GridSlice3D, YView, EastNorthView
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.utils.plotting import setup_plot
 import xarray as xr
-from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
 from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy
-from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindTurbinesParticles
+from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles
 from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.dwm.particle_motion_models import ParticleMotionModel, XSpeed
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow
-from dynamiks.visualizers.visualizer_utils import ParticleVisualizer
 
 
 def test_windspeed_and_production():

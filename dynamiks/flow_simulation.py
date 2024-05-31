@@ -39,7 +39,7 @@ class FlowSimulation(ABC):
         self.dt = float(dt)
         self.time = 0
         self.n_wt = self.windTurbines.N
-        self.wt_diameters = self.windTurbines.diameter()
+        # self.wt_diameters = self.windTurbines.diameter()
 
     @property
     def wind_direction(self):

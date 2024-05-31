@@ -49,7 +49,7 @@ class Points(View):
 
     @property
     def XYZ(self):
-        return self
+        return np.array([*self])
 
     def get_ax_init_kwargs(self):
         return dict(ax=self.ax, ylabel=self.plane[0], axis='auto')

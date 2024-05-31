@@ -15,6 +15,7 @@ from tests.test_windturbines.test_pywake_windturbines import get_process_id, get
 from wetb.hawc2.htc_file import HTCFile
 from wetb.hawc2.at_time_file import AtTimeFile
 import os
+from multiclass_interface import mpi_interface
 
 
 def test_gl2uvw():
@@ -207,3 +208,28 @@ def test_HAWC2WindTurbinesDummy():
 
     fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=windTurbines)
     fs.run(1)
+
+
+def test_hawc2_windturbine_distributed_mpi():
+    from h2lib_tests.test_files import tfp as h2lib_tfp
+    mpi_interface.COLLECTIVE_MPI = False
+    mpi_interface.mpi = True
+    mpi_interface.size = 2
+    wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
+                           types=[0], suppress_output=True)
+
+    wt.h2.step()
+
+    class DummyCoupling():
+        def step(self, fs):
+            pass
+
+    mpi_interface.rank = 1
+    wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
+                           types=[0], suppress_output=True)
+    wt.coupling = DummyCoupling()
+    wt.step(None)
+
+    mpi_interface.mpi = False
+    mpi_interface.rank = 0
+    mpi_interface.size = 1

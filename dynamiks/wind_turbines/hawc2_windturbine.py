@@ -6,8 +6,8 @@ from dynamiks.views import GridSlice3D
 import atexit
 import inspect
 from dynamiks.dwm.flow_simulation import DWMFlowSimulation
-from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.geometry import get_east_north_height
+from multiclass_interface import mpi_interface
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -21,40 +21,52 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 class HAWC2WindTurbines(WindTurbines):
     def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0)
+        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0, types)
         self.step_handlers.insert(0, self.step)
-        self.types = types = np.zeros(len(x), dtype=int) + types
-        self.N = N = len(x)
-        self.idx = np.arange(N)
         self.time = 0
 
         from h2lib._h2lib import MultiH2Lib
         from wetb.hawc2.htc_file import HTCFile
 
-        self.h2 = MultiH2Lib(N, suppress_output=suppress_output)
+        self.h2 = MultiH2Lib(self.N, suppress_output=suppress_output)
+        atexit.register(self.h2.close)
         self.dist_wt = self.h2
-        self.htc_lst, htc_path_lst, model_path_lst = [], [], []
-        for i, t in enumerate(types):
-            htc = HTCFile(htc_filename_lst[t])
-            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{i}', case_name.replace(" ", "_"))
+
+        def make_wt_htc(htc_base_file, wt_index):
+            htc = HTCFile(htc_base_file)
+            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{wt_index}',
+                         case_name.replace(" ", "_"))
             if 'output_at_time' in htc:
-                htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{i}'
+                htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'
             htc.save()
-            model_path_lst.append(htc.modelpath)
-            htc_path_lst.append(htc.filename)
-            self.htc_lst.append(htc)
+            return htc
+
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:
+            rank = mpi_interface.rank
+            if self.h2.use_rank[rank]:
+                htc = make_wt_htc(htc_filename_lst[types[rank]], rank)
+                model_path_lst = htc.modelpath
+                htc_path_lst = htc.filename
+                self.htc_lst = htc
+            else:
+                return
+        else:
+            self.htc_lst, htc_path_lst, model_path_lst = [], [], []
+            for i, t in enumerate(self.types):
+                htc = make_wt_htc(htc_filename_lst[t], i)
+                model_path_lst.append(htc.modelpath)
+                htc_path_lst.append(htc.filename)
+                self.htc_lst.append(htc)
 
         self.h2.read_input(htc_path_lst, model_path_lst)
-        self.sensor_id_lst = [[] for _ in range(N)]
+        self.sensor_id_lst = [[] for _ in range(self.N)]
 
         self.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
         self.add_sensor('aero_power', 'aero power')
         self.add_sensor('aero_thrust', 'aero thrust')
 
         self.h2.init()
-
         self.init_rotor_variables()
-        atexit.register(self.h2.close)
 
     def initialize(self, flowSimulation):
         WindTurbines.initialize(self, flowSimulation)
@@ -108,13 +120,15 @@ class HAWC2WindTurbines(WindTurbines):
         return -np.atleast_2d(self._rotor_position)[self.idx[idx], 2]
 
     def diameter(self, idx=slice(None)):
-        return np.array(self.h2[idx].get_diameter())
-        return np.atleast_1d(self._diameter)[self.idx[idx]]
+        return np.atleast_1d(self.h2.get_diameter())[idx]
 
     def step(self, flowSimulation):
         self.coupling.step(flowSimulation)
-        self.time = self.h2.run(flowSimulation.time)[0]
-        self._rotor_position = self.h2.get_rotor_position()
+        try:
+            self.time = np.atleast_1d(self.h2.run(flowSimulation.time))[0]
+            self._rotor_position = self.h2.get_rotor_position()
+        except ChildProcessError:
+            pass
 
     def __getitem__(self, idx):
         class WindTurbine():

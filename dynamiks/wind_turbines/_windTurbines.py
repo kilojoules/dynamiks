@@ -1,10 +1,9 @@
-import matplotlib.pyplot as plt
-from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from abc import ABC, abstractmethod
 import numpy as np
 from dynamiks.utils.geometry import get_xyz
 from dynamiks.utils.data_dumper import DataDumper
 from numpy import newaxis as na
+from multiclass_interface import mpi_interface
 
 
 class Sensors(DataDumper):
@@ -41,21 +40,34 @@ class Sensors(DataDumper):
                     return [name]
                 else:
                     return [f'{name}_{i}' for i in range(n)]
-            names = [n for name, (g, _) in self.dict.items()
-                     for n in get_names(name, np.array(g(self.windTurbines))[..., na].shape[1])]
+            if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+                names = [n for name, (g, _) in self.dict.items()
+                         for n in get_names(name, len(g(self.windTurbines)))]
+            else:
+                names = [n for name, (g, _) in self.dict.items()
+                         for n in get_names(name, np.array(g(self.windTurbines))[..., na].shape[1])]
             self.coords = {'wt': np.arange(self.windTurbines.N), 'sensor': names}
         DataDumper.__call__(self, flowSimulation)
 
     def get_all_sensor_values(self, flowSimulation):
-        return np.array([v for g, _ in self.dict.values() for v in np.atleast_2d(np.transpose(g(self.windTurbines)))]).T
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            res = [v for g, _ in self.dict.values() for v in g(self.windTurbines)]
+            res = mpi_interface.comm.gather(res, root=0)
+            if mpi_interface.rank == 0:
+                res = np.array(res[:self.windTurbines.N])
+            return res
+        else:
+            return np.array([v for g, _ in self.dict.values()
+                            for v in np.atleast_2d(np.transpose(g(self.windTurbines)))]).T
 
 
 class WindTurbines(ABC):
-    def __init__(self, names, x, y, z=0):
+    def __init__(self, names, x, y, z=0, types=0):
         assert len(x) == len(y)
         self.N = len(x)
         z = np.zeros_like(x) + z
         self.positions_east_north = np.array([x, y, z], dtype=float)
+        self.types = types = np.zeros(len(x), dtype=int) + types
         self.idx = np.arange(self.N)
         self._names = names
         self.sensors = Sensors(self)
