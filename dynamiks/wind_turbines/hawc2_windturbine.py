@@ -208,7 +208,10 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
         # blade positions relative to rotor center
         sec_rel_pos_xibs = sec_pos_xibs - rotor_pos_xi[:, :, na, na]
-
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            rotor_pos_xi += self.positions_east_north[:, [mpi_interface.rank]]
+        else:
+            rotor_pos_xi += self.positions_east_north
         return rotor_pos_xi, sec_rel_pos_xibs
 
     def get_aerosection_forces(self):
