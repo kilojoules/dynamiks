@@ -4,6 +4,7 @@ from dynamiks.utils.geometry import get_xyz
 from dynamiks.utils.data_dumper import DataDumper
 from numpy import newaxis as na
 from multiclass_interface import mpi_interface
+import abc
 
 
 class Sensors(DataDumper):
@@ -54,7 +55,7 @@ class Sensors(DataDumper):
             res = [v for g, _ in self.dict.values() for v in g(self.windTurbines)]
             res = mpi_interface.comm.gather(res, root=0)
             if mpi_interface.rank == 0:
-                res = np.array(res[:self.windTurbines.N])
+                res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor] for wt_sensors in res[:self.windTurbines.N]])
             return res
         else:
             return np.array([v for g, _ in self.dict.values()
@@ -155,3 +156,37 @@ class WindTurbines(ABC):
         windTurbines.add_sensor('power', lambda wt: wt.power())
         """
         self.sensors.add_sensor(name, getter, setter)
+
+
+class AeroSectionWindturbine(ABC):
+
+    @abstractmethod
+    def get_aerosection_positions(self):
+        """
+        Returns
+        -------
+        rotor_pos_x : array_like
+            xyz position of rotor in dynamikcs coordinates, shape=(3,)
+        sec_rel_pos_xsb : array_like
+            positions of aerodynamic sections relative to rotor position in dynamiks coordinates, shape=(3, nblades, nsections)
+
+        """
+
+    @abstractmethod
+    def get_aerosection_forces(self):
+        """
+        Returns
+        -------
+        f_xsb : array_like
+            xyz forces at aerodynamic sections in dynamics coordinates, shape=(3, nblades, nsections)
+        """
+
+    @abstractmethod
+    def set_aerosection_velocities(self, uvw_ubs):
+        """Set velocity at aerodynamic sections
+
+        Parameters
+        ----------
+        uvw_usb : array_like
+            uvw velocity at aerodynamic sections, shape=(3,nsections, nblades)
+        """

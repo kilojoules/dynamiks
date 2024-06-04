@@ -1,6 +1,6 @@
 import numpy as np
 import os
-from dynamiks.wind_turbines._windTurbines import WindTurbines
+from dynamiks.wind_turbines._windTurbines import WindTurbines, AeroSectionWindturbine
 from numpy import newaxis as na
 from dynamiks.views import GridSlice3D
 import atexit
@@ -19,8 +19,8 @@ def uvw_to_hawc2_gl(uvw, axis=0):
     return hawc2gl_to_uvw(uvw, axis)
 
 
-class HAWC2WindTurbines(WindTurbines):
-    def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True):
+class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
+    def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True, coupling=None):
         WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0, types)
         self.step_handlers.insert(0, self.step)
         self.time = 0
@@ -31,6 +31,7 @@ class HAWC2WindTurbines(WindTurbines):
         self.h2 = MultiH2Lib(self.N, suppress_output=suppress_output)
         atexit.register(self.h2.close)
         self.dist_wt = self.h2
+        self.coupling = coupling
 
         def make_wt_htc(htc_base_file, wt_index):
             htc = HTCFile(htc_base_file)
@@ -44,7 +45,7 @@ class HAWC2WindTurbines(WindTurbines):
         if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:
             rank = mpi_interface.rank
             if self.h2.use_rank[rank]:
-                htc = make_wt_htc(htc_filename_lst[types[rank]], rank)
+                htc = make_wt_htc(htc_filename_lst[self.types[rank]], rank)
                 model_path_lst = htc.modelpath
                 htc_path_lst = htc.filename
                 self.htc_lst = htc
@@ -61,7 +62,6 @@ class HAWC2WindTurbines(WindTurbines):
         self.h2.read_input(htc_path_lst, model_path_lst)
         self.sensor_id_lst = [[] for _ in range(self.N)]
 
-        self.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
         self.add_sensor('aero_power', 'aero power')
         self.add_sensor('aero_thrust', 'aero thrust')
 
@@ -70,8 +70,10 @@ class HAWC2WindTurbines(WindTurbines):
 
     def initialize(self, flowSimulation):
         WindTurbines.initialize(self, flowSimulation)
-        if isinstance(flowSimulation, DWMFlowSimulation):
-            self.coupling = FreeWindCoupling(flowSimulation, self)
+        if self.coupling is None and isinstance(flowSimulation, DWMFlowSimulation):
+            self.coupling = FreeWindCoupling()
+
+        self.coupling.initialize(flowSimulation, self)
 
     def init_rotor_variables(self):
         self._rotor_position = self.h2.get_rotor_position()
@@ -190,13 +192,57 @@ class HAWC2WindTurbines(WindTurbines):
         wt_x, wt_y, wt_z = self.positions_east_north
         return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
+    def get_aerosection_positions(self):
+        """
+        Returns
+        -------
+        rotor_pos_x : array_like
+            xyz position of rotor in dynamikcs coordinates, shape=(3, nwt)
+        sec_rel_pos_xsb : array_like
+            positions of aerodynamic sections relative to rotor position in dynamiks coordinates, shape=(3, nwt, nblades, nsections)
+
+        """
+
+        sec_pos_xibs = hawc2gl_to_uvw(self.h2.get_aerosections_position(), -1)
+        rotor_pos_xi = hawc2gl_to_uvw(self.h2.get_rotor_position(), -1)
+
+        # blade positions relative to rotor center
+        sec_rel_pos_xibs = sec_pos_xibs - rotor_pos_xi[:, :, na, na]
+
+        return rotor_pos_xi, sec_rel_pos_xibs
+
+    def get_aerosection_forces(self):
+        """
+        Returns
+        -------
+        f_xisb : array_like
+            xyz forces at aerodynamic sections in dynamics coordinates, shape=(3, nwt, nblades, nsections)
+        """
+        f_xibs = hawc2gl_to_uvw(self.h2.get_aerosections_forces(), -1)
+        return f_xibs
+
+    def set_aerosection_velocities(self, uvw_uibs):
+        """Set velocity at aerodynamic sections
+
+        Parameters
+        ----------
+        uvw_usb : array_like
+            uvw velocity at aerodynamic sections, shape=(3, nwt, nsections, nblades)
+        """
+        uvw_ibsu = np.moveaxis(uvw_uibs, [0], [-1])
+        arg = [np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu]
+        self.h2.set_aerosections_windspeed([np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu])
+
 
 class FreeWindCoupling():
-    def __init__(self, flowSimulation, windTurbine, windfield_update_interval=5):
-        self.windTurbine = windTurbine
+    def __init__(self, windfield_update_interval=5):
         self.windfield_update_interval = windfield_update_interval
+
+    def initialize(self, flowSimulation, windTurbine):
+        self.windTurbine = windTurbine
         self.flowSimulation = flowSimulation
         self.init_windfield(flowSimulation)
+        self.windTurbine.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
 
     def get_slice(self, ax, start, N):
         x0, dx = ax[0], ax[1] - ax[0]

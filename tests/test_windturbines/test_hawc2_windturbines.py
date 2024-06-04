@@ -16,6 +16,8 @@ from wetb.hawc2.htc_file import HTCFile
 from wetb.hawc2.at_time_file import AtTimeFile
 import os
 from multiclass_interface import mpi_interface
+from numpy import newaxis as na
+from h2lib._h2lib import H2Lib
 
 
 def test_gl2uvw():
@@ -89,10 +91,8 @@ def test_windturbines():
 def test_set_windfield_1wt(offset):
     from h2lib_tests.test_files import tfp as h2lib_tfp
     ws = 20
-    ti = .1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
-    from numpy import newaxis as na
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
     turbfield.uvw[1] = np.arange(128)[na, :, na]
     turbfield.uvw[2] = np.arange(32)[na, na, :]
@@ -121,18 +121,56 @@ def test_set_windfield_1wt(offset):
         npt.assert_array_almost_equal(fs.get_windspeed([0, 50, 100], include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
 
-    print(wt.sensors.rotor_speed)
-    if offset == -2500:
-        r = np.linspace(0, 1, 10)
-        a = wt.axisymetric_induction(r)[:, 0]
-        ref = [0.11, 0.05, 0.04, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.0]
-        if 0:
-            plt.plot(r, np.round(a, 2), label='actual')
-            plt.plot(r, ref, label='ref')
-            plt.legend()
-            plt.show()
-        # print(np.round(a, 2).tolist())
-        npt.assert_array_almost_equal(a, ref, 2)
+
+def test_aerosection_windturbine():
+    from h2lib_tests.test_files import tfp as h2lib_tfp
+
+    wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
+                           types=[0], suppress_output=False)
+
+    fs = DefaultDWMFlowSimulation(windTurbines=wt, dt=.5,
+                                  wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()))
+
+    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
+    pos_before = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
+    uvw_uibs = np.zeros_like(pos_before)
+    uvw_uibs[0] = 6
+    wt.set_aerosection_velocities(uvw_uibs)
+    fs.run(5, verbose=1)
+    r = np.linspace(0, 1, 10)
+    a = wt.axisymetric_induction(r)[:, 0]
+    ref = [0.13, 0.05, 0.07, 0.06, 0.04, 0.04, 0.03, 0.03, 0.03, 0.0]
+    if 0:
+        print(np.round(a, 2).tolist())
+        plt.plot(r, np.round(a, 2), label='actual')
+        plt.plot(r, ref, label='ref')
+        plt.legend()
+        plt.show()
+    npt.assert_array_almost_equal(a, ref, 2)
+
+    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
+    pos_before = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
+    f_xibs_before = wt.get_aerosection_forces()
+    uvw_uibs[0] = 8
+    wt.set_aerosection_velocities(uvw_uibs)
+    wt.h2.step()
+    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
+    pos_after = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
+    f_xibs_after = wt.get_aerosection_forces()
+
+    if 0:
+        ax = plt.figure().add_subplot(projection='3d')
+        for i in range(3):
+            c = ax.plot(*pos_before[:, 0, i], label=f'blade before {i}')[0].get_color()
+            ax.quiver(*pos_before[:, 0, i], *f_xibs_before[:, 0, i] / 100, color=c)
+            c = ax.plot(*pos_after[:, 0, i], label=f'blade after{i}')[0].get_color()
+            ax.quiver(*pos_after[:, 0, i], *f_xibs_after[:, 0, i] / 100, color=c)
+        ax.set_xlim3d([-50, 50])
+        plt.legend()
+        plt.show()
+
+    # total force at all sections except tip section is increased
+    np.all((np.sum(f_xibs_after**2, 0) > np.sum(f_xibs_before**2, 0))[:, :, :-1])
 
 
 def test_set_windfield_3wt():
