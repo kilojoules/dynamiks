@@ -38,6 +38,7 @@ dynamic = ["version"]
 [project.optional-dependencies]
 test  = ["h2lib","h2lib_tests", "nbconvert", "ipykernel"]
 hawc2 = ["h2lib", "wetb"]
+ellipsys = ["ellipsys_flow_simulation @ git+https://gitlab.windenergy.dtu.dk/DYNAMIKS/ellipsys.git"]
 mpi = ["mpi4py"]
 docs = ["sphinx", "python-docs-theme", "numpydoc", "nbsphinx", "sphinx_copybutton", "sphinx_sitemap", "sphinx_rtd_theme", "ipympl", "ipykernel"]
 
