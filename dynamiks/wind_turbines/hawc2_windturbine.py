@@ -20,8 +20,8 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 
 class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
-    def __init__(self, x, y, htc_filename_lst, types, case_name='', suppress_output=True, coupling=None):
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, 0, types)
+    def __init__(self, x, y, htc_filename_lst, types, case_name='', z=0, suppress_output=True, coupling=None):
+        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, z, types)
         self.step_handlers.insert(0, self.step)
         self.time = 0
 
@@ -44,6 +44,13 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
         if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:
             rank = mpi_interface.rank
+            if rank in np.unique(self.types, return_index=True)[1].tolist():
+                # first of each wt saves htc to create subfolders only from one mpi worker
+                make_wt_htc(htc_filename_lst[self.types[rank]], rank)
+            if mpi_interface.comm:  # pragma: no cover
+                # syncronize
+                mpi_interface.comm.bcast(0)
+
             if self.h2.use_rank[rank]:
                 htc = make_wt_htc(htc_filename_lst[self.types[rank]], rank)
                 model_path_lst = htc.modelpath
