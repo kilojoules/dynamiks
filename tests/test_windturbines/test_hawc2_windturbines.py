@@ -18,6 +18,7 @@ import os
 from multiclass_interface import mpi_interface
 from numpy import newaxis as na
 from h2lib._h2lib import H2Lib
+from dynamiks.views import XZView, XYView, EastNorthView, YZView
 
 
 def test_gl2uvw():
@@ -136,6 +137,24 @@ def test_aerosection_windturbine():
     uvw_uibs = np.zeros_like(pos_before)
     uvw_uibs[0] = 6
     wt.set_aerosection_velocities(uvw_uibs)
+
+    x, y, z = np.linspace(-200, 200), np.linspace(-200, 200), np.linspace(0, 200)
+    fs.wind_direction = 300
+    fs.windTurbines.yaw = 10
+    fs.windTurbines.tilt = 5
+
+    for view in [XYView(z=70, x=x, y=y, adaptive=False),
+                 EastNorthView(z=70, x=x, y=y, adaptive=False),
+                 XZView(y=0, x=x, z=z, adaptive=False),
+                 YZView(x=0, y=y, z=z, adaptive=False),
+                 # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
+                 ]:
+
+        fs.show(view=view, show=False)
+        view.ax.set_title(view.__class__.__name__)
+        if 0:
+            plt.show()
+
     fs.run(5, verbose=1)
     r = np.linspace(0, 1, 10)
     a = wt.axisymetric_induction(r)[:, 0]
@@ -198,6 +217,7 @@ def test_set_windfield_3wt():
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=.2, d_particle=2, n_particles=100,
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()),
                            particleMotionModel=ParticleMotionModel(temporal_filter=0.1))
+
     fs.windTurbines.coupling.windfield_update_interval = 0.4
     wt.add_sensor('rotor_speed', 'constraint bearing1 shaft_rot 2')
     wt.add_sensor('yaw', 'general variable 1 0', 1)

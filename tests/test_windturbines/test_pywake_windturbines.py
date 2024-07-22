@@ -4,7 +4,9 @@ from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from py_wake.wind_turbines._wind_turbines import WindTurbines
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
 import matplotlib.pyplot as plt
-from dynamiks.views import XYView
+
+from dynamiks import views
+from dynamiks.views import *
 import numpy as np
 
 
@@ -23,10 +25,27 @@ def test_windturbines():
     assert wt[1].diameter() == 100
     npt.assert_array_equal(wt.hub_height(), [70, 80, 70])
     assert wt[2].hub_height() == 70
-    DefaultDWMFlowSimulation(windTurbines=wt)
+    fs = DefaultDWMFlowSimulation(windTurbines=wt)
     r = np.array([0, .25, .5, .75, 1])
     assert wt.axisymetric_induction(r).shape == (5, 3)
     assert wt[0].axisymetric_induction(r).shape == (5, 1)
+
+    x, y, z = np.linspace(0, 1200), np.linspace(-200, 200), np.linspace(0, 200)
+    fs.wind_direction = 300
+    fs.windTurbines.yaw = 10
+    fs.windTurbines.tilt = 5
+
+    for view in [XYView(z=70, x=x, y=y, adaptive=False),
+                 EastNorthView(z=70, x=x, y=y, adaptive=False),
+                 XZView(y=0, x=x, z=z, adaptive=False),
+                 YZView(x=0, y=y, z=z, adaptive=False),
+                 # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
+                 ]:
+
+        fs.show(view=view, show=False)
+        view.ax.set_title(view.__class__.__name__)
+        if 0:
+            plt.show()
 
 
 def test_yaw_tilt():

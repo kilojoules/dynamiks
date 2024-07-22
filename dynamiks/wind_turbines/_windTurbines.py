@@ -55,7 +55,8 @@ class Sensors(DataDumper):
             res = [v for g, _ in self.dict.values() for v in g(self.windTurbines)]
             res = mpi_interface.comm.gather(res, root=0)
             if mpi_interface.rank == 0:
-                res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor] for wt_sensors in res[:self.windTurbines.N]])
+                res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor]
+                               for wt_sensors in res[:self.windTurbines.N]])
             return res
         else:
             return np.array([v for g, _ in self.dict.values()
@@ -156,6 +157,13 @@ class WindTurbines(ABC):
         windTurbines.add_sensor('power', lambda wt: wt.power())
         """
         self.sensors.add_sensor(name, getter, setter)
+
+    def get_plot_windturbines(self, view):
+        return lambda fs, self=self, view=view: self.plot_windTurbines(view)
+
+    @abstractmethod
+    def plot_windTurbines(self, view):
+        ""
 
 
 class AeroSectionWindturbine(ABC):

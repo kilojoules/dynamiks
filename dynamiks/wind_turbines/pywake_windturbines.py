@@ -10,6 +10,7 @@ from dynamiks.wind_turbines._windTurbines import WindTurbines
 from numpy import newaxis as na
 from multiclass_interface.multiprocess_interface import MultiProcessClassInterface
 import atexit
+from dynamiks.views import EastNorthView
 
 
 class PyWakeWindTurbines(WindTurbines):
@@ -108,6 +109,21 @@ class PyWakeWindTurbines(WindTurbines):
 
     def yaw_tilt(self, idx=slice(None)):
         return np.array([self.yaw[idx], self.tilt[idx]])
+
+    def plot_windTurbines(self, flowSimulation, view):
+        yaw, tilt = self.yaw_tilt()
+
+        if isinstance(view, EastNorthView):
+            x, y = self.positions_east_north[:2]
+            f, wd = WindTurbinesPW.plot_xy, flowSimulation.wind_direction
+        else:
+            xi, yi = ['xyz'.index(v) for v in view.plane]
+            x, y = self.positions_xyz[[xi, yi]]
+
+            f, wd = {'xy': (WindTurbinesPW.plot_xy, 270),
+                     'xz': (WindTurbinesPW.plot_yz, 180),
+                     'yz': (WindTurbinesPW.plot_yz, 270)}[view.plane]
+        f(self, x, y, types=self.types, wd=wd, yaw=yaw, tilt=tilt, ax=view.ax)
 
 
 class DummyWT():

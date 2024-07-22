@@ -104,13 +104,13 @@ class FlowSimulation(ABC):
                 raise ValueError(
                     f"Default FlowVisualizer does not support the view {view.__class__.__name__}. Please specify the desired FlowVisualizer")
 
-        if particleVisualizer is None and isinstance(view, View2D) and self.__class__.__name__=='DWMFlowSimulation':
+        if particleVisualizer is None and isinstance(view, View2D) and self.__class__.__name__ == 'DWMFlowSimulation':
             particleVisualizer = ParticleVisualizer()
 
         flowVisualizer.initialize(view)
 
         step_handlers = [ax_init, flowVisualizer,
-                         view.get_plot_windturbines()]
+                         view.get_plot_windTurbines()]
         if particleVisualizer:
             particleVisualizer.initialize(view)
             step_handlers.append(particleVisualizer)

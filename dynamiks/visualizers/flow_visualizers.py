@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from dynamiks.views import Points
 
+
 class Flow():
     def __init__(self, uvw='u', include_wakes=True):
         if len(uvw) == 1:
@@ -51,9 +52,8 @@ class Flow1DVisualizer(Flow2DVisualizer):
             self.view.ax.plot(flow, self.view.X)
         else:
             self.view.ax.plot(self.view.X, flow)
-            
+
+
 class MPIDummyFlowVisualizer(Flow2DVisualizer):
     def __call__(self, flowSimulation):
-        self.flow2d(flowSimulation, Points(x=[],y=[],z=[]))
-        
-
+        self.flow2d(flowSimulation, Points(x=[], y=[], z=[]))

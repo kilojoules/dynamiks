@@ -69,9 +69,9 @@ def test_flow_visualizer():
         y_flow1DVisualizer,
 
         ParticleVisualizer(True, velocity=True, view=en_view),
-        en_view.get_plot_windturbines(),
-        xz_view.get_plot_windturbines(),
-        yz_view.get_plot_windturbines(),
+        en_view.get_plot_windTurbines(),
+        xz_view.get_plot_windTurbines(),
+        yz_view.get_plot_windTurbines(),
         fig
     ]
 

@@ -28,6 +28,9 @@ class View():
     def ax(self, value):
         self._ax = value
 
+    def get_plot_windTurbines(self):
+        return lambda flowSimulation: None
+
 
 class Points(View):
     plane = 'i'
@@ -112,9 +115,6 @@ class Grid(View):
         self.x, self.y, self.z = axes_lst
         return slices
 
-    def get_plot_windturbines(self):
-        return lambda fs, self=self: self.plot_windturbines(fs)
-
 
 class GridSlice3D(Grid):
     def __init__(self, x_slice, y_slice, z_slice, axes):
@@ -148,6 +148,10 @@ class View2D(Grid):
         return dict(ax=self.ax, xlim=self.xlim, ylim=self.ylim,
                     xlabel=self.plane[0], ylabel=self.plane[1], axis='scaled')
 
+    def get_plot_windTurbines(self):
+        return lambda flowSimulation, view=self: flowSimulation.windTurbines.plot_windTurbines(
+            flowSimulation, view=view)
+
 
 class View1D(Grid):
     def __init__(self, x, y, z, adaptive, ax, xlim):
@@ -163,9 +167,6 @@ class View1D(Grid):
     @property
     def X(self):
         return getattr(self, self.plane)
-
-    def plot_windturbines(self, fs, ax=None):
-        ""
 
     def get_ax_init_kwargs(self):
         return dict(ax=self.ax, xlim=self.xlim, xlabel=self.plane[0], axis='auto')
@@ -201,12 +202,6 @@ class XYView(View2D):
     def __init__(self, z, x=None, y=None, adaptive=True, ax=None, xlim=None, ylim=None):
         View2D.__init__(self, x, y, z, adaptive, ax, xlim, ylim)
 
-    def plot_windturbines(self, fs):
-        wt = fs.windTurbines
-        x, y = wt.positions_xyz[:2]
-        yaw, tilt = wt.yaw_tilt()
-        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=270, ax=self.ax, yaw=yaw, tilt=tilt)
-
 
 class EastNorthView(View2D):
     plane = 'xy'
@@ -218,11 +213,6 @@ class EastNorthView(View2D):
     def XY(self, wind_direction, center_offset):
         X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])
         return get_east_north_height([X, Y, X * 0], wind_direction, center_offset)[:2]
-
-    def plot_windturbines(self, fs, ax=None):
-        wt = fs.windTurbines
-        x, y = wt.positions_east_north[:2]
-        WindTurbinesPW.plot_xy(wt, x, y, types=wt.types, wd=fs.wind_direction, ax=self.ax)
 
     def get_coords(self, flowSimulation):
         XY = self.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
@@ -238,11 +228,6 @@ class XZView(View2D):
     def __init__(self, y, x=None, z=None, adaptive=True, ax=None, xlim=None, zlim=None):
         View2D.__init__(self, x, y, z, adaptive, ax, xlim, zlim)
 
-    def plot_windturbines(self, fs):
-        wt = fs.windTurbines
-        x, z = wt.positions_xyz[[0, 2]]
-        WindTurbinesPW.plot_yz(wt, x, z, types=wt.types, wd=180, ax=self.ax)
-
 
 class YZView(View2D):
     plane = 'yz'
@@ -252,11 +237,6 @@ class YZView(View2D):
         self.x = x
 
         self.adaptive = adaptive
-
-    def plot_windturbines(self, fs):
-        wt = fs.windTurbines
-        y, z = wt.positions_xyz[[1, 2]]
-        WindTurbinesPW.plot_yz(wt, y, z, types=wt.types, wd=270, ax=self.ax)
 
 
 class XYZView(Grid):

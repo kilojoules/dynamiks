@@ -243,6 +243,23 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         arg = [np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu]
         self.h2.set_aerosections_windspeed([np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu])
 
+    def plot_windTurbines(self, flowSimulation, view):
+        xi, yi = ['xyz'.index(v) for v in view.plane]
+
+        rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
+        pos_xi = self.positions_xyz
+        tilt_i = np.deg2rad(self.yaw_tilt()[1])
+        # horizontal distance from tower bottom to rotor center
+        s = np.sqrt(np.sum((rotor_pos_xi[:2] - pos_xi[:2])**2, 0))
+        tower_top = np.array([pos_xi[0], pos_xi[1], rotor_pos_xi[2] - s * np.tan(tilt_i)])
+
+        for i in range(self.N):
+            for b in range(sec_rel_pos_xibs.shape[2]):
+                view.ax.plot(rotor_pos_xi[xi, i, na] + sec_rel_pos_xibs[xi, i, b],
+                             rotor_pos_xi[yi, i, na] + sec_rel_pos_xibs[yi, i, b], 'k')
+            view.ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
+                         [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
+
 
 class FreeWindCoupling():
     def __init__(self, windfield_update_interval=5):
