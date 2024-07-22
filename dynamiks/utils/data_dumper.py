@@ -20,9 +20,7 @@ class DataDumper():
         self.time_step += 1
 
     def to_xarray(self):
-        data = np.squeeze(self.data)
-        if np.shape(self.data)[0] == 1:
-            data = data[na]
+        data = np.array(self.data)
         dims = ['time'] + [k for k, v in self.coords.items() if not isinstance(v, tuple)]
         dims.extend([f'dim_{i}' for i in range(len(dims), len(data.shape))])
         return xr.DataArray(data, dims=dims, coords={'time': self.time, **self.coords})

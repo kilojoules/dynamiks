@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
-
+from dynamiks.views import Points
 
 class Flow():
     def __init__(self, uvw='u', include_wakes=True):
@@ -11,7 +11,7 @@ class Flow():
         self.include_wakes = include_wakes
 
     def __call__(self, flowSimulation, view):
-        flow = flowSimulation.get_windspeed(view, self.include_wakes)[self.comp]
+        flow = flowSimulation.get_windspeed(view, include_wakes=self.include_wakes)[self.comp]
         if isinstance(self.comp, int):
             return flow
         else:
@@ -51,3 +51,9 @@ class Flow1DVisualizer(Flow2DVisualizer):
             self.view.ax.plot(flow, self.view.X)
         else:
             self.view.ax.plot(self.view.X, flow)
+            
+class MPIDummyFlowVisualizer(Flow2DVisualizer):
+    def __call__(self, flowSimulation):
+        self.flow2d(flowSimulation, Points(x=[],y=[],z=[]))
+        
+

@@ -2,12 +2,13 @@ from numpy import newaxis as na
 from tqdm.auto import tqdm
 import matplotlib.pyplot as plt
 from dynamiks.views import XYView, Points, View, View2D, View1D
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer, MPIDummyFlowVisualizer
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
 import numpy as np
 import xarray as xr
 import time
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
+from multiclass_interface import mpi_interface
 from abc import ABC, abstractmethod
 
 """
@@ -82,12 +83,14 @@ class FlowSimulation(ABC):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))
 
     @abstractmethod
-    def get_windspeed(self, xyz, xarray=False):
+    def get_windspeed(self, xyz, include_wakes=True, time=None, xarray=False):
         """"""
 
     def _visualization_step_handlers(self, view,
                                      flowVisualizer,
                                      particleVisualizer):
+        if not mpi_interface.main:
+            return [MPIDummyFlowVisualizer()]
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
 
         ax_init = AxesInitializer(**view.get_ax_init_kwargs())
@@ -101,7 +104,7 @@ class FlowSimulation(ABC):
                 raise ValueError(
                     f"Default FlowVisualizer does not support the view {view.__class__.__name__}. Please specify the desired FlowVisualizer")
 
-        if particleVisualizer is None and isinstance(view, View2D):
+        if particleVisualizer is None and isinstance(view, View2D) and self.__class__.__name__=='DWMFlowSimulation':
             particleVisualizer = ParticleVisualizer()
 
         flowVisualizer.initialize(view)
