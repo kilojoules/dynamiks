@@ -8,7 +8,7 @@ stages:
 
 # ===== TEST Dynamiks ubuntu =====
 test_Dynamiks:  # name the job what we like
-  image: continuumio/anaconda3
+  image: continuumio/anaconda3:2024.02-1  # until h2lib supports py312
   stage:  # build, test, deploy defined by default [2]
     test
   script:
@@ -62,7 +62,7 @@ test_Dynamiks_windows:  # name the job what we like
     
 # ===== TEST Dynamiks on Windows with plots =====
 test_Dynamiks_notebooks:  # name the job what we like
-  image: continuumio/anaconda3
+  image: continuumio/anaconda3:2024.02-1 # until h2lib supports py312
   stage:  # build, test, deploy defined by default [2]
     test
   script:

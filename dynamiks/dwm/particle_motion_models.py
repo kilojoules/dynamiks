@@ -48,7 +48,7 @@ class FirstOrderLowPass():
     def __init__(self, cut_off_frequency, dt):
         if cut_off_frequency > .5 / dt:
             raise ValueError(f"""The cut-off frequency ({cut_off_frequency}Hz) is too high for the time step ({dt}s).
-Please reduce to at most {.5/dt}Hz or discard the temporal filter.""")
+Please reduce to at most {.5 / dt}Hz or discard the temporal filter.""")
         wc = cut_off_frequency * dt * 2 * np.pi
         # alpha for low pass filter with <wc> cut-off frequency, see https://dsp.stackexchange.com/a/40465
         self.alpha = np.cos(wc) - 1 + np.sqrt(np.cos(wc) ** 2 - 4 * np.cos(wc) + 3)

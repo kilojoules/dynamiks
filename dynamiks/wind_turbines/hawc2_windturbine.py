@@ -35,7 +35,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
         def make_wt_htc(htc_base_file, wt_index):
             htc = HTCFile(htc_base_file)
-            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename ))[0]}_wt{wt_index}',
+            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename))[0]}_wt{wt_index}',
                          case_name.replace(" ", "_"))
             if 'output_at_time' in htc:
                 htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'

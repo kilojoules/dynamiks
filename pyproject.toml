@@ -19,7 +19,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
-  "numpy",
+  "numpy<2",
   "py_wake@git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git",
   "xarray",
   "matplotlib",

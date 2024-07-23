@@ -1,5 +1,5 @@
 import numpy as np
-from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator,\
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleDeficitGenerator, \
     ParticleDeficitProfile
 from jDWM import BoundaryCondition
 from jDWM import EddyViscosityModel

@@ -1,6 +1,6 @@
 import warnings
 
-from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile,\
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile, \
     ParticleDeficitProfile
 import numpy as np
 from py_wake.utils.grid_interpolator import GridInterpolator
