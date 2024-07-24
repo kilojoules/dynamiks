@@ -173,7 +173,7 @@ def test_ParticleMotionModel_temporal_filter(cutoff_frq, sos_filter):
                                   dt=dt, d_particle=100,
                                   site='random')
 
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0])[:, 0],
                            coords={'uvw': ['u', 'v', 'w']})
     pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})

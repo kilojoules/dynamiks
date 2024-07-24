@@ -55,5 +55,5 @@ class Flow1DVisualizer(Flow2DVisualizer):
 
 
 class MPIDummyFlowVisualizer(Flow2DVisualizer):
-    def __call__(self, flowSimulation):
+    def __call__(self, flowSimulation):  # pragma: no cover
         self.flow2d(flowSimulation, Points(x=[], y=[], z=[]))

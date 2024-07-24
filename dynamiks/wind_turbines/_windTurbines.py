@@ -158,9 +158,6 @@ class WindTurbines(ABC):
         """
         self.sensors.add_sensor(name, getter, setter)
 
-    def get_plot_windturbines(self, view):
-        return lambda fs, self=self, view=view: self.plot_windTurbines(view)
-
     @abstractmethod
     def plot_windTurbines(self, view):
         ""
