@@ -1,7 +1,7 @@
 import pytest
 from tqdm import tqdm
 
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.sites._site import TurbulenceFieldSite

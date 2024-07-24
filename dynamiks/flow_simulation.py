@@ -105,7 +105,7 @@ class FlowSimulation(ABC):
                 raise ValueError(
                     f"Default FlowVisualizer does not support the view {view.__class__.__name__}. Please specify the desired FlowVisualizer")
 
-        from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+        from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
         if particleVisualizer is None and isinstance(view, View2D) and isinstance(self, DWMFlowSimulation):
             particleVisualizer = ParticleVisualizer()
 

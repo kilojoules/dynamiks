@@ -3,7 +3,7 @@ import numpy
 import dynamiks
 from py_wake.deficit_models.gaussian import NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite, UniformSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField

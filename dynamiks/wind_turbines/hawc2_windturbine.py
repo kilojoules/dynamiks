@@ -5,7 +5,7 @@ from numpy import newaxis as na
 from dynamiks.views import GridSlice3D
 import atexit
 import inspect
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.utils.geometry import get_east_north_height
 from multiclass_interface import mpi_interface
 

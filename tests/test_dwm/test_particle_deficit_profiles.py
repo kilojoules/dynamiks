@@ -1,6 +1,6 @@
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.visualizers.visualizer_utils import AxesInitializer, InteractiveFigure, ParticleVisualizer
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import RandomTurbulence

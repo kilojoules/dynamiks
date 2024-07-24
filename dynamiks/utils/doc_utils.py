@@ -1,6 +1,6 @@
 import os
 
-from dynamiks.dwm.flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 import matplotlib.pyplot as plt
 
 # In notebook
