@@ -1,4 +1,4 @@
-image: continuumio/anaconda3
+image: registry.windenergy.dtu.dk/dynamiks/dynamiks:debian
 
 stages:
   - test
@@ -8,13 +8,10 @@ stages:
 
 # ===== TEST Dynamiks ubuntu =====
 test_Dynamiks:  # name the job what we like
-  image: continuumio/anaconda3:2024.02-1  # until h2lib supports py312
   stage:  # build, test, deploy defined by default [2]
     test
   script:
-  - pip install "psutil~=5.0" --upgrade # >= 5.9 & <6
-  - pip install -e .[test]  --ignore-installed tbb
-  - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
+  - pip install -e .[test]
   - pytest tests
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
@@ -62,14 +59,11 @@ test_Dynamiks_windows:  # name the job what we like
     
 # ===== TEST Dynamiks on Windows with plots =====
 test_Dynamiks_notebooks:  # name the job what we like
-  image: continuumio/anaconda3:2024.02-1 # until h2lib supports py312
   stage:  # build, test, deploy defined by default [2]
     test
   script:
-  - pip install "psutil~=5.0" --upgrade # >= 5.9 & <6
-  - pip install -e .[test]  --ignore-installed tbb
-  - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
-  - pytest docs/test_notebooks.py
+  - pip install -e .[test]
+  - pytest docs/test_notebooks.py --durations=10
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
   rules:

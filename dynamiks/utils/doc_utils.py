@@ -37,10 +37,10 @@ def visualize(fs, *args, id=None, **kwargs):  # pragma: no cover
 
 
 def run(self, time_stop, verbose=False):  # pragma: no cover
-    # if os.environ.get('DYNAMIKS_VISUALIZE', 'visualize') == 'short':
-    #     self._run(self.time + 2 * self.dt, verbose=verbose)
-    # else:
-    self._run(time_stop, verbose=verbose)
+    if os.environ.get('DYNAMIKS_VISUALIZE', 'visualize') == 'short':
+        self._run(self.time + 2 * self.dt, verbose=verbose)
+    else:
+        self._run(time_stop, verbose=verbose)
 
 
 DWMFlowSimulation.visualize = visualize
