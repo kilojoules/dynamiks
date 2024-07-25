@@ -4,7 +4,6 @@ from dynamiks.utils.geometry import get_xyz
 from dynamiks.utils.data_dumper import DataDumper
 from numpy import newaxis as na
 from multiclass_interface import mpi_interface
-import abc
 
 
 class Sensors(DataDumper):

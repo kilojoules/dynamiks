@@ -10,6 +10,7 @@ import time
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
 from multiclass_interface import mpi_interface
 from abc import ABC, abstractmethod
+from multiclass_interface import mpi_interface
 
 
 """
@@ -57,7 +58,7 @@ class FlowSimulation(ABC):
 
     def run(self, time_stop, verbose=False):
         steps = int(np.ceil(np.round((time_stop - self.time) / self.dt, 6)))
-        for _ in tqdm(range(steps), disable=not verbose):
+        for _ in tqdm(range(steps), disable=not (verbose and mpi_interface.main)):
             self.step()
 
     def step(self):

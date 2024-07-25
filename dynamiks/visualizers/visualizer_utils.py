@@ -5,6 +5,7 @@ import os
 from tqdm.auto import tqdm
 from dynamiks.views import EastNorthView
 from dynamiks.utils.geometry import get_east_north_height
+from multiclass_interface import mpi_interface
 
 
 # [plt.plot([])[0].get_color() for _ in range(10)]
@@ -30,7 +31,7 @@ class AnimationFigure():
         self.clf = self.fig.clf
 
     def animate(self, flowSimulation, frames=100, dt=1, interval=10, repeat=False, verbose=True):
-        pbar = tqdm(total=frames, disable=not verbose)
+        pbar = tqdm(total=frames, disable=not (verbose and mpi_interface.main))
         time_start = flowSimulation.time
 
         def step(index):
