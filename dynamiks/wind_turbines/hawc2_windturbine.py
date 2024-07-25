@@ -39,6 +39,9 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                          case_name.replace(" ", "_"))
             if 'output_at_time' in htc:
                 htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'
+            if 'visualization' in htc.simulation:
+                f, ext = os.path.splitext(htc.simulation.visualization.values[0])
+                htc.simulation.visualization.values[0] = f'{f}_wt{wt_index}{ext}'
             htc.save()
             return htc
 

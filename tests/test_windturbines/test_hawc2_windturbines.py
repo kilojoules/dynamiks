@@ -39,7 +39,12 @@ def test_gl2uvw():
 
 def test_windturbine():
     from h2lib_tests.test_files import tfp as h2lib_tfp
-    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"]
+    from wetb.hawc2.htc_file import HTCFile
+    htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc")
+    htc.simulation.visualization = 'visu.hdf5', 0, 0.01
+    htc.save(h2lib_tfp + "DTU_10_MW/htc/tmp.htc")
+
+    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/tmp.htc"]
     wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_filename_lst, types=0, suppress_output=True)
     npt.assert_array_almost_equal(wt.rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
 
@@ -54,6 +59,9 @@ def test_windturbine():
     fs.step()
     npt.assert_array_almost_equal(wt.axisymetric_induction([0, .5, 1])[:, 0],
                                   [1.42546e-01, 3.66765e-02, 6.78727e-12], 4)
+    assert os.path.isfile(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
+    wt.h2.close()
+    os.remove(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
 
 
 def test_windturbines():
