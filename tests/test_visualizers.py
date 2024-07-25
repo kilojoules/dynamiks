@@ -121,7 +121,7 @@ def test_animation():
     for ext in ['.gif', '.avi']:
         f = Path(tfp + f'tmp{ext}')
         f.unlink(missing_ok=True)
-        fs.animate(fs.time + 3, filename=f, verbose=False)
+        fs.animate(fs.time + 12, dt=3, interval=1000, filename=f, verbose=False)
         assert f.exists()
 
     plt.close('all')

@@ -158,8 +158,18 @@ class FlowSimulation(ABC):
         if show:  # pragma: no cover
             plt.show()
 
-    def animate(self, time_stop, filename=None,
+    def animate(self, time_stop, filename=None, dt=None, interval=None,
                 view=None, flowVisualizer=None, particleVisualizer=None, verbose=True):
+        """
+        Parameters
+        ----------
+        dt : float or None, optional
+            Time step [s] between capturing frames from the simulation.
+            If None, default, the time step of the flow simulation is used
+        interval : float or None, optional
+            Time step [ms] between frames in animation. If None, default, interval is set to 1000*dt, i.e. real time.
+            Use shorter interval to speed up animation and longer interval to make slow motion
+        """
         view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
 
         with plt.ioff():
@@ -168,10 +178,12 @@ class FlowSimulation(ABC):
 
         step_handlers = self._visualization_step_handlers(view=view, flowVisualizer=flowVisualizer,
                                                           particleVisualizer=particleVisualizer)
-        time_steps = int(np.ceil((time_stop - self.time) / self.dt))
+        dt = dt or self.dt
+        time_steps = int(np.ceil((time_stop - self.time) / dt))
         self.step_handlers += step_handlers
         try:
-            fig.animation = fig.animate(self, frames=time_steps, interval=self.dt * 1000, repeat=False, verbose=verbose)
+            fig.animation = fig.animate(self, frames=time_steps, dt=dt, interval=interval or dt * 1000,
+                                        repeat=False, verbose=verbose)
             if filename:
                 fig.save(filename)
             else:  # pragma: no cover

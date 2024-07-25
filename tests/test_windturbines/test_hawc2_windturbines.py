@@ -19,6 +19,7 @@ from multiclass_interface import mpi_interface
 from numpy import newaxis as na
 from h2lib._h2lib import H2Lib
 from dynamiks.views import XZView, XYView, EastNorthView, YZView
+from pathlib import Path
 
 
 def test_gl2uvw():
@@ -42,6 +43,9 @@ def test_windturbine():
     from wetb.hawc2.htc_file import HTCFile
     htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc")
     htc.simulation.visualization = 'visu.hdf5', 0, 0.01
+    visualization_path = Path(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
+    visualization_path.unlink(missing_ok=True)
+
     htc.save(h2lib_tfp + "DTU_10_MW/htc/tmp.htc")
 
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/tmp.htc"]
@@ -59,9 +63,10 @@ def test_windturbine():
     fs.step()
     npt.assert_array_almost_equal(wt.axisymetric_induction([0, .5, 1])[:, 0],
                                   [1.42546e-01, 3.66765e-02, 6.78727e-12], 4)
-    assert os.path.isfile(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
+
+    assert visualization_path.exists()
     wt.h2.close()
-    os.remove(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
+    visualization_path.unlink(missing_ok=True)
 
 
 def test_windturbines():

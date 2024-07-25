@@ -29,16 +29,21 @@ class AnimationFigure():
         self.subplots = self.fig.subplots
         self.clf = self.fig.clf
 
-    def animate(self, flowSimulation, frames=100, interval=10, repeat=False, verbose=True):
+    def animate(self, flowSimulation, frames=100, dt=1, interval=10, repeat=False, verbose=True):
         pbar = tqdm(total=frames, disable=not verbose)
+        time_start = flowSimulation.time
 
         def step(index):
             if pbar.n <= index:
                 pbar.update()
-            flowSimulation.step()
+            if index == 0:
+                for step_handler in flowSimulation.step_handlers:
+                    step_handler(flowSimulation)
+            flowSimulation.run(time_start + dt * index)
 
         self.animation = FuncAnimation(self.fig, step, frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
+        self.interval = interval
         return self.animation
 
     def __call__(self, fs):
@@ -47,10 +52,10 @@ class AnimationFigure():
     def save(self, filename):
         ext = os.path.splitext(filename)[1].lower()
         if ext == '.gif':
-            writergif = PillowWriter()
+            writergif = PillowWriter(fps=1000 / self.interval)
             self.animation.save(filename, writer=writergif)
         else:
-            self.animation.save(filename, dpi=300)
+            self.animation.save(filename, fps=1000 / self.interval, dpi=300)
 
     def show(self):
         plt.show()  # pragma: no cover

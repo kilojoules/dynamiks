@@ -8,6 +8,7 @@ import os
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.views import GridSlice3D, Points, XYView
 from py_wake.utils.grid_interpolator import GridInterpolator
+from pathlib import Path
 
 
 def test_random_turbulence_field():
@@ -44,11 +45,10 @@ def test_turbulence_field_generate():
 
     npt.assert_array_almost_equal(tf(x=x, y=np.full_like(x, 5), z=np.full_like(x, 3.5), time=0),
                                   tf_ref.to_xarray().interp(x=x, y=5, z=3.5))
-
-    if os.path.isfile(tfp + 'tmp.nc'):
-        os.remove(tfp + 'tmp.nc')
-    tf.to_netcdf(folder=tfp, filename='tmp.nc')
-    tf_saved = MannTurbulenceField.from_netcdf(tfp + 'tmp.nc')
+    f = Path(tfp + 'tmp.nc')
+    f.unlink(missing_ok=True)
+    tf.to_netcdf(filename=f)
+    tf_saved = MannTurbulenceField.from_netcdf(f)
     assert tf.to_xarray().equals(tf_saved.to_xarray())
 
 
