@@ -37,9 +37,6 @@ class AnimationFigure():
         def step(index):
             if pbar.n <= index:
                 pbar.update()
-            if index == 0:
-                for step_handler in flowSimulation.step_handlers:
-                    step_handler(flowSimulation)
             flowSimulation.run(time_start + dt * index)
 
         self.animation = FuncAnimation(self.fig, step, frames=frames,

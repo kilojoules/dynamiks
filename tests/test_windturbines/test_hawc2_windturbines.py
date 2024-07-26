@@ -40,10 +40,9 @@ def test_gl2uvw():
 
 def test_windturbine():
     from h2lib_tests.test_files import tfp as h2lib_tfp
-    from wetb.hawc2.htc_file import HTCFile
     htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc")
     htc.simulation.visualization = 'visu.hdf5', 0, 0.01
-    visualization_path = Path(h2lib_tfp + "DTU_10_MW/visu_wt0.hdf5")
+    visualization_path = Path(h2lib_tfp + "DTU_10_MW/visualization/tmp_wt0.hdf5")
     visualization_path.unlink(missing_ok=True)
 
     htc.save(h2lib_tfp + "DTU_10_MW/htc/tmp.htc")

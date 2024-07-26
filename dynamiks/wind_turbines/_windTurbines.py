@@ -19,19 +19,38 @@ class Sensors(DataDumper):
             raise ValueError(f"'{name}' is already a sensor name. Please use another name")
         if ' ' in name:
             raise ValueError(f"Space not allowed in sensor name ('{name}')")
-        self.dict[name] = (getter, setter)
+        if mpi_interface.rank < self.windTurbines.N:
+            self.dict[name] = (getter, setter)
 
     def __getattr__(self, name):
-        return self.dict[name][0](self.windTurbines)
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            try:
+                f = self.dict[name][0]
+            except BaseException:
+                if mpi_interface.rank < self.windTurbines.N:
+                    raise
+
+                def f(_):
+                    return [None]
+
+            res = np.atleast_2d(f(self.windTurbines))
+            res = mpi_interface.comm.gather(res, root=0)
+            if mpi_interface.rank == 0:
+                res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor]
+                               for wt_sensors in res[:self.windTurbines.N]])
+            return res
+        else:
+            return self.dict[name][0](self.windTurbines)
 
     def __setattr__(self, name, value):
         if name in ['dict', 'windTurbines', 'data_dumper_function',
                     'time_step_interval', 'coords', 'data', 'time', 'time_step']:
             return object.__setattr__(self, name, value)
-        setter = self.dict[name][1]
-        if setter is None:
-            raise Exception(f"The '{name}' sensor has no setter")
-        setter(self.windTurbines, value)
+        if mpi_interface.rank < self.windTurbines.N:
+            setter = self.dict[name][1]
+            if setter is None:
+                raise Exception(f"The '{name}' sensor has no setter")
+            setter(self.windTurbines, value)
 
     def __call__(self, flowSimulation):
         if self.coords == {}:
@@ -54,7 +73,7 @@ class Sensors(DataDumper):
             res = [v for g, _ in self.dict.values() for v in g(self.windTurbines)]
             res = mpi_interface.comm.gather(res, root=0)
             if mpi_interface.rank == 0:
-                res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor]
+                res = np.array([[v for wt_sensor in wt_sensors for v in np.atleast_2d(wt_sensor)]
                                for wt_sensors in res[:self.windTurbines.N]])
             return res
         else:
