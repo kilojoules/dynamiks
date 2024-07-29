@@ -9,6 +9,7 @@ from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1D
 from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, ParticleVisualizer
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from pathlib import Path
 import matplotlib
@@ -38,7 +39,8 @@ def test_flow_visualizer():
     ax1, ax2, ax3, ax4, ax5 = fig.subplots(5)
 
     en_view = EastNorthView(z=70, ax=ax1)
-    xy_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='uv', include_wakes=True), view=en_view)
+    xy_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='uv', include_wakes=True), levels=np.linspace(0, 16, 22),
+                                           view=en_view)
 
     xz_view = XZView(y=0, ax=ax2)
     xz_flow2DVisualizer = Flow2DVisualizer(flow2d=Flow(uvw='u', include_wakes=True), view=xz_view)

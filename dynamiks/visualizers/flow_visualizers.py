@@ -20,25 +20,30 @@ class Flow():
 
 
 class Flow2DVisualizer():
-    def __init__(self, flow2d=Flow(), levels=50, color_bar=True, view=None):
+    def __init__(self, flow2d=Flow(), levels=55, color_bar=True, view=None):
         self.levels = levels
         self.color_bar = color_bar
         self.flow2d = flow2d
         if view:
             self.initialize(view)
+        self.value_lim = [1e100, -1e100]
 
     def initialize(self, view):
         self.view = view
 
     def __call__(self, flowSimulation):
         flow = self.flow2d(flowSimulation, self.view).T
+        if isinstance(self.levels, int):
+            self.value_lim = [np.floor(np.minimum(self.value_lim[0], flow.min())),
+                              np.ceil(np.maximum(self.value_lim[1], flow.max()))]
+            levels = np.linspace(*self.value_lim, self.levels)
+        else:
+            levels = self.levels
 
         X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
-        c = self.view.ax.contourf(X, Y, flow, levels=self.levels)
-        if self.color_bar:
-            axes = self.view.ax.axes.figure.get_axes()
-            colorbar_ax = ([a for a in axes if a.get_label() == '<colorbar>'] or [None])[0]
-            self.cb = plt.colorbar(c, cax=colorbar_ax)
+        c = self.view.ax.contourf(X, Y, flow, levels=levels)
+        if self.color_bar and not hasattr(self, 'cb'):
+            self.cb = plt.colorbar(c)
 
 
 class Flow1DVisualizer(Flow2DVisualizer):
