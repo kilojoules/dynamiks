@@ -27,29 +27,12 @@ class PyWakeWindTurbines(WindTurbines):
         self.inductionModel = inductionModel or InductionMatch()
         self.windTurbine = windTurbine
         self.types = np.zeros(len(x), dtype=int) + types
-        self._yaw = np.zeros(len(x))
-        self._tilt = np.zeros(len(x))
         self.add_sensor('wind_speed', lambda wt: self.rotor_avg_windspeed(include_wakes=True)[0])
         self.add_sensor('freestream_wind_speed', lambda wt: self.rotor_avg_windspeed(include_wakes=False)[0])
         self.add_sensor('power', lambda wt: wt.power())
         self.add_sensor('ct', lambda wt: wt.ct())
-        self.add_sensor('yaw', (lambda wt: wt.yaw), (lambda wt, value: wt.__class__.yaw.fset(wt, value)))
-
-    @property
-    def yaw(self):
-        return self._yaw
-
-    @yaw.setter
-    def yaw(self, yaw):
-        self._yaw[:] = yaw
-
-    @property
-    def tilt(self):
-        return self._tilt
-
-    @tilt.setter
-    def tilt(self, tilt):
-        self._tilt[:] = tilt
+        self.add_sensor('yaw')
+        self.add_sensor('tilt')
 
     def __getitem__(self, idx):
         class WindTurbine():
@@ -80,19 +63,23 @@ class PyWakeWindTurbines(WindTurbines):
     def hub_height(self, idx=slice(None)):
         return self.windTurbine.hub_height(self.types[idx])
 
-    def ct(self, ws=None, idx=slice(None)):
-        options = {'type': self.types[idx], 'yaw': self.yaw[idx], 'tilt': self.tilt[idx]}
+    def get_kwargs(self, idx=slice(None)):
+        options = {'type': self.types}
         r, o = self.windTurbine.powerCtFunction.required_inputs, self.windTurbine.powerCtFunction.optional_inputs
-        kwargs = {k: options[k] for k in set(r) | (set(o) & set(options))}
+        options.update({k: getattr(self.sensors, k) for k in r if k not in options})
+        options.update({k: getattr(self.sensors, k) for k in o if k in self.sensors.dict and k not in options})
+
+        return {k: options[k][idx] for k in set(r) | (set(o) & set(options))}
+
+    def ct(self, ws=None, idx=slice(None)):
+        kwargs = self.get_kwargs(idx)
 
         if ws is None:
             ws = self.rotor_avg_windspeed(include_wakes=True, idx=idx)[0]
         return self.windTurbine.ct(ws, **kwargs)
 
     def power(self, include_wakes=True, idx=slice(None)):
-        options = {'type': self.types[idx], 'yaw': self.yaw[idx], 'tilt': self.tilt[idx]}
-        r, o = self.windTurbine.powerCtFunction.required_inputs, self.windTurbine.powerCtFunction.optional_inputs
-        kwargs = {k: options[k] for k in set(r) | (set(o) & set(options))}
+        kwargs = self.get_kwargs(idx)
         return self.windTurbine.power(self.rotor_avg_windspeed(idx=idx, include_wakes=include_wakes)[0], **kwargs)
 
     def rotor_avg_induction(self, idx=slice(None)):
@@ -108,7 +95,7 @@ class PyWakeWindTurbines(WindTurbines):
         return a
 
     def yaw_tilt(self, idx=slice(None)):
-        return np.array([self.yaw[idx], self.tilt[idx]])
+        return np.array([self.sensors.yaw[idx], self.sensors.tilt[idx]])
 
     def plot_windTurbines(self, flowSimulation, view):
         yaw, tilt = self.yaw_tilt()

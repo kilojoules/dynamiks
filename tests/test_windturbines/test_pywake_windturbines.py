@@ -1,13 +1,16 @@
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
-from py_wake.wind_turbines._wind_turbines import WindTurbines
+from py_wake.wind_turbines._wind_turbines import WindTurbines, WindTurbine
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
 import matplotlib.pyplot as plt
 
 from dynamiks import views
 from dynamiks.views import *
 import numpy as np
+from py_wake.examples.data import hornsrev1
+from py_wake.wind_turbines.power_ct_functions import PowerCtXr
+import xarray as xr
 
 
 def test_windturbines():
@@ -51,8 +54,8 @@ def test_windturbines():
 def test_yaw_tilt():
     wt = PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
                             windTurbine=V80())
-    wt.yaw = [10, 20, 30]
-    wt.tilt = [1, 2, 3]
+    wt.sensors.yaw = [10, 20, 30]
+    wt.sensors.tilt = [1, 2, 3]
     npt.assert_array_equal(wt.yaw_tilt(), [[10., 20., 30.], [1., 2., 3.]])
     npt.assert_array_equal(wt[0].yaw_tilt(), [[10.], [1.]])
     npt.assert_array_equal(wt[1:].yaw_tilt(), [[20., 30.], [2., 3.]])
@@ -67,6 +70,38 @@ def test_yaw_tilt():
     assert da.shape == (5, 3, len(da.sensor))
     if 0:
         plt.show()
+
+
+def test_custom_input():
+    u_p, p_c, ct_c = hornsrev1.power_curve[:, 0], hornsrev1.power_curve[:, 1], hornsrev1.ct_curve[:, 1]
+
+    # Dummy derating
+    ds = xr.Dataset(
+        data_vars={'ct': (['ws', 'derate'], np.array([ct_c * 0, ct_c]).T),
+                   'power': (['ws', 'derate'], np.array([p_c * 0, p_c]).T)},
+        coords={'derate': [1, 0], 'ws': u_p, }).transpose('derate', 'ws')
+
+    pw_wt = WindTurbine(name='test', diameter=80, hub_height=70, powerCtFunction=PowerCtXr(ds, 'w'))
+    wt = PyWakeWindTurbines(x=[0, 500], y=[0, 0], windTurbine=pw_wt)
+    wt.add_sensor('derate', lambda self: self._derate, lambda self, value: setattr(self, '_derate', value))
+
+    wt.sensors.derate = [0, 0]
+    fs = DefaultDWMFlowSimulation(windTurbines=wt, site='uniform')
+
+    fs.run(100)
+    wt.sensors.derate = [.2, 0]
+    fs.run(300)
+    da = wt.sensors.to_xarray()
+    if 0:
+        da.sel(sensor='power', wt=0).plot()
+        da.sel(sensor='power', wt=1).plot()
+        plt.show()
+
+    m1 = (da.time > 100) & (da.time < 150)  # full wake, no derating
+    m2 = (da.time > 200) & (da.time < 250)  # full wake, wt0 derated 20%
+
+    # power of downstream wt increased by more than 10%
+    assert da.sel(sensor='power', wt=1)[m2].mean() > da.sel(sensor='power', wt=1)[m1].mean() * 1.1
 
 
 def get_process_id(self):

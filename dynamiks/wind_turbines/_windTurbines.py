@@ -14,12 +14,22 @@ class Sensors(DataDumper):
         self.windTurbines = windTurbines
         DataDumper.__init__(self, data_dumper_function=self.get_all_sensor_values)
 
-    def add_sensor(self, name, getter, setter=None):
+    def add_sensor(self, name, getter=None, setter=None):
         if name in self.dict:
             raise ValueError(f"'{name}' is already a sensor name. Please use another name")
         if ' ' in name:
             raise ValueError(f"Space not allowed in sensor name ('{name}')")
         if mpi_interface.rank < self.windTurbines.N:
+            if getter is None:
+                setattr(self.windTurbines, f'_{name}', np.zeros(self.windTurbines.N))
+
+                def getter(wt):
+                    return getattr(wt, f'_{name}')
+
+                if setter is None:
+                    def setter(wt, value):
+                        getter(wt)[:] = value
+
             self.dict[name] = (getter, setter)
 
     def __getattr__(self, name):
@@ -156,7 +166,7 @@ class WindTurbines(ABC):
     def yaw_tilt(self):
         ""
 
-    def add_sensor(self, name, getter, setter=None):
+    def add_sensor(self, name, getter=None, setter=None):
         """add a wind turbine sensor
 
         Sensor values available using: windTurbines.sensors.<name>

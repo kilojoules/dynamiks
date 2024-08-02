@@ -332,8 +332,8 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=deficit_generator,
                                   site='uniform')
-    fs.windTurbines.yaw = 20, -20
-    fs.windTurbines.tilt = 6, -6
+    fs.windTurbines.sensors.yaw = 20, -20
+    fs.windTurbines.sensors.tilt = 6, -6
     fs.run(T)
     x, y, z = fs.particle_position_xip
 
