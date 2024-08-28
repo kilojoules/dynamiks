@@ -2,14 +2,43 @@ import numpy as np
 import matplotlib.pyplot as plt
 from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from dynamiks.utils.geometry import get_east_north_height
+from dynamiks.visualizers.visualizer_utils import update_figure, AxesInitializer
+from dynamiks.visualizers import Flow2DVisualizer, Flow1DVisualizer, WindTurbineVisualizer
+from jDWM.BoundaryCondition import none
 
 
 class View():
-    def __init__(self, x, y, z, ax=None):
+    plane = ""
+
+    def __init__(self, x=None, y=None, z=None, ax=None, visualizers=None, **ax_init_kwargs):
         self.x = x
         self.y = y
         self.z = z
-        self._ax = ax
+
+        self.ax = ax
+        self.visualizers = visualizers
+        self.ax_init_kwargs = ax_init_kwargs
+        self.interactive = False
+        self.visualizers_initialized = False
+
+    def initialize_visualizers(self, flowSimulation):
+        self.ax = self.ax or plt.gca()
+        if isinstance(self, (XYView, EastNorthView, XView, YView)) and self.z is None:
+            self.z = flowSimulation.windTurbines.hub_height(flowSimulation.windTurbines.types).mean()
+        ax_init = AxesInitializer(**{'ax': self.ax, **self.get_ax_init_kwargs(), **self.ax_init_kwargs})
+        visualizers = self.visualizers or []
+
+        self.visualizers = [ax_init]
+
+        for visualizer in visualizers:
+            self.add_visualizer(visualizer)
+
+        def set_axis_lim(fs):
+            ax_init.ax.axis(ax_init.axis)
+            ax_init.set_lim()
+        self.add_visualizer(set_axis_lim)
+        self.visualizers_initialized = True
+        self.figure = self.ax.figure
 
     def __getitem__(self, s):
         return [self.x, self.y, self.z][s]
@@ -18,18 +47,21 @@ class View():
     def view_plane(self):
         return self.plane
 
-    @property
-    def ax(self):
-        if self._ax is None:
-            self._ax = plt.figure().gca()
-        return self._ax
+    def get_ax_init_kwargs(self,):
+        return {}
 
-    @ax.setter
-    def ax(self, value):
-        self._ax = value
+    def __call__(self, flowSimulation):
+        if not self.visualizers_initialized:
+            self.initialize_visualizers(flowSimulation)
+        for visualizer in self.visualizers:
+            visualizer(flowSimulation)
+        if self.interactive:
+            update_figure(self.ax.figure)
 
-    def get_plot_windTurbines(self):
-        return lambda flowSimulation: None
+    def add_visualizer(self, visualizer):
+        if hasattr(visualizer, 'initialize'):
+            visualizer.initialize(self.ax, self)
+        self.visualizers.append(visualizer)
 
 
 class Points(View):
@@ -46,26 +78,19 @@ class Points(View):
     def __getitem__(self, s):
         return np.array([self.x, self.y, self.z])[s]
 
-    # @property
-    # def shape(self):
-    #     return (len(self.x),)
-
     @property
     def XYZ(self):
         return np.array([*self])
 
-    def get_ax_init_kwargs(self):
-        return dict(ax=self.ax, ylabel=self.plane[0], axis='auto')
-
 
 class Grid(View):
 
-    def __init__(self, x, y, z, adaptive, ax):
+    def __init__(self, x, y, z, adaptive, visualizers, ax, **ax_init_kwargs):
         if any([v is None for v in [x, y, z]]) and not adaptive:
             raise TypeError(
                 f"Grid undefined. Please specify the grid explicitly when instantiating {self.__class__.__name__} or set adaptive to True")
 
-        View.__init__(self, x, y, z, ax)
+        View.__init__(self, x, y, z, visualizers=visualizers, ax=ax, **ax_init_kwargs)
         self.desired_x = x
         self.desired_y = y
         self.desired_z = z
@@ -131,84 +156,94 @@ class GridSlice3D(Grid):
                 x0, dx = ax[0], ax[1] - ax[0]
                 assert np.allclose(np.diff(ax), dx), "axes must be equidistant"
                 return s * dx + x0
-        Grid.__init__(self, *[get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])], adaptive=True, ax=None)
+        Grid.__init__(self, *[get(a, s) for a, s in zip(axes, [x_slice, y_slice, z_slice])], adaptive=True,
+                      visualizers=None, ax=None)
 
 
 class View2D(Grid):
 
-    def __init__(self, x, y, z, adaptive, ax, xlim, ylim):
-        Grid.__init__(self, x, y, z, adaptive, ax)
-        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
-        self.ylim = ylim or (getattr(self, self.plane[1]) is not None and getattr(self, self.plane[1])[[0, -1]])
+    def __init__(self, x, y, z, adaptive, flowVisualizer, visualizers, ax, **ax_init_kwargs):
+        if flowVisualizer is None:
+            flowVisualizer = Flow2DVisualizer()
+        if flowVisualizer:
+            visualizers = (visualizers or []) + [flowVisualizer, WindTurbineVisualizer()]
+        xyz = dict(x=x, y=y, z=z)
+        ax_init_kwargs['xlim'] = (ax_init_kwargs.get('xlim', None) or
+                                  xyz[self.plane[0]] is not None and xyz[self.plane[0]][[0, -1]])
+        ax_init_kwargs['ylim'] = (ax_init_kwargs.get('ylim', None,) or
+                                  xyz[self.plane[1]] is not None and xyz[self.plane[1]][[0, -1]])
+        Grid.__init__(self, x, y, z, adaptive=adaptive, visualizers=visualizers, ax=ax, **ax_init_kwargs)
 
     def XY(self, *_):
         return np.meshgrid(*[getattr(self, n) for n in self.plane])
 
     def get_ax_init_kwargs(self):
-        return dict(ax=self.ax, xlim=self.xlim, ylim=self.ylim,
-                    xlabel=self.plane[0], ylabel=self.plane[1], axis='scaled')
-
-    def get_plot_windTurbines(self):
-        return lambda flowSimulation, view=self: flowSimulation.windTurbines.plot_windTurbines(
-            flowSimulation, view=view)
+        return dict(ax=self.ax, xlabel=f'{self.plane[0]} [m]', ylabel=f'{self.plane[1]} [m]', axis='scaled')
 
 
 class View1D(Grid):
-    def __init__(self, x, y, z, adaptive, ax, xlim):
+    def __init__(self, x, y, z, adaptive, flowVisualizer, visualizers, ax, **ax_init_kwargs):
         x = self.desired_x = [np.asarray(x), None][x is None]
         y = self.desired_y = [np.asarray(y), None][y is None]
         z = self.desired_z = [np.asarray(z), None][z is None]
-        Grid.__init__(self, x, y, z, adaptive=adaptive, ax=ax)
-        self.adaptive = adaptive
-
-        self.xlim = xlim or (getattr(self, self.plane[0]) is not None and getattr(self, self.plane[0])[[0, -1]])
-        self.ylim = None
+        if flowVisualizer is None:
+            flowVisualizer = Flow1DVisualizer()
+        if flowVisualizer:
+            visualizers = (visualizers or []) + [flowVisualizer]
+        xyz = dict(x=x, y=y, z=z)
+        ax_init_kwargs['xlim'] = (ax_init_kwargs.get('xlim', None) or
+                                  xyz[self.plane[0]] is not None and xyz[self.plane[0]][[0, -1]])
+        Grid.__init__(self, x, y, z, adaptive=adaptive, visualizers=visualizers, ax=ax, **ax_init_kwargs)
 
     @property
     def X(self):
         return getattr(self, self.plane)
 
     def get_ax_init_kwargs(self):
-        return dict(ax=self.ax, xlim=self.xlim, xlabel=self.plane[0], axis='auto')
+        return dict(ax=self.ax, xlabel=f'{self.plane[0]} [m]', axis='auto')
 
 
 class XView(View1D):
     plane = 'x'
 
-    def __init__(self, y, z, x=None, adaptive=True, ax=None, xlim=None):
-        View1D.__init__(self, x, y, z, adaptive, ax, xlim)
+    def __init__(self, y, z, x=None, adaptive=True, flowVisualizer=None, visualizers=None, ax=None, **ax_init_kwargs):
+        View1D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
 
 class YView(View1D):
     plane = 'y'
 
-    def __init__(self, x, z, y=None, adaptive=True, ax=None, ylim=None):
-        View1D.__init__(self, x, y, z, adaptive, ax, ylim)
+    def __init__(self, x, z, y=None, adaptive=True, flowVisualizer=None, visualizers=None, ax=None, **ax_init_kwargs):
+        View1D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
 
 class ZView(View1D):
     plane = 'z'
 
-    def __init__(self, x, y, z=None, adaptive=True, ax=None, zlim=None):
-        View1D.__init__(self, x, y, z, adaptive, ax, zlim)
-
-    def get_ax_init_kwargs(self):
-        return dict(ax=self.ax, ylim=self.xlim, ylabel=self.plane[0], axis='auto')
+    def __init__(self, x, y, z=None, adaptive=True, flowVisualizer=None, visualizers=None, ax=None, **ax_init_kwargs):
+        View1D.__init__(self, x, y, z, adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
 
 class XYView(View2D):
     plane = 'xy'
 
-    def __init__(self, z, x=None, y=None, adaptive=True, ax=None, xlim=None, ylim=None):
-        View2D.__init__(self, x, y, z, adaptive, ax, xlim, ylim)
+    def __init__(self, z, x=None, y=None, adaptive=True, flowVisualizer=None,
+                 visualizers=None, ax=None, **ax_init_kwargs):
+        View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
 
 class EastNorthView(View2D):
     plane = 'xy'
     view_plane = 'en'
 
-    def __init__(self, z, x=None, y=None, adaptive=True, ax=None, east_lim=None, north_lim=None):
-        View2D.__init__(self, x, y, z, adaptive, ax, east_lim, north_lim)
+    def __init__(self, z, x=None, y=None, adaptive=True, flowVisualizer=None,
+                 visualizers=None, ax=None, **ax_init_kwargs):
+        View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
     def XY(self, wind_direction, center_offset):
         X, Y = np.meshgrid(*[getattr(self, n) for n in self.plane])
@@ -219,21 +254,25 @@ class EastNorthView(View2D):
         return {**View2D.get_coords(self, flowSimulation), 'e': (('x', 'y'), XY[0].T), 'n': (('x', 'y'), XY[1].T)}
 
     def get_ax_init_kwargs(self):
-        return {**View2D.get_ax_init_kwargs(self), 'xlabel': 'east', 'ylabel': 'north'}
+        return {**View2D.get_ax_init_kwargs(self), 'xlabel': 'East [m]', 'ylabel': 'North [m]'}
 
 
 class XZView(View2D):
     plane = 'xz'
 
-    def __init__(self, y, x=None, z=None, adaptive=True, ax=None, xlim=None, zlim=None):
-        View2D.__init__(self, x, y, z, adaptive, ax, xlim, zlim)
+    def __init__(self, y, x=None, z=None, adaptive=True, flowVisualizer=None, visualizers=None,
+                 ax=None, **ax_init_kwargs):
+        View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
 
 
 class YZView(View2D):
     plane = 'yz'
 
-    def __init__(self, x, y=None, z=None, adaptive=True, ax=None, ylim=None, zlim=None):
-        View2D.__init__(self, x, y, z, adaptive, ax, ylim, zlim)
+    def __init__(self, x, y=None, z=None, adaptive=True, flowVisualizer=None, visualizers=None,
+                 ax=None, **ax_init_kwargs):
+        View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
+                        ax=ax, **ax_init_kwargs)
         self.x = x
 
         self.adaptive = adaptive
@@ -243,7 +282,34 @@ class XYZView(Grid):
     plane = 'xyz'
 
     def __init__(self, x, y, z, adaptive=True):
-        Grid.__init__(self, x, y, z, adaptive, ax=None)
+        Grid.__init__(self, x, y, z, adaptive, visualizers=None, ax=None)
 
-    def get_ax_init_kwargs(self):
-        return {'ax': self.ax}
+
+class MultiView(View):
+    def __init__(self, view_lst):
+        self.view_lst = view_lst
+        self.interactive = False
+        self._figures = none
+
+    @property
+    def figures(self):
+        return {view.ax.figure for view in self.view_lst}
+
+    def __call__(self, flowSimulation):
+        figures = set([])
+        for view in self.view_lst:
+            view(flowSimulation)
+            figures.add(view.ax.figure)
+        for fig in figures:
+            fig.tight_layout()
+            if self.interactive:
+                update_figure(fig)
+
+    @property
+    def figure(self):
+        assert len(self.figures) == 1, "Multiview has more than one figure"
+        return list(self.figures)[0]
+
+    def initialize_visualizers(self, flowSimulation):
+        for view in self.view_lst:
+            view.initialize_visualizers(flowSimulation)

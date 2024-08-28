@@ -3,8 +3,6 @@ import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 import os
 from tqdm.auto import tqdm
-from dynamiks.views import EastNorthView
-from dynamiks.utils.geometry import get_east_north_height
 from multiclass_interface import mpi_interface
 
 
@@ -37,7 +35,7 @@ class AnimationFigure():
         def step(index):
             if pbar.n <= index:
                 pbar.update()
-            flowSimulation.run(time_start + dt * index)
+            flowSimulation.run(time_start + dt * (index + 1))
 
         self.animation = FuncAnimation(self.fig, step, frames=frames,
                                        interval=interval, blit=False, repeat=repeat)
@@ -59,18 +57,6 @@ class AnimationFigure():
         plt.show()  # pragma: no cover
 
 
-class InteractiveFigure():
-    def __init__(self, fig=None, **fig_kw):
-        plt.ion()
-        self.fig = fig or plt.figure(**fig_kw)
-        self.gca = self.fig.gca
-        self.subplots = self.fig.subplots
-        self.clf = self.fig.clf
-
-    def __call__(self, flowSimulation):
-        update_figure(self.fig)
-
-
 def update_figure(fig):
     try:  # pragma: no cover
         from IPython import get_ipython
@@ -81,7 +67,7 @@ def update_figure(fig):
     except (ModuleNotFoundError, AttributeError, AssertionError):
         fig.canvas.draw()
         fig.canvas.flush_events()
-        plt.show()
+        plt.pause(0.01)
 
 
 class AxesInitializer():
@@ -89,8 +75,6 @@ class AxesInitializer():
         self.xlabel = xlabel
         self.ylabel = ylabel
         self.title = title
-        # if ax is None:
-        #     ax = plt.figure().gca()
         self.ax = ax
         self.xlim = xlim
         self.ylim = ylim
@@ -124,48 +108,3 @@ class AxesInitializer():
             self.ax.set_title(np.round(fs.time, 3))
         self.ax.axis(self.axis)
         self.set_lim()
-
-
-class ParticleVisualizer():
-    def __init__(self, deficit_profile=False, velocity=False, view=None):
-        self.deficit_profile = deficit_profile
-        self.velocity = velocity
-        if view:
-            self.initialize(view)
-
-    def initialize(self, view):
-        self.xy_index = ['xyz'.index(c) for c in view.plane]
-        self.view = view
-
-    def __call__(self, flowSimulation):
-
-        fs = flowSimulation
-
-        # index of first, x, and second, y, axis
-        ax = self.view.ax
-        for i in range(fs.n_wt):
-            c = color_lst[i % len(color_lst)]
-            xy = fs.particle_position_xip[self.xy_index, i]
-            if isinstance(self.view, EastNorthView):
-                xy = get_east_north_height([xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
-
-            x, y = xy[:, np.argsort(xy[0])]
-
-            style = ['.-', '.'][self.velocity]
-
-            ax.plot(x, y, style, color=c)
-
-            if self.deficit_profile:
-                for j, (x, y) in enumerate(xy.T):
-                    # TODO: 5x max(R)???
-                    assert self.view.plane == 'xy', f'requested plane {self.view.plane} and only xy is implemented'
-                    hcw = np.linspace(-5 * 40, 5 * 40)
-                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(x, hcw, 0)
-
-                    ax.plot(x + deficit * 10, y + hcw, color=c)
-
-            if self.velocity:
-                u, v = fs.particle_velocity_uip[self.xy_index, i]
-                if isinstance(self.view, EastNorthView):
-                    u, v = get_east_north_height([u, v, u * 0], fs.wind_direction, np.array([0, 0, 0]))[:2]
-                ax.quiver(*xy, u, v, color=c)

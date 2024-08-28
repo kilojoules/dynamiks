@@ -31,8 +31,8 @@ class PyWakeWindTurbines(WindTurbines):
         self.add_sensor('freestream_wind_speed', lambda wt: self.rotor_avg_windspeed(include_wakes=False)[0])
         self.add_sensor('power', lambda wt: wt.power())
         self.add_sensor('ct', lambda wt: wt.ct())
-        self.add_sensor('yaw')
-        self.add_sensor('tilt')
+        self.add_sensor('yaw', expose=True)
+        self.add_sensor('tilt', expose=True)
 
     def __getitem__(self, idx):
         class WindTurbine():
@@ -97,7 +97,7 @@ class PyWakeWindTurbines(WindTurbines):
     def yaw_tilt(self, idx=slice(None)):
         return np.array([self.sensors.yaw[idx], self.sensors.tilt[idx]])
 
-    def plot_windTurbines(self, flowSimulation, view):
+    def plot_windTurbines(self, flowSimulation, view, ax):
         yaw, tilt = self.yaw_tilt()
 
         if isinstance(view, EastNorthView):
@@ -110,7 +110,7 @@ class PyWakeWindTurbines(WindTurbines):
             f, wd = {'xy': (WindTurbinesPW.plot_xy, 270),
                      'xz': (WindTurbinesPW.plot_yz, 180),
                      'yz': (WindTurbinesPW.plot_yz, 270)}[view.plane]
-        f(self, x, y, types=self.types, wd=wd, yaw=yaw, tilt=tilt, ax=view.ax)
+        f(self, x, y, types=self.types, wd=wd, yaw=yaw, tilt=tilt, ax=ax)
 
 
 class DummyWT():

@@ -332,8 +332,8 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=deficit_generator,
                                   site='uniform')
-    fs.windTurbines.sensors.yaw = 20, -20
-    fs.windTurbines.sensors.tilt = 6, -6
+    fs.windTurbines.yaw = 20, -20
+    fs.windTurbines.tilt = 6, -6
     fs.run(T)
     x, y, z = fs.particle_position_xip
 
@@ -342,7 +342,7 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
         print(np.round(z[0], 2).tolist())
         for i, yaw in enumerate(fs.windTurbines.yaw):
             plt.plot(x[i], y[i], '.-', label=f'particles (x,y), yaw={yaw}')
-        for i, tilt in enumerate(fs.windTurbines.tilt):
+        for i, tilt in enumerate(fs.windTurbines.sensors.tilt):
             plt.plot(x[i], z[i], '.-', label=f'particles (x,z), tilt={tilt}')
         plt.legend()
         plt.show()

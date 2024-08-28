@@ -45,7 +45,7 @@ def test_windturbines():
                  # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
                  ]:
 
-        fs.show(view=view, show=False)
+        fs.show(view=view, block=False)
         view.ax.set_title(view.__class__.__name__)
         if 0:
             plt.show()
@@ -64,7 +64,7 @@ def test_yaw_tilt():
     npt.assert_array_equal(wt.power(False), V80().power([10, 10, 10], yaw=[10, 20, 30], tilt=[1, 2, 3]))
     fs = DefaultDWMFlowSimulation(windTurbines=wt, site='mann')
     #fs.show(view=XYView(x=np.linspace(-200, 1200, 50), y=np.linspace(-200, 200, 30), z=70))
-    fs.show(show=False)
+    fs.show(block=False)
     fs.run(5)
     da = wt.sensors.to_xarray()
     assert da.shape == (5, 3, len(da.sensor))

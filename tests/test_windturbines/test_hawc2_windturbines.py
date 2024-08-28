@@ -98,6 +98,7 @@ def test_windturbines():
     assert len(np.unique(dist_wt.get_process_id())) == 3
     assert isinstance(dist_wt[0].get_process_id()[0], int)
     npt.assert_array_equal(dist_wt.get_var('test'), ['hej0', 'hej1', 'hej2'])
+    wt.h2.close()
 
 
 @pytest.mark.parametrize('offset', [-500, -2500, -10000])
@@ -133,6 +134,7 @@ def test_set_windfield_1wt(offset):
                                       wt.h2.get_uvw([0, 0, -100])[0])
         npt.assert_array_almost_equal(fs.get_windspeed([0, 50, 100], include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
+    wt.h2.close()
 
 
 def test_aerosection_windturbine():
@@ -162,7 +164,7 @@ def test_aerosection_windturbine():
                  # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
                  ]:
 
-        fs.show(view=view, show=False)
+        fs.show(view=view, block=False)
         view.ax.set_title(view.__class__.__name__)
         if 0:
             plt.show()
@@ -202,6 +204,7 @@ def test_aerosection_windturbine():
 
     # total force at all sections except tip section is increased
     np.all((np.sum(f_xibs_after**2, 0) > np.sum(f_xibs_before**2, 0))[:, :, :-1])
+    wt.h2.close()
 
 
 def test_set_windfield_3wt():
@@ -260,6 +263,7 @@ def test_set_windfield_3wt():
         npt.assert_allclose(atf.wsp_gx(60, curved_length=True), gx)
         npt.assert_allclose(atf.wsp_gy(60, curved_length=True), gy)
         npt.assert_allclose(atf.wsp_gz(60, curved_length=True), gz)
+    wt.h2.close()
 
 
 def test_HAWC2WindTurbinesDummy():
@@ -278,6 +282,8 @@ def test_HAWC2WindTurbinesDummy():
 
     fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=windTurbines)
     fs.run(1)
+
+    windTurbines.h2.close()
 
 
 def test_hawc2_windturbine_distributed_mpi():
@@ -300,6 +306,7 @@ def test_hawc2_windturbine_distributed_mpi():
     wt.coupling = DummyCoupling()
     wt.step(None)
 
+    wt.h2.close()
     mpi_interface.mpi = False
     mpi_interface.rank = 0
     mpi_interface.size = 1

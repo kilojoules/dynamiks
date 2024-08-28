@@ -3,7 +3,7 @@ from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoSc
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, tfp
 from dynamiks.views import XYView, YView, GridSlice3D
 import numpy as np
-from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer
+from dynamiks.visualizers.visualizer_utils import AxesInitializer
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
 import pytest
 import matplotlib.pyplot as plt

@@ -90,6 +90,12 @@ class Sensors(DataDumper):
             return np.array([v for g, _ in self.dict.values()
                             for v in np.atleast_2d(np.transpose(g(self.windTurbines)))]).T
 
+    def to_xarray(self, dataset=False):
+        da = DataDumper.to_xarray(self)
+        if dataset:
+            return da.to_dataset('sensor')
+        return da
+
 
 class WindTurbines(ABC):
     def __init__(self, names, x, y, z=0, types=0):
@@ -166,7 +172,7 @@ class WindTurbines(ABC):
     def yaw_tilt(self):
         ""
 
-    def add_sensor(self, name, getter=None, setter=None):
+    def add_sensor(self, name, getter=None, setter=None, expose=False):
         """add a wind turbine sensor
 
         Sensor values available using: windTurbines.sensors.<name>
@@ -179,12 +185,16 @@ class WindTurbines(ABC):
             function, f(wt) -> sensor_value
         setter : function, optional
             function, f(wt, value) -> None,
-
+        expose : boolean, optional
+            if True, the getter/setter is exposed to the wind turbine enabling e.g. wt.yaw as a shorthand for wt.sensors.yaw
         Examples
         --------
         windTurbines.add_sensor('power', lambda wt: wt.power())
         """
         self.sensors.add_sensor(name, getter, setter)
+        if expose:
+            setattr(self.__class__, name, property(lambda self, name=name: self.sensors.dict[name][0](self),
+                                                   lambda self, value, name=name: self.sensors.dict[name][1](self, value)))
 
     @abstractmethod
     def plot_windTurbines(self, view):

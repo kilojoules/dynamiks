@@ -1,21 +1,13 @@
 from numpy import newaxis as na
-from tqdm.auto import tqdm
-import matplotlib.pyplot as plt
 from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
-
-from dynamiks.views import XYView, Points, View, View2D, View1D
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer
-from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
+from dynamiks.views import Points, View
 import numpy as np
 import xarray as xr
-import time
 from py_wake.utils.model_utils import check_model
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from py_wake.superposition_models import LinearSum
 from dynamiks.dwm.particles_model import WindTurbinesParticles
-from dynamiks.utils.geometry import get_east_north_height, get_xyz
 from dynamiks.flow_simulation import FlowSimulation
-from dynamiks.dwm import step_handlers
 
 """
 suffixes:

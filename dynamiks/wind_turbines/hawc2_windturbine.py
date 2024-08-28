@@ -243,7 +243,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         arg = [np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu]
         self.h2.set_aerosections_windspeed([np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu])
 
-    def plot_windTurbines(self, flowSimulation, view):
+    def plot_windTurbines(self, flowSimulation, view, ax):
         xi, yi = ['xyz'.index(v) for v in view.plane]
 
         rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
@@ -255,10 +255,10 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
         for i in range(self.N):
             for b in range(sec_rel_pos_xibs.shape[2]):
-                view.ax.plot(rotor_pos_xi[xi, i, na] + sec_rel_pos_xibs[xi, i, b],
-                             rotor_pos_xi[yi, i, na] + sec_rel_pos_xibs[yi, i, b], 'k')
-            view.ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
-                         [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
+                ax.plot(rotor_pos_xi[xi, i, na] + sec_rel_pos_xibs[xi, i, b],
+                        rotor_pos_xi[yi, i, na] + sec_rel_pos_xibs[yi, i, b], 'k')
+            ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
+                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
 
 
 class FreeWindCoupling():

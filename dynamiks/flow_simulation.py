@@ -1,16 +1,14 @@
-from numpy import newaxis as na
 from tqdm.auto import tqdm
 import matplotlib.pyplot as plt
-from dynamiks.views import XYView, View2D, View1D
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer, MPIDummyFlowVisualizer
-from dynamiks.visualizers.visualizer_utils import InteractiveFigure, AxesInitializer, AnimationFigure, ParticleVisualizer
+from dynamiks.views import XYView
+from dynamiks.visualizers.visualizer_utils import AnimationFigure
 import numpy as np
-import xarray as xr
 import time
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
-from multiclass_interface import mpi_interface
 from abc import ABC, abstractmethod
 from multiclass_interface import mpi_interface
+import warnings
+from dynamiks.utils import is_notebook
 
 
 """
@@ -81,86 +79,46 @@ class FlowSimulation(ABC):
                 else:
                     step_handler(self)
 
-    def add_step_handlers(self, step_handlers, t0, dt=None):
+    def add_step_handlers(self, step_handlers, t0=0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))
+        return self.step_handlers[-1]
 
     @abstractmethod
     def get_windspeed(self, xyz, include_wakes=True, time=None, xarray=False):
         """"""
 
-    def _visualization_step_handlers(self, view,
-                                     flowVisualizer,
-                                     particleVisualizer):
-        if not mpi_interface.main:  # pragma: no cover
-            return [MPIDummyFlowVisualizer()]
-        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
+    def _set_view_defaults(self, view, **kwargs):
+        if 'flowVisualizer' in kwargs:  # pragma: no cover
+            raise Exception(f"""show, visualize and animate with arguments view, flowVisualizer etc is deprecated.
+             Use show({view.__class__.__name__}(..., flow_visualizer={kwargs['flowVisualizer'].__class__.__name__}(...)) instead""")
+        if view is None:
+            view = XYView(z=None)
+        view.initialize_visualizers(self)
+        return view
 
-        ax_init = AxesInitializer(**view.get_ax_init_kwargs())
+    def show(self, view=None, block=True, **kwargs):
+        assert 'show' not in kwargs, "show argument deprecated. Use block instead"
+        view = self._set_view_defaults(view, **kwargs)
 
-        if flowVisualizer is None:
-            if isinstance(view, View1D):
-                flowVisualizer = Flow1DVisualizer()
-            elif isinstance(view, View2D):
-                flowVisualizer = Flow2DVisualizer()
-            else:
-                raise ValueError(
-                    f"Default FlowVisualizer does not support the view {view.__class__.__name__}. Please specify the desired FlowVisualizer")
+        view(self)
+        if not is_notebook():
+            plt.show(block=block)
 
-        from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
-        if particleVisualizer is None and isinstance(view, View2D) and isinstance(self, DWMFlowSimulation):
-            particleVisualizer = ParticleVisualizer()
-
-        flowVisualizer.initialize(view)
-
-        step_handlers = [ax_init, flowVisualizer,
-                         view.get_plot_windTurbines()]
-        if particleVisualizer:
-            particleVisualizer.initialize(view)
-            step_handlers.append(particleVisualizer)
-
-        def set_axis_lim(fs):
-            ax_init.ax.axis(ax_init.axis)
-            ax_init.set_lim()
-        step_handlers.append(set_axis_lim)
-
-        return step_handlers
-
-    def visualize(self, time_stop, dt=None, view=None,
-                  flowVisualizer=None,
-                  particleVisualizer=None,
-                  id=""):
+    def visualize(self, time_stop, view=None, dt=None, id="", **kwargs):
         assert isinstance(dt, (int, float, type(None))), f"dt must be int, float or None, but is {dt}"
-        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
+        view = self._set_view_defaults(view, **kwargs)
 
         with plt.ion():
-            if view and view.ax:
-                fig = InteractiveFigure(view.ax.figure)
+            view.interactive = True
 
-            step_handlers = self._visualization_step_handlers(view=view, flowVisualizer=flowVisualizer,
-                                                              particleVisualizer=particleVisualizer)
-            step_handlers.append(fig)
-            if dt is not None:
-                step_handlers = [((0, dt), step_handlers)]
-            self.step_handlers += step_handlers
+            sh = self.add_step_handlers(view, t0=0, dt=dt)
+
             try:
                 self.run(time_stop)
             finally:
-                for sh in step_handlers:
-                    self.step_handlers.remove(sh)
+                self.step_handlers.remove(sh)
 
-        return fig
-
-    def show(self, view=None, flowVisualizer=None, particleVisualizer=None, show=True):
-
-        step_handlers = self._visualization_step_handlers(view=view, flowVisualizer=flowVisualizer,
-                                                          particleVisualizer=particleVisualizer)
-        for step_handler in step_handlers:
-            step_handler(self)
-        if show:  # pragma: no cover
-            plt.show()
-
-    def animate(self, time_stop, filename=None, dt=None, interval=None,
-                view=None, flowVisualizer=None, particleVisualizer=None, verbose=True):
+    def animate(self, time_stop, view=None, filename=None, dt=None, interval=None, verbose=True, **kwargs):
         """
         Parameters
         ----------
@@ -171,17 +129,14 @@ class FlowSimulation(ABC):
             Time step [ms] between frames in animation. If None, default, interval is set to 1000*dt, i.e. real time.
             Use shorter interval to speed up animation and longer interval to make slow motion
         """
-        view = view or XYView(z=self.windTurbines.hub_height(self.windTurbines.types).mean())
+        view = self._set_view_defaults(view, **kwargs)
 
         with plt.ioff():
-            if view and view.ax:
-                fig = AnimationFigure(view.ax.figure)
+            fig = AnimationFigure(view.figure)
 
-        step_handlers = self._visualization_step_handlers(view=view, flowVisualizer=flowVisualizer,
-                                                          particleVisualizer=particleVisualizer)
         dt = dt or self.dt
         time_steps = int(np.ceil((time_stop - self.time) / dt))
-        self.step_handlers += step_handlers
+        self.step_handlers.append(view)
         try:
             fig.animation = fig.animate(self, frames=time_steps, dt=dt, interval=interval or dt * 1000,
                                         repeat=False, verbose=verbose)
@@ -195,6 +150,5 @@ class FlowSimulation(ABC):
                 except (ModuleNotFoundError, AttributeError, AssertionError):
                     fig.show()
         finally:
-            for sh in step_handlers:
-                self.step_handlers.remove(sh)
+            self.step_handlers.remove(view)
         return fig

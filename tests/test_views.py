@@ -1,9 +1,12 @@
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, tfp, npt
-from dynamiks.views import XYView, XZView, YZView, EastNorthView, Points, XView, YView, ZView, XYZView
+from dynamiks.views import XYView, XZView, YZView, EastNorthView, Points, XView, YView, ZView, XYZView, MultiView, View
 import matplotlib.pyplot as plt
 import numpy as np
 from io import BytesIO
 import pytest
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.visualizers._visualizers import Visualizer
+from pathlib import Path
 
 
 def test_Points():
@@ -12,11 +15,9 @@ def test_Points():
     view = Points(y=[0] * 10, z=[70] * 10, x=np.linspace(0, 200, 10))
     ref = [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]
 
-    with pytest.raises(ValueError, match='Default FlowVisualizer does not support the view Points. Please specify the desired FlowVisualizer'):
-        fs.show(view, show=False)
-
     # print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
     npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
+    fs.show(view, block=False)
 
 
 @pytest.mark.parametrize("view,ref", [
@@ -29,11 +30,18 @@ def test_1d_views(view, ref):
     fs = DefaultDWMFlowSimulation(x=[25], y=[0], site='uniform', d_particle=.2)
     fs.run(100)
 
-    fs.show(view, show=False)
+    fs.show(view, block=False)
     if 0:
         print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
         plt.show()
     npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
+
+
+def test_initialize_visualizers():
+    fs = DefaultDWMFlowSimulation(x=[25], y=[0])
+    fs.add_step_handlers(XYView(z=70))
+    fs.step()
+    # plt.show()
 
 
 def test_2d_views():
@@ -95,9 +103,6 @@ def test_3d_views():
     view = XYZView(x=np.linspace(0, 200, 10), y=[0, 50], z=[50, 70, 100])
     ref = [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]
 
-    with pytest.raises(ValueError, match='Default FlowVisualizer does not support the view XYZView. Please specify the desired FlowVisualizer'):
-        fs.show(view, show=False)
-
     npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u', y=0, z=70),
                                   ref, 2)
 
@@ -129,6 +134,34 @@ def test_views_coords():
     plt.close('all')
 
 
-# def test_points_shape():
-#     p = Points(x=[1, 2, 3], y=[0, 0, 0], z=[70, 70, 70])
-#     assert p.shape == (3,)
+def test_MultiView():
+
+    x, y = [0, 400], [0, 0]
+    fs = DefaultDWMFlowSimulation(x=x, y=y)
+    axes = plt.subplots(2, 2)[1].flatten()
+    view1 = XYView(z=None, x=np.linspace(-200, 1000, 10), y=np.linspace(-200, 200, 10), ax=axes[0])
+    view2 = XZView(y=0, x=np.linspace(-200, 1000, 10), z=np.linspace(0, 200, 10), ax=axes[1])
+    fs.run(100)
+
+    def my_draw(fs):
+        power = fs.windTurbines.sensors.to_xarray(True).power
+        for wt in power.wt.values:
+            power.sel(wt=wt).plot(label=f'wt{wt}', ax=axes[2])
+        axes[2].legend()
+
+    class MyDraw(Visualizer):
+        def __call__(self, fs):
+            ws = fs.windTurbines.sensors.to_xarray(True).wind_speed
+            for wt in ws.wt.values:
+                ws.sel(wt=wt).plot(label=f'wt{wt}', ax=self.ax)
+            self.ax.legend()
+
+    multiView = MultiView([view1, view2,
+                           View(visualizers=[my_draw], ax=axes[2]),
+                           View(visualizers=[MyDraw()], ax=axes[3])])
+    fs.show(view=multiView, block=False)
+    fs.visualize(103, view=multiView)
+    f = Path(tfp + f'tmp.gif')
+    f.unlink(missing_ok=True)
+    fs.animate(106, view=multiView, filename=f)
+    assert f.exists()

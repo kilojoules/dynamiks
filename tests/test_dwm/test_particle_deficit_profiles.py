@@ -1,5 +1,5 @@
 from dynamiks.utils.data_dumper import DataDumper
-from dynamiks.visualizers.visualizer_utils import AxesInitializer, InteractiveFigure, ParticleVisualizer
+from dynamiks.visualizers.visualizer_utils import AxesInitializer
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
@@ -10,17 +10,18 @@ import numpy as np
 from py_wake.deficit_models.fuga import FugaDeficit
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dynamiks.views import XYView, YView, Points
+from dynamiks.views import XYView, YView, Points, MultiView, View
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+from dynamiks.visualizers._visualizers import ParticleVisualizer
 
 
 def test_pywake_wrapper():
-    plot = 0
+
     ws = 10
     x, y = [0, 0, 0, 100], [0, 300, 200, 50]
     turbfield = RandomTurbulence(ti=0, ws=10)
@@ -29,39 +30,9 @@ def test_pywake_wrapper():
     wt = PyWakeWindTurbines(x, y, V80())
     deficit_model = FugaDeficit()
 
-    step_handlers = []
     ref = [0., 0., 0., 0., 0., 0.122, 0.415, 0.925, 1.656,
            2.105, 2.427, 2.439, 2.401, 2.354, 2.341, 2.334, 2.323, 2.334, 2.336, 2.325]
-    if plot:
-        px = 500
-        py = np.linspace(-200, 400, 1000)
-        pz = py * 0 + 70
-
-        ifig = InteractiveFigure(figsize=(10, 8))
-
-        ax1, ax2, ax3 = ifig.subplots(1, 3)
-
-        y_lst = np.arange(-200, 400, 10)
-
-        def draw(fs):
-            ax3.plot(tsd.time, tsd.data)
-            ax1.plot(y_lst * 0 + 500, y_lst, '--k')
-            ax1.plot(500, 0, '.k')
-            ax3.plot(np.arange(1, 97, 5), ref, 'xk')
-
-        view1 = XYView(y=None, z=None, ax=ax1, xlim=[-100, 800])
-        step_handlers = [
-            AxesInitializer(ax=ax1, xlim=[-100, 800], ylim=None),
-            AxesInitializer(ax=ax2, ylim=[5, 11]),
-            AxesInitializer(ax=ax3, ylim=[-.1, 3]),
-            Flow1DVisualizer(view=YView(x=500, z=70, y=y_lst, ax=ax2)),
-            ParticleVisualizer(True, view1),
-            draw,
-            ifig,
-        ]
-
     tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(Points(500, 0, 70))[0], coords={})
-    step_handlers.append(tsd)
 
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=1,
                            particleDeficitGenerator=PyWakeDeficitGenerator(deficitModel=deficit_model),
@@ -69,8 +40,31 @@ def test_pywake_wrapper():
                            n_particles=10,
                            addedTurbulenceModel=None,
                            particleMotionModel=ParticleMotionModel(temporal_filter=0.1),
-                           step_handlers=step_handlers
+                           step_handlers=[tsd]
                            )
+
+    if 0:
+        py = np.linspace(-200, 400, 1000)
+
+        ax1, ax2, ax3 = plt.subplots(1, 3, figsize=(12, 4))[1]
+
+        y_lst = np.arange(-200, 400, 10)
+
+        def draw1(fs):
+            ax1.plot(y_lst * 0 + 500, y_lst, '--k')
+            ax1.plot(500, 0, '.k')
+
+        def draw3(fs):
+            ax3.plot(tsd.time, tsd.data)
+            ax3.plot(np.arange(1, 97, 5), ref, 'xk')
+
+        view = MultiView([
+            XYView(x=np.linspace(-200, 800), y=np.linspace(-100, 400), z=None, ax=ax1,
+                   xlim=[-100, 800], visualizers=[ParticleVisualizer(True), draw1]),
+            YView(x=500, z=70, y=y_lst, ax=ax2, ylim=[5, 11]),
+            View(ax=ax3, visualizers=[draw3])
+        ])
+        fs.visualize(100, view=view, verbose=False)
 
     fs.run(100, verbose=False)
 
