@@ -7,6 +7,7 @@ import pytest
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 from dynamiks.visualizers._visualizers import Visualizer
 from pathlib import Path
+from dynamiks.utils.data_dumper import DataDumper
 
 
 def test_Points():
@@ -165,3 +166,10 @@ def test_MultiView():
     f.unlink(missing_ok=True)
     fs.animate(106, view=multiView, filename=f)
     assert f.exists()
+
+
+def test_data_dumper():
+    fs = DefaultDWMFlowSimulation()
+    fs.visualize(10, view=fs.windTurbines.sensors.get_view())
+    
+    

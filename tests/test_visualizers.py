@@ -89,7 +89,6 @@ def test_flowsimulation_show_visualize_animate():
 
     fs.run(10)
     debug = False
-
     for ext in ['.gif', '.avi']:
         f = Path(tfp + f'tmp{ext}')
         f.unlink(missing_ok=True)
@@ -103,10 +102,16 @@ def test_WindDirectionVisualizer():
     if matplotlib.get_backend() == 'agg':
         pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
-    fs = DefaultDWMFlowSimulation(x=x, y=y, wind_direction=0)
+    fs = DefaultDWMFlowSimulation(x=x, y=y, wind_direction=0, ws=1)
     debug = 0
-    wd_visualizer = WindDirectionVisualizer([0, 100], [0, 100], [70, 70], 10)
-    fs.show(XYView(70, visualizers=[wd_visualizer]), block=debug)
+    lims = {'xlim': [-400, 600], 'ylim': [-300, 300]}
 
-    wd_visualizer = WindDirectionVisualizer(0, 0, 70, 10)
-    fs.show(XYView(70, visualizers=[wd_visualizer]), block=debug)
+    axes = plt.subplots(3, 2)[1]
+    args = [0, 100, 350], [0, 100, 150], [70, 70, 70], 80
+    for wd, ax_row in zip([240, 270, 300], axes):
+        fs.wind_direction = wd
+
+        fs.show(MultiView([XYView(70, visualizers=[WindDirectionVisualizer(*args)], **lims, ax=ax_row[0]),
+                          EastNorthView(70, visualizers=[WindDirectionVisualizer(*args)], **lims, ax=ax_row[1])]), block=0)
+    if debug:
+        plt.show()

@@ -101,7 +101,7 @@ class FlowSimulation(ABC):
         view = self._set_view_defaults(view, **kwargs)
 
         view(self)
-        if not is_notebook():
+        if not is_notebook() and block:  # pragma: no cover
             plt.show(block=block)
 
     def visualize(self, time_stop, view=None, dt=None, id="", **kwargs):
