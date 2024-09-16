@@ -392,3 +392,15 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     def rotor_avg_induction(self, idx=slice(None)):
         from py_wake.deficit_models.utils import ct2a_madsen
         return ct2a_madsen(self.ct(idx=idx))
+
+    def get_aerosection_positions(self):
+        rotor_pos_xi = self.rotor_positions_xyz
+        rotor_pos_xi[0] -= 8
+
+        sec_rel_pos_xibs = np.zeros((3, self.N, 3, 2))
+
+        for b in range(3):
+            a = np.deg2rad(120 * b + 90)
+            sec_rel_pos_xibs[[1, 2], :, b, 1] = np.array([np.cos(a) * 90, np.sin(a) * 90])[:, na]
+        sec_rel_pos_xibs[0] = np.array([0, -8])[na, na]
+        return rotor_pos_xi, sec_rel_pos_xibs

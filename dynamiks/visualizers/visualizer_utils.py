@@ -71,17 +71,18 @@ def update_figure(fig):
 
 
 class AxesInitializer():
-    def __init__(self, ax, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto'):
+    def __init__(self, ax, xlabel=None, ylabel=None, title=None, xlim=None, ylim=None, axis='auto', clear=True):
         self.xlabel = xlabel
         self.ylabel = ylabel
         self.title = title
         self.ax = ax
         self.xlim = xlim
         self.ylim = ylim
-        self.set_lim()
+        self.clear = clear
         self.axis = axis
 
-    def set_lim(self):
+    def set_lim(self, fs):
+        self.ax.axis(self.axis)
         if self.xlim is not None and self.xlim is not False:
             self.ax.set_xlim(self.xlim)
         if self.ylim is not None and self.ylim is not False:
@@ -96,7 +97,8 @@ class AxesInitializer():
         #     # display.display(self.ax.figure)
         # except (ModuleNotFoundError, AttributeError, AssertionError):
         #     pass
-        self.ax.cla()
+        if self.clear:
+            self.ax.cla()
 
         if self.xlabel:
             self.ax.set_xlabel(self.xlabel)
@@ -106,5 +108,5 @@ class AxesInitializer():
             self.ax.set_title(self.title)
         else:
             self.ax.set_title(np.round(fs.time, 3))
-        self.ax.axis(self.axis)
-        self.set_lim()
+
+        self.set_lim(fs)

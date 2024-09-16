@@ -3,6 +3,9 @@ import numpy as np
 from dynamiks.visualizers.visualizer_utils import color_lst
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
 from itertools import product
+from scipy.interpolate._cubic import pchip_interpolate
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
+import matplotlib.pyplot as plt
 
 
 class Visualizer(ABC):
@@ -49,7 +52,10 @@ class WindDirectionVisualizer(Visualizer):
 
 
 class ParticleVisualizer(Visualizer):
-    def __init__(self, deficit_profile=False, velocity=False):
+    def __init__(self, deficit_profile=False, deficit_scale=10, deficit_extend=200, velocity=False, color=None):
+        self.color = color
+        self.deficit_scale = deficit_scale
+        self.deficit_extend = deficit_extend
         Visualizer.__init__(self)
         self.deficit_profile = deficit_profile
         self.velocity = velocity
@@ -61,33 +67,33 @@ class ParticleVisualizer(Visualizer):
         # index of first, x, and second, y, axis
         ax = self.ax
         for i in range(fs.n_wt):
-            c = color_lst[i % len(color_lst)]
-            xy = fs.particle_position_xip[self.xy_index, i]
+            c = self.color or color_lst[i % len(color_lst)]
 
-            xy = np.roll(xy, -fs.boundary_particle_index[i], 1)
+            p_use_idx = flowSimulation.get_active_particles_idx(i, x=flowSimulation.particle_position_xip[0, i])
+            xy = fs.particle_position_xip[:, i, p_use_idx][self.xy_index]
 
             if isinstance(self.view, EastNorthView):
                 xy = get_east_north_height(
                     [xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
 
-            x, y = xy  # [:, np.argsort(xy[0])]
+            x, y = xy
 
-            style = ['.-', '.'][self.velocity]
-
-            ax.plot(x, y, style, color=c)
+            ax.plot(x, y, '.', color=c, zorder=32)
+            if len(x) > 1:
+                x_ = np.linspace(x[0], x[-1], 10000)
+                ax.plot(x_, pchip_interpolate(x, y, x_), color=c, zorder=32)
 
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
                     # TODO: 5x max(R)???
                     assert self.view.plane == 'xy', f'requested plane {self.view.plane} and only xy is implemented'
-                    hcw = np.linspace(-5 * 40, 5 * 40)
-                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(
-                        x, hcw, 0)
+                    hcw = np.linspace(-self.deficit_extend, self.deficit_extend)
+                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(x, hcw, 0)
 
-                    ax.plot(x + deficit * 10, y + hcw, color=c)
+                    ax.plot(x + deficit * self.deficit_scale, y + hcw, color=c, zorder=32)
 
             if self.velocity:
-                u, v = fs.particle_velocity_uip[self.xy_index, i]
+                u, v = fs.particle_velocity_uip[:, i, p_use_idx][self.xy_index]
                 if isinstance(self.view, EastNorthView):
                     u, v = get_east_north_height(
                         [u, v, u * 0], fs.wind_direction, np.array([0, 0, 0]))[:2]

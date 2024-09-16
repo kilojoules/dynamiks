@@ -141,7 +141,7 @@ def test_aerosection_windturbine():
     from h2lib_tests.test_files import tfp as h2lib_tfp
 
     wt = HAWC2WindTurbines(x=[0], y=[50], htc_filename_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
-                           types=[0], suppress_output=False)
+                           types=[0], suppress_output=True)
 
     fs = DefaultDWMFlowSimulation(windTurbines=wt, dt=.5,
                                   wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()))

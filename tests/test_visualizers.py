@@ -110,8 +110,7 @@ def test_WindDirectionVisualizer():
     args = [0, 100, 350], [0, 100, 150], [70, 70, 70], 80
     for wd, ax_row in zip([240, 270, 300], axes):
         fs.wind_direction = wd
-
-        fs.show(MultiView([XYView(70, visualizers=[WindDirectionVisualizer(*args)], **lims, ax=ax_row[0]),
-                          EastNorthView(70, visualizers=[WindDirectionVisualizer(*args)], **lims, ax=ax_row[1])]), block=0)
+        fs.show(MultiView([XYView(70, visualizers=[WindDirectionVisualizer(*args), ParticleVisualizer()], **lims, ax=ax_row[0]),
+                          EastNorthView(70, visualizers=[WindDirectionVisualizer(*args), ParticleVisualizer()], **lims, ax=ax_row[1])]), block=0)
     if debug:
         plt.show()

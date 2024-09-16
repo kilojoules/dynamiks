@@ -17,6 +17,7 @@ class ParticleDeficitProfile(ABC):
         self._u_scale = u_scale
         self.ip = ip
         self.emitted = False
+        self.position = initial_position
 
     def emit(self, position):
         self.emitted = True
@@ -33,7 +34,7 @@ class ParticleDeficitProfile(ABC):
         shape = [np.shape(np.atleast_1d(v)) for v in [rel_y, rel_z]][isinstance(rel_y, (int, float))]
 
         if self.emitted:
-            rel_x = x - self.initial_position[0]
+            rel_x = self.position[0] - self.initial_position[0]
             return [(np.zeros(shape) + xyz) for xyz in [rel_x, rel_y, rel_z]]
         else:
             return [(np.zeros(shape) + xyz) for xyz in [0, rel_y, rel_z]]
@@ -48,8 +49,6 @@ class ParticleDeficitProfile(ABC):
         return self.get_profile_norm(x, rel_y, rel_z) * self.u_scale(rel_y, rel_z)
 
     def get_profile_norm_gradient(self, x, rel_y, rel_z):
-        if self.initial_position is None:
-            return np.zeros_like(rel_y)
         xyz = self.get_rel_xyz(x, rel_y, rel_z)
         return self._get_profile_norm_gradient(*xyz)
 

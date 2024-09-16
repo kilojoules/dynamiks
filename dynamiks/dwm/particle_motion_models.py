@@ -195,7 +195,10 @@ class ParticleMotionModel():
             if self.temporal_filter:
                 for i, p in zip(wt_idx, self.flowSimulation.boundary_particle_index[wt_idx]):
                     self.temporal_filter.reset((slice(None), i, p))
+            wt_idx, bpi = [0], [0]
         else:
+            bpi = self.flowSimulation.boundary_particle_index[wt_idx]
+
             if self.temporal_filter:
                 new_velocity_uip = self.temporal_filter(new_velocity_uip, velocity_uip)
             if self.x_speed in [XSpeed.Global, XSpeed.Rotor]:
@@ -203,6 +206,10 @@ class ParticleMotionModel():
 
         new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
         position = position_xip + new_velocity_uip * self.dt
+
+        # do not move boundary particles
+        position[:, wt_idx, bpi] = position_xip[:, wt_idx, bpi]
+
         return position, new_velocity_uip
 
 

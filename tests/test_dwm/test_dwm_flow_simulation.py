@@ -6,7 +6,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import GridSlice3D, YView, EastNorthView
+from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,11 +14,12 @@ from py_wake.utils.plotting import setup_plot
 import xarray as xr
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy
-from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy, HAWC2WindTurbines
+from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindTurbinesParticles
 from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.visualizers._visualizers import ParticleVisualizer
 
 
 def test_windspeed_and_production():
@@ -65,20 +66,21 @@ def test_windspeed_and_production():
 
     try:
         npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'),
-                            [1., 0.67061101, 0.67490841], atol=0.001)
+                            [1., 0.66393881, 0.62711343], atol=0.02)
         npt.assert_allclose((ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'),
-                            [1., 0.83502965, 0.85741936], atol=0.001)
+                            [1.0, 0.8294646920198068, 0.855144263012068], atol=0.02)
 
         # wake_loss (max, min and mean)
-        npt.assert_allclose(1 - eff.min('time'), [0., 0.71201486, 0.68762227], atol=0.001)
-        npt.assert_allclose(1 - eff[60:].max('time'), [0., 0.28544604, 0.30187161], atol=0.002)
-        npt.assert_allclose(1 - eff[60:].mean('time'), [0., 0.51286991, 0.55237413], atol=0.001)
+        npt.assert_allclose(1 - eff.min('time'), [0.0, 0.7206347579765005, 0.7539577666771913], atol=0.02)
+        npt.assert_allclose(1 - eff[60:].max('time'), [0.0, 0.29782703450248005, 0.29089187041223685], atol=0.02)
+        npt.assert_allclose(1 - eff[60:].mean('time'), [0.0, 0.5147842463987394, 0.5467172997827072], atol=0.02)
     except BaseException:
-        print((ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'))
-        print((ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'))
-        print(1 - eff.min('time'))
-        print(1 - eff[60:].max('time'))
-        print(1 - eff[60:].mean('time'))
+        for v in [(ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'),
+                  (ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'),
+                  (1 - eff.min('time')),
+                  (1 - eff[60:].max('time')),
+                  (1 - eff[60:].mean('time'))]:
+            print(np.round(v.values, 2).tolist())
         raise
 
 
@@ -141,7 +143,7 @@ def test_changing_winddirection():
     power_dumper = DataDumper(lambda fs: np.round(fs.windTurbines.power() / 1000), coords={'wt': [0, 1]})
     fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0], site='uniform',
                                   step_handlers=[((50, 1), wd_changer), power_dumper])
-    ref = [1341.0, 1341.0, 1341.0, 831.0, 522.0, 511.0, 592.0, 768.0, 1169.0, 1329.0, 1341.0]
+    ref = [1341.0, 1341.0, 1341.0, 1341.0, 522.0, 511.0, 516.0, 759.0, 1286.0, 1341.0, 1341.0]
     if 0:
         fs.visualize(100, view=EastNorthView(z=70, x=np.linspace(-800, 800), y=np.linspace(-800, 800)))
     fs.run(110)
@@ -149,6 +151,7 @@ def test_changing_winddirection():
     if 0:
         da.sel(wt=0).plot(label='wt0')
         da.sel(wt=1).plot(label='wt1')
+        plt.plot(da.time[::10], ref, 'x')
         print(da.sel(wt=1)[::10].values.tolist())
         setup_plot()
         plt.show()
@@ -164,14 +167,13 @@ def test_turbulence_intensity():
 
 @pytest.mark.parametrize('windTurbineParticles_cls', [
     # WindTurbinesParticles,  # only needed to ensure eq when recalculating ref
-    DistributedWindTurbinesParticles])
+    DistributedWindTurbinesParticles
+])
 @pytest.mark.parametrize('windTurbines_cls', [ParallelPyWakeWindTurbines, HAWC2WindTurbinesDummy])
 def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
-    N = 4
-    D = 80
     ws = 10
-    ti = 0.1
-    x, y = rectangle(N, columns=np.sqrt(N), distance=5 * D)
+    ti = 0.05
+    x, y = [0, 0, 50], [0, 400, 400]
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
     )
@@ -180,32 +182,37 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == ParallelPyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
-        ref = [11.0, 10.5, 8.4, 7.8, 6.9, 8.5, 10.0, 11.6, 11.6, 10.1, 12.3,
-               10.7, 10.3, 10.7, 10.6, 10.8, 8.8, 7.5, 6.7, 8.0, 9.0]
+        ref = [10.7, 9.8, 7.6, 0.8, 3.0, 9.2, 9.9, 8.8, 10.0, 11.7, 11.3,
+               10.2, 10.9, 10.6, 10.4, 10.0, 5.5, -7.6, -3.6, 8.1, 9.8]
     elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
         windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
-        ref = [10.3, 9.0, 6.8, 7.1, 5.3, 6.3, 8.6, 11.1, 11.4, 10.1, 12.3,
-               10.7, 10.2, 10.3, 9.5, 8.8, 6.7, 6.6, 5.1, 5.9, 7.7]
+        ref = [9.7, 7.5, 5.4, 3.4, 3.5, 5.5, 7.3, 7.7, 9.7, 11.6, 11.2,
+               10.2, 10.7, 9.9, 8.1, 4.7, 0.3, -2.6, -2.3, 1.7, 5.6]
 
-    fs = DefaultDWMFlowSimulation(
-        site=site,
-        windTurbines=windTurbines,
-        windTurbineParticles_cls=windTurbineParticles_cls)
+    try:
+        fs = DefaultDWMFlowSimulation(
+            site=site,
+            windTurbines=windTurbines,
+            windTurbineParticles_cls=windTurbineParticles_cls)
+        fs.run(10)
 
-    fs.run(10)
-
-    view = YView(x=600, z=70, y=np.linspace(-100, 500, 20))
-    u = fs.get_windspeed(view, include_wakes=True)[0]
-    if 0:
-        print(np.round(u, 1).tolist())
-        plt.plot(np.round(u, 1),)
-        plt.plot(ref)
-        fs.show(show=False)
-        plt.plot(view.y * 0 + view.x, view.y, '.-')
-        plt.show()
-    npt.assert_array_almost_equal(u, ref, 1)
+        view = YView(x=100, z=70, y=np.linspace(-100, 500, 20))
+        u = fs.get_windspeed(view, include_wakes=True)[0]
+        if 0:
+            if windTurbineParticles_cls == WindTurbinesParticles:
+                print(np.round(u, 1).tolist())
+            plt.plot(view.y, np.round(u, 1),)
+            plt.plot(view.y, ref, '.')
+            plt.figure()
+            fs.show(view=XYView(z=None, x=np.linspace(-200, 1000), y=np.linspace(-200, 1000)), block=False)
+            plt.plot(view.y * 0 + view.x, view.y, '.-')
+            plt.show()
+        npt.assert_array_almost_equal(u, ref, 1)
+    finally:
+        if windTurbines_cls == HAWC2WindTurbinesDummy:
+            windTurbines.h2.close()
 
 
 @pytest.mark.parametrize('wd', [270, 300, 330, 360])

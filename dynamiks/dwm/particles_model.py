@@ -6,6 +6,9 @@ import numpy as np
 from py_wake.utils.grid_interpolator import GridInterpolator
 from multiclass_interface.multi_object_list import MultiObjectList
 from dynamiks.views import Grid, Points
+from scipy.interpolate._cubic import pchip_interpolate
+from numpy import newaxis as na
+from wetb.utils.timing import print_time
 
 
 class WindTurbinesParticles(MultiObjectList):
@@ -24,6 +27,7 @@ def DistributedWindTurbinesParticles(windTurbines, n_particles, wakeDeficitModel
     dist_wt.get_deficit = get_deficit
     dist_wt.reset_particle = reset_particle
     dist_wt.emit_particle = emit_particle
+    dist_wt.set_position = set_position
     return dist_wt
 
 
@@ -39,6 +43,10 @@ def emit_particle(self, *args, **kwargs):  # pragma: no cover  # run in separate
     self.windTurbineParticles.emit_particle(*args, **kwargs)
 
 
+def set_position(self, position_xp):
+    self.windTurbineParticles.set_position(position_xp)  # pragma: no cover  # run in separate process
+
+
 class WindTurbineParticles():
     def __init__(self, n_particles, R, wakeDeficitModel, addedTurbulenceModel, wt_index):
         self.n_particles = n_particles
@@ -48,6 +56,10 @@ class WindTurbineParticles():
         self.particles = np.array([ParticleNoWakeProfile(generator=self, ip=(wt_index, p))
                                   for p in range(self.n_particles)])
         self.iwt = wt_index
+
+    def set_position(self, position_xp):
+        for p, pos_x in zip(self.particles, position_xp.T):
+            p.position = pos_x
 
     def reset_particle(self, p, particle_positions_x, kwargs):
         self.particles[p] = self.wakeDeficitModel.new_particle_deficit(
@@ -88,23 +100,22 @@ class WindTurbineParticles():
         return np.array([ParticleDeficitProfile.get_wake_radius(p, x_)[0] for x_, p in zip(x, self.particles)])
 
     def get(self, cls_method, x, y_j, z_j, particle_positions_xp, mask_p):
-
         x0s, y0s, z0s = particle_positions_xp[:, mask_p]
-        grid_pyz = np.array([cls_method(p, x0, y_j - y0, z_j - z0)
-                             for p, x0, y0, z0 in zip(self.particles[mask_p], x0s, y0s, z0s)])  # loop over particles
-        if len(np.atleast_1d(np.unique(x))) == 1:
-            # single x
-            x0, x1 = particle_positions_xp[0, mask_p]
+        res = np.zeros((len(x),) + y_j.shape)
+        if len(x0s) <= 1:
+            return res
+        dy = pchip_interpolate(x0s, y0s, x)
+        dz = pchip_interpolate(x0s, z0s, x)
+
+        particles = self.particles[mask_p]
+        for p_i in range(len(particles) - 1):
+            p0 = particles[p_i]
+            p1 = particles[p_i + 1]
+            x0, x1 = x0s[p_i:p_i + 2]
             dx = x1 - x0
-            with warnings.catch_warnings():
-                # warnings.filterwarnings('ignore', r'divide by zero encountered in divide')
-                warnings.filterwarnings('ignore', r'invalid value encountered in scalar divide')
-                warnings.filterwarnings('ignore', r'invalid value encountered in double_scalars')
-                warnings.filterwarnings('ignore', r'invalid value encountered in divide')
-                w0 = np.where(dx != 0, ((x1 - x) / dx), 1)
-            return grid_pyz[0] * w0 + grid_pyz[1] * (1 - w0)
-        else:
-            # multiple x
-            interp = GridInterpolator([np.r_[x0s.min() - 1e-6, x0s]],
-                                      np.concatenate([grid_pyz[:1] * 0, grid_pyz]))
-            return interp(np.array([x]).T, bounds='limit')
+            for i in np.where((x >= x0s[p_i, na]) & (x < x0s[p_i + 1]))[0]:
+                v0 = cls_method(p0, x[i], y_j - dy[i], z_j - dz[i])
+                v1 = cls_method(p1, x[i], y_j - dy[i], z_j - dz[i])
+                w0 = np.where(dx != 0, ((x1 - x[i]) / dx), 1)
+                res[i] = v0 * w0 + v1 * (1 - w0)
+        return res

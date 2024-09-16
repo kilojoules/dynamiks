@@ -8,6 +8,7 @@ from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from py_wake.superposition_models import LinearSum
 from dynamiks.dwm.particles_model import WindTurbinesParticles
 from dynamiks.flow_simulation import FlowSimulation
+from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
 
 """
 suffixes:
@@ -132,6 +133,7 @@ class DWMFlowSimulation(FlowSimulation):
         for i in range(n_wt):
             kwargs = self.kwargs_func(self.windTurbines[i])
             self.windTurbinesParticles[i].reset_particle(0, self.particle_position_xip[:, i, 0], kwargs)
+        self._active_particles[:, 0] = True
 
         self.particle_velocity_uip = self.particleMotionModel(self.particle_position_xip, None)[1]
 
@@ -152,15 +154,15 @@ class DWMFlowSimulation(FlowSimulation):
 
             # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
+            self.particle_position_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
 
             # reset new boundary particle
             for i, p in enumerate(self.boundary_particle_index):
                 if m[i]:
                     kwargs = self.kwargs_func(self.windTurbines[i])
                     self.windTurbinesParticles[i].reset_particle(p, rotor_positions[:, i], kwargs)
-
+                    self._active_particles[i, p] = True
                     # set new boundary particle speed
-                    self.particle_position_xip[:, i, p] = rotor_positions[:, i]
                     self.particle_velocity_uip[:, i, p] = self.particleMotionModel(
                         rotor_positions[:, [i], na], None, [i])[1][:, 0, 0]
 
@@ -170,10 +172,21 @@ class DWMFlowSimulation(FlowSimulation):
         self.particle_position_xip, self.particle_velocity_uip = self.particleMotionModel(
             self.particle_position_xip, self.particle_velocity_uip)
 
-        # reset boundary particle position to windTurbine rotor positions
-        self.particle_position_xip[:,
-                                   np.arange(self.n_wt),
-                                   self.boundary_particle_index] = rotor_positions
+        self.windTurbinesParticles.set_position(list(np.moveaxis(self.particle_position_xip, 1, 0)))
+
+    def get_active_particles_idx(self, wt_idx, x):
+        px = self.particle_position_xip[0, wt_idx]
+        px_ordered = np.roll(px, -self.boundary_particle_index[wt_idx])
+        px_ordered_mono_inc = np.maximum.accumulate(px_ordered)
+        p_idx_use_ordered = np.where(np.r_[1, np.diff(px_ordered_mono_inc)] > 0)[0]
+
+        idx = np.searchsorted(px_ordered[p_idx_use_ordered], x)
+        # we need 2 particles on both sides of x for pchip interpolation
+        idx = (np.unique(idx) + np.arange(-2, 2)[:, na]).flatten()
+        idx = np.sort(np.unique(np.clip(idx, 0, len(p_idx_use_ordered) - 1)))
+        p_idx_use = (p_idx_use_ordered[idx] + self.boundary_particle_index[wt_idx]) % self.n_particles
+        p_idx_use = p_idx_use[self._active_particles[wt_idx, p_idx_use]]
+        return p_idx_use
 
     def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], time=None, xarray=False):
         if isinstance(xyz, (list, tuple, np.ndarray)):
@@ -200,40 +213,14 @@ class DWMFlowSimulation(FlowSimulation):
         if len(src_wt_lst) == 0:
             return 0
 
-        if len(np.unique(x)) == 1:
-            x = float(np.unique(x)[0])
-
-            # for each wt, find index of the particle before and after x
-            px = self.particle_position_xip[0, src_wt_lst]
-            # index of most downstream particle (particles downstream of x are set far upstream)
-            i0 = np.argmax(px - (px > x) * 1e10, 1)
-            i1 = np.argmin(px + (px < x) * 1e10, 1)
-
-            # exclude wt if first particle is downstream of x or last particle is upstream of x
-            i_ = np.arange(len(src_wt_lst))
-            m = (px[i_, i0] <= x) & (px[i_, i1] >= x)
-            if np.any(m):
-                src_wt_lst = src_wt_lst[m]
-                i0, i1 = i0[m], i1[m]
-            else:
-                return 0
-            mask_ip = np.array([i0, i1]).T.tolist()
-        elif isinstance(view, Points):
+        if isinstance(view, Points) and len(np.unique(x)) > 1:
             deficit_up = np.zeros((3, len(x)))
             for x_ in np.unique(x):
                 m = x_ == x
                 deficit_up[:, m] = self.get_deficit(Points(*[view[i][m] for i in [0, 1, 2]]), exclude_wake_from)
             return deficit_up
         else:
-            def get_mask(src_wt):
-                px = self.particle_position_xip[0, src_wt]
-                j = np.argsort(px)
-                idx = np.searchsorted(px[j], x)
-                low = np.minimum(np.maximum(np.unique(idx) - 1, 0), len(px) - 2)
-                high = np.minimum(np.maximum(np.unique(idx), 1), len(px) - 1)
-                idx = sorted(np.unique(np.r_[low, high]))
-                return j[idx]
-            mask_ip = [get_mask(src_wt) for src_wt in src_wt_lst]
+            mask_ip = [self.get_active_particles_idx(src_wt, x) for src_wt in src_wt_lst]
 
         deficit_iug = self.windTurbinesParticles[src_wt_lst].get_deficit(
             view, [self.particle_position_xip[:, i] for i in src_wt_lst], mask_ip,

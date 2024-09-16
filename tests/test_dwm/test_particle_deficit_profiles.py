@@ -30,8 +30,8 @@ def test_pywake_wrapper():
     wt = PyWakeWindTurbines(x, y, V80())
     deficit_model = FugaDeficit()
 
-    ref = [0., 0., 0., 0., 0., 0.122, 0.415, 0.925, 1.656,
-           2.105, 2.427, 2.439, 2.401, 2.354, 2.341, 2.334, 2.323, 2.334, 2.336, 2.325]
+    ref = [0., 0., 0., 0., 0., 0., 0., 0., 0.937, 0.937, 2.467, 2.479, 2.428, 2.37, 2.346, 2.336, 2.325, 2.336,
+           2.338, 2.327]
     tsd = DataDumper(data_dumper_function=lambda fs: fs.get_deficit(Points(500, 0, 70))[0], coords={})
 
     fs = DWMFlowSimulation(site, windTurbines=wt, dt=1,
@@ -67,8 +67,8 @@ def test_pywake_wrapper():
         fs.visualize(100, view=view, verbose=False)
 
     fs.run(100, verbose=False)
+    print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
 
-    # print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
     npt.assert_array_almost_equal(np.squeeze(tsd.data[::5]),
                                   ref, 3)
 

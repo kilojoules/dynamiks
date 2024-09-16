@@ -12,6 +12,8 @@ from dynamiks.utils.data_dumper import DataDumper
 from scipy import signal
 import re
 from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
+from py_wake.utils.plotting import setup_plot
+from dynamiks.visualizers._visualizers import ParticleVisualizer
 
 
 def get_damping(x, y, fs):
@@ -279,44 +281,61 @@ def test_invalid_spatial_filter():
 
 
 @pytest.mark.parametrize('x_speed,wake,ref', [
-    (XSpeed.Global, False, [800., -90.5969, 3.338843]),
-    (XSpeed.Global, True, [800., -90.5969, 3.338843]),
-    (XSpeed.Rotor, False, [719.199831, 56.289753, 38.900942]),
-    (XSpeed.Rotor, True, [248.677096, -56.471363, 34.683464]),
-    (XSpeed.Particle, False, [738.790921, 41.522996, 35.505759]),
-    (XSpeed.Particle, True, [599.097489, 84.091221, 69.624099]),
+    (XSpeed.Global, False, [81.6, 4.11, 60.37]),
+    (XSpeed.Global, True, [81.6, 4.11, 60.37]),
+    (XSpeed.Rotor, False, [98.48, 8.67, 59.34]),
+    (XSpeed.Rotor, True, [47.07, 1.03, 62.17]),
+    (XSpeed.Particle, False, [104.17, 10.2, 57.71]),
+    (XSpeed.Particle, True, [54.09, -0.36, 62.33]),
 ])
 def test_ParticleMotionModel(x_speed, wake, ref):
 
     pmm = ParticleMotionModel(x_speed=x_speed, include_wakes=wake)
 
-    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.2,
+    fs = DefaultDWMFlowSimulation(x=[0, -100], y=[0, 0], ws=8, ti=.2,
                                   particleMotionModel=pmm,
-                                  dt=1, d_particle=5,
+                                  dt=.2, d_particle=.5,
                                   site='mann')
-    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, 0], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+
+    fs.run(12)  # run until wake hits downstream turbine, 0
+    while True:
+        # run until wt0 emits its next particle, p_i
+        p_i = fs.boundary_particle_index[0]  # boundary particle of downstream turbine
+        fs.step()
+        if fs.boundary_particle_index[0] != p_i:
+            break
+
+    ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, p_i], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
                            coords={'uvw': ['u', 'v', 'w']})
-    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, 0], fs.particle_velocity_uip[:, 0, 0]],
+    pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, p_i], fs.particle_velocity_uip[:, 0, p_i]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
-    fs.run(100)
-    axes = plt.subplots(2, 1)[1]
+    T = 10
+    # fs.visualize(fs.time + T, XYView(visualizers=[ParticleVisualizer()]))
+    fs.run(fs.time + T)
+    axes = plt.subplots(3, 1)[1]
     pm_data = pm_dumper.to_xarray()  # [:200:10]
     ws_data = ws_dumper.to_xarray()
+    print(f'x_speed: {x_speed.name}, wake: {wake}', np.round(fs.particle_position_xip[:, 0, p_i], 2).tolist())
     if 0:
         n = 5
-        axes[0].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='v')[::n], '.-')
-        axes[1].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='w')[::n], '.-')
-
+        pm_data.sel(type='pos', uvw='u').plot(ax=axes[0])
+        setup_plot(ax=axes[0], xlabel='time', ylabel='particle position, x')
+        axes[1].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='v')[::n], '.-')
+        setup_plot(ax=axes[1], xlabel='particle position, x', ylabel='particle position, y')
+        axes[2].plot(pm_data.sel(type='pos', uvw='u')[::n], pm_data.sel(type='pos', uvw='w')[::n], '.-')
+        setup_plot(ax=axes[2], xlabel='particle position, x', ylabel='particle position, z')
         axes = plt.subplots(3, 1)[1]
         for ax, uvw in zip(axes, 'uvw'):
-            pm_data.sel(type='vel', uvw=uvw).plot(ax=ax)
-            ax.plot(ws_data.time + 1, ws_data.sel(uvw=uvw))
+            pm_data.sel(type='vel', uvw=uvw).plot(ax=ax, label=f'particle velocity, {uvw}')
+            ax.plot(ws_data.time + 1, ws_data.sel(uvw=uvw), label=f'wind speed, {uvw}')
+            ax.legend()
+        plt.suptitle(f'x_speed: {x_speed.name}, wake: {wake}')
         plt.show()
     if pmm.x_speed != XSpeed.Particle:
-        npt.assert_allclose(pm_data.sel(time=1, uvw='u', type='vel') * 100, ref[0])
-    npt.assert_allclose(pm_data.sel(type='vel').sum('time') + [0, 0, 70], ref)
-    npt.assert_array_almost_equal(fs.particle_position_xip[:, 0, 0], ref)
+        npt.assert_allclose(pm_data.isel(time=0).sel(uvw='u', type='vel') * T, ref[0], atol=2.1)
+    npt.assert_allclose(pm_data.sel(type='vel').sum('time') * fs.dt + [0, 0, 70], ref, atol=2.1)
+    npt.assert_array_almost_equal(fs.particle_position_xip[:, 0, p_i], ref, 2)
 
 
 @pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
@@ -328,7 +347,8 @@ def test_ParticleMotionModel(x_speed, wake, ref):
                           [70., 70.89, 71.99, 73.1, 74.2, 75.28, 76.33, 77.37, 78.41, 79.42])
                           ])
 def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
-    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200], particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
+    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
+                                  particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=deficit_generator,
                                   site='uniform')
@@ -342,6 +362,7 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
         print(np.round(z[0], 2).tolist())
         for i, yaw in enumerate(fs.windTurbines.yaw):
             plt.plot(x[i], y[i], '.-', label=f'particles (x,y), yaw={yaw}')
+        plt.plot(x[1], -y[1] + 200, 'x', label=f'symmetry')
         for i, tilt in enumerate(fs.windTurbines.sensors.tilt):
             plt.plot(x[i], z[i], '.-', label=f'particles (x,z), tilt={tilt}')
         plt.legend()

@@ -1,10 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from py_wake.wind_turbines import WindTurbines as WindTurbinesPW
 from dynamiks.utils.geometry import get_east_north_height
-from dynamiks.visualizers.visualizer_utils import update_figure, AxesInitializer
-from dynamiks.visualizers import Flow2DVisualizer, Flow1DVisualizer, WindTurbineVisualizer
-from jDWM.BoundaryCondition import none
 
 
 class View():
@@ -22,6 +18,7 @@ class View():
         self.visualizers_initialized = False
 
     def initialize_visualizers(self, flowSimulation):
+        from dynamiks.visualizers.visualizer_utils import AxesInitializer
         self.ax = self.ax or plt.gca()
         if isinstance(self, (XYView, EastNorthView, XView, YView)) and self.z is None:
             self.z = flowSimulation.windTurbines.hub_height(flowSimulation.windTurbines.types).mean()
@@ -33,10 +30,7 @@ class View():
         for visualizer in visualizers:
             self.add_visualizer(visualizer)
 
-        def set_axis_lim(fs):
-            ax_init.ax.axis(ax_init.axis)
-            ax_init.set_lim()
-        self.add_visualizer(set_axis_lim)
+        self.add_visualizer(ax_init.set_lim)  # set limits again in case a visualizer has plotted outside the limits
         self.visualizers_initialized = True
         self.figure = self.ax.figure
 
@@ -51,6 +45,7 @@ class View():
         return {}
 
     def __call__(self, flowSimulation):
+        from dynamiks.visualizers.visualizer_utils import update_figure
         if not self.visualizers_initialized:
             self.initialize_visualizers(flowSimulation)
         for visualizer in self.visualizers:
@@ -163,6 +158,7 @@ class GridSlice3D(Grid):
 class View2D(Grid):
 
     def __init__(self, x, y, z, adaptive, flowVisualizer, visualizers, ax, **ax_init_kwargs):
+        from dynamiks.visualizers import Flow2DVisualizer, WindTurbineVisualizer
         if flowVisualizer is None:
             flowVisualizer = Flow2DVisualizer()
         if flowVisualizer:
@@ -187,6 +183,7 @@ class View1D(Grid):
         y = self.desired_y = [np.asarray(y), None][y is None]
         z = self.desired_z = [np.asarray(z), None][z is None]
         if flowVisualizer is None:
+            from dynamiks.visualizers import Flow1DVisualizer
             flowVisualizer = Flow1DVisualizer()
         if flowVisualizer:
             visualizers = (visualizers or []) + [flowVisualizer]
@@ -230,7 +227,7 @@ class ZView(View1D):
 class XYView(View2D):
     plane = 'xy'
 
-    def __init__(self, z, x=None, y=None, adaptive=True, flowVisualizer=None,
+    def __init__(self, z=None, x=None, y=None, adaptive=True, flowVisualizer=None,
                  visualizers=None, ax=None, **ax_init_kwargs):
         View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
                         ax=ax, **ax_init_kwargs)
@@ -240,7 +237,7 @@ class EastNorthView(View2D):
     plane = 'xy'
     view_plane = 'en'
 
-    def __init__(self, z, x=None, y=None, adaptive=True, flowVisualizer=None,
+    def __init__(self, z=None, x=None, y=None, adaptive=True, flowVisualizer=None,
                  visualizers=None, ax=None, **ax_init_kwargs):
         View2D.__init__(self, x, y, z, adaptive=adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
                         ax=ax, **ax_init_kwargs)
@@ -289,13 +286,14 @@ class MultiView(View):
     def __init__(self, view_lst):
         self.view_lst = view_lst
         self.interactive = False
-        self._figures = none
+        self._figures = None
 
     @property
     def figures(self):
         return {view.ax.figure for view in self.view_lst}
 
     def __call__(self, flowSimulation):
+        from dynamiks.visualizers.visualizer_utils import update_figure
         figures = set([])
         for view in self.view_lst:
             view(flowSimulation)
