@@ -82,7 +82,10 @@ def test_from_hawc2():
     attrs = [k for k in dir(turb_field)
              if isinstance(getattr(turb_field, k), (int, float, np.integer, tuple, str, list, np.ndarray))]
     for k in attrs:
-        npt.assert_array_equal(getattr(turb_field, k), getattr(ref, k))
+        if k == 'time_offset':
+            assert getattr(turb_field, k) == getattr(ref, k)
+        else:
+            npt.assert_array_equal(getattr(turb_field, k), getattr(ref, k))
 
 
 def test_get_slices():

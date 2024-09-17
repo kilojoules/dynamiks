@@ -34,15 +34,24 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
         hipersim.MannTurbulenceField.__init__(self, uvw, **kwargs)
 
         self.x, self.y, self.z = [np.arange(N) * d for N, d in zip(self.Nxyz, self.dxyz)]
-        self.transport_speed = 0.
-        self.offset = [0., 0., 0.]
+
+        self.time_offset = (0, [0., 0., 0.])  # time, offset_xyz
+        self.ti = (np.nan, 0)
 
     def initialize(self, flowSimulation):
-        self.transport_speed = flowSimulation.site.turbulence_transport_speed
-        self.offset = np.array(flowSimulation.site.turbulence_offset, dtype=float)
+        self.site = flowSimulation.site
+        self.time_offset = 0, np.array(flowSimulation.site.turbulence_offset, dtype=float)
+
+    @property
+    def transport_speed(self):
+        if not hasattr(self, 'site'):
+            return None
+        return self.site.turbulence_transport_speed
 
     def get_turbulence_intensity(self, xyz, U):
-        return U * 0 + self.spectrum_TI(U=self.transport_speed, T=600, cutoff_frq=10)
+        if self.transport_speed != self.ti[0]:
+            self.ti = (self.transport_speed, self.spectrum_TI(U=self.transport_speed, T=600, cutoff_frq=10))
+        return np.zeros_like(U) + self.ti[1]
 
     @staticmethod
     def from_netcdf(filename):
@@ -79,10 +88,15 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
                                                     cache_spectral_tensor=cache_spectral_tensor)
         return MannTurbulenceField.from_xarray(mtf.to_xarray())
 
+    def get_offset(self, time):
+        time_last, offset = self.time_offset
+        if time > time_last:
+            offset[0] += self.transport_speed * (time - time_last)
+            self.time_offset = time, offset
+        return offset
+
     def get_axes(self, time):
-        offset = self.offset.copy()
-        if time > 0:
-            offset[0] += self.transport_speed * time
+        offset = self.get_offset(time)
         return [xyz + o for xyz, o in zip([self.x, self.y, self.z], offset)]
 
     def get_slice(self, values, axis, time):
@@ -101,9 +115,8 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
             return slice(xi, xi + Nx + 1)
 
     def __call__(self, x, y, z, time):
-        x = x - self.offset[0]
-        if time != 0:
-            x -= self.transport_speed * time
-        y = y - self.offset[1]
-        z = z - self.offset[2]
+        offset = self.get_offset(time)
+        x = x - offset[0]
+        y = y - offset[1]
+        z = z - offset[2]
         return np.moveaxis(hipersim.MannTurbulenceField.__call__(self, x, y, z), -1, 0).astype(float)

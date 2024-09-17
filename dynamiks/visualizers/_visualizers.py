@@ -72,16 +72,13 @@ class ParticleVisualizer(Visualizer):
             p_use_idx = flowSimulation.get_active_particles_idx(i, x=flowSimulation.particle_position_xip[0, i])
             xy = fs.particle_position_xip[:, i, p_use_idx][self.xy_index]
 
-            if isinstance(self.view, EastNorthView):
-                xy = get_east_north_height(
-                    [xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
-
             x, y = xy
 
+            if isinstance(self.view, EastNorthView):
+                x, y = xy = get_east_north_height(
+                    [xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
+
             ax.plot(x, y, '.', color=c, zorder=32)
-            if len(x) > 1:
-                x_ = np.linspace(x[0], x[-1], 10000)
-                ax.plot(x_, pchip_interpolate(x, y, x_), color=c, zorder=32)
 
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
@@ -98,6 +95,16 @@ class ParticleVisualizer(Visualizer):
                     u, v = get_east_north_height(
                         [u, v, u * 0], fs.wind_direction, np.array([0, 0, 0]))[:2]
                 ax.quiver(*xy, u, v, color=c, zorder=32)
+
+            if len(p_use_idx) > 1:
+                x, y, z = fs.particle_position_xip[:, i, p_use_idx]
+                x_ = np.linspace(x[0], x[-1], 10000)
+                xy = np.array([x_, pchip_interpolate(x, y, x_), pchip_interpolate(x, z, x_)])[self.xy_index]
+                if isinstance(self.view, EastNorthView):
+                    xy = get_east_north_height(
+                        [xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]
+
+                ax.plot(*xy, color=c, zorder=32)
 
 
 class DataDumperVisualizer(Visualizer):

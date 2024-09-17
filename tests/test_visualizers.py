@@ -4,7 +4,7 @@ from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWake
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation, npt
-from dynamiks.views import XYView, XZView, YView, YZView, XView, Points, EastNorthView, View, MultiView
+from dynamiks.views import XYView, XZView, YView, YZView, XView, Points, EastNorthView, MultiView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow, Flow1DVisualizer
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from pathlib import Path
 import matplotlib
-from dynamiks.visualizers import ParticleVisualizer, WindDirectionVisualizer, Visualizer
+from dynamiks.visualizers import ParticleVisualizer, WindDirectionVisualizer
 
 
 def test_flow_visualizer():

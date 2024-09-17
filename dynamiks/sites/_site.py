@@ -25,7 +25,7 @@ class Site(ABC):
         ""
 
     def step(self, flowSimulation):
-        pass
+        self.time = flowSimulation.time
 
 
 class UniformSite(Site):
@@ -84,9 +84,8 @@ class TurbulenceFieldSite(Site):
         Site.initialize(self, flowSimulation)
         self.turbulenceField.initialize(flowSimulation)
 
-    def get_windspeed(self, view, time=None):
-        if time is None:
-            time = self.time
+    def get_windspeed(self, view):
+        time = self.time
         assert isinstance(view, View)
         xyz = view.XYZ
         if isinstance(view, Points):
@@ -122,6 +121,3 @@ class TurbulenceFieldSite(Site):
     def get_turbulence_intensity(self, xyz):
         U = self.add_mean_windspeed(xyz, [0, 0, 0], self.time)[0]
         return xyz.x * 0 + self.turbulenceField.get_turbulence_intensity(xyz, U)
-
-    def step(self, flowSimulation):
-        self.time = flowSimulation.time

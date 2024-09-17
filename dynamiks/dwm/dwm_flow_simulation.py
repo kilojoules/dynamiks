@@ -188,12 +188,12 @@ class DWMFlowSimulation(FlowSimulation):
         p_idx_use = p_idx_use[self._active_particles[wt_idx, p_idx_use]]
         return p_idx_use
 
-    def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], time=None, xarray=False):
+    def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], xarray=False):
         if isinstance(xyz, (list, tuple, np.ndarray)):
             view = Points(*xyz)
         else:
             view = xyz
-        uvw = self.site.get_windspeed(view, time)
+        uvw = self.site.get_windspeed(view)
 
         if include_wakes:
             deficit = self.get_deficit(view, exclude_wake_from)

@@ -98,6 +98,24 @@ def test_no_upstream_deficit():
     npt.assert_array_almost_equal(ref_uvw[:, 0], da.interp(x=0, y=0, z=70))
 
 
+def test_far_downstream_deficit():
+    fs = DefaultDWMFlowSimulation(x=[0], y=[0], d_particle=0.1, site='mann', addedTurbulenceModel=None)
+    fs.run(10)
+
+    #fs.show(XYView(z=None, x=np.linspace(-100, 500), visualizers=[ParticleVisualizer()]))
+
+    ref_uvw = fs.get_windspeed([200, 0, 70], include_wakes=False, exclude_wake_from=[])
+
+    npt.assert_array_equal(ref_uvw, fs.get_windspeed([200, 0, 70], include_wakes=True))
+
+    grid = GridSlice3D(x_slice=slice(812, 814), y_slice=slice(None), z_slice=slice(15, 17),
+                       axes=fs.site.turbulenceField.get_axes(fs.time))
+    uvw = fs.get_windspeed(grid, include_wakes=True)
+    da = xr.DataArray(uvw, dims=['uvw', 'x', 'y', 'z'],
+                      coords={'uvw': ['u', 'v', 'w'], 'x': grid.x, 'y': grid.y, 'z': grid.z})
+    npt.assert_array_almost_equal(ref_uvw[:, 0], da.interp(x=200, y=0, z=70))
+
+
 @pytest.mark.parametrize('addedTurbulenceModel', [None, AutoScalingIsotropicMannTurbulence()])
 def test_windspeed_grid(addedTurbulenceModel):
     fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], ti=0.05, site='mann',
