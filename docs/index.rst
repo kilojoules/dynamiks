@@ -48,4 +48,6 @@ Contents
     notebooks/Visualization
     notebooks/Views
     notebooks/StepHandlers
+    notebooks/MeanFlowVariations
+    notebooks/ImplementationDetails
 
