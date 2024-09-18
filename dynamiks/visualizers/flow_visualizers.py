@@ -34,7 +34,7 @@ class Flow2DVisualizer(Visualizer, Flow):
         if isinstance(self.levels, int):
             self.value_lim = [np.floor(np.minimum(self.value_lim[0], flow.min())),
                               np.ceil(np.maximum(self.value_lim[1], flow.max()))]
-            levels = np.linspace(*self.value_lim, self.levels)
+            levels = np.linspace(self.value_lim[0], np.maximum(self.value_lim[1], self.value_lim[0] + 1), self.levels)
         else:
             levels = self.levels
 

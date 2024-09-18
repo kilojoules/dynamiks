@@ -135,7 +135,7 @@ class DWMFlowSimulation(FlowSimulation):
             self.windTurbinesParticles[i].reset_particle(0, self.particle_position_xip[:, i, 0], kwargs)
         self._active_particles[:, 0] = True
 
-        self.particle_velocity_uip = self.particleMotionModel(self.particle_position_xip, None)[1]
+        self.particle_velocity_uip = self.particleMotionModel.reset_particles(self.particle_position_xip)
 
     def update_particles(self, flowSimulation):
         windturbine_positions = self.windTurbines.positions_xyz
@@ -146,11 +146,13 @@ class DWMFlowSimulation(FlowSimulation):
         m = (dx >= self.d_particle)
 
         if any(m):
+            yaw, tilt = self.windTurbines.yaw_tilt()
+            yaw += self.wind_direction
 
             # emit old boundary particle
             for i, p in enumerate(self.boundary_particle_index):
                 if m[i]:
-                    self.windTurbinesParticles[i].emit_particle(p, rotor_positions[:, i])
+                    self.windTurbinesParticles[i].emit_particle(p, rotor_positions[:, i], yaw[i], tilt[i])
 
             # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
@@ -163,8 +165,8 @@ class DWMFlowSimulation(FlowSimulation):
                     self.windTurbinesParticles[i].reset_particle(p, rotor_positions[:, i], kwargs)
                     self._active_particles[i, p] = True
                     # set new boundary particle speed
-                    self.particle_velocity_uip[:, i, p] = self.particleMotionModel(
-                        rotor_positions[:, [i], na], None, [i])[1][:, 0, 0]
+                    self.particle_velocity_uip[:, i, p] = self.particleMotionModel.reset_particle(
+                        rotor_positions[:, i], [i])
 
             self.particle_position_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
 

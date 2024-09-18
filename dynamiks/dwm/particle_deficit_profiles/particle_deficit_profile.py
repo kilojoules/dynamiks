@@ -18,10 +18,14 @@ class ParticleDeficitProfile(ABC):
         self.ip = ip
         self.emitted = False
         self.position = initial_position
+        self.yaw = None
+        self.tilt = None
 
-    def emit(self, position):
+    def emit(self, position, yaw, tilt):
         self.emitted = True
         self._initial_position = position
+        self.yaw = yaw
+        self.tilt = tilt
 
     @property
     def initial_position(self):

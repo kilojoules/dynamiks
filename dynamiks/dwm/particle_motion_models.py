@@ -182,6 +182,23 @@ class ParticleMotionModel():
             uvw[0] = self.flowSimulation.site.turbulence_transport_speed
         return uvw
 
+    def reset_particles(self, position_xip, wt_idx=None):
+        if wt_idx is None:
+            assert position_xip.shape[1] == self.flowSimulation.n_wt
+            wt_idx = np.arange(self.flowSimulation.n_wt)
+        new_velocity_uip = np.moveaxis([self.get_uvw(position_xip[:, i], wt_index=j,
+                                                     spatial_filter=self.spatial_filter)
+                                        for i, j in enumerate(wt_idx)], 0, 1)
+        if self.temporal_filter:
+            for i, p in zip(wt_idx, self.flowSimulation.boundary_particle_index[wt_idx]):
+                self.temporal_filter.reset((slice(None), i, p))
+
+        new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
+        return new_velocity_uip
+
+    def reset_particle(self, position_x, wt_idx):
+        return self.reset_particles(position_x[:, na, na], [wt_idx])[:, 0, 0]
+
     def __call__(self, position_xip, velocity_uip, wt_idx=None):
         assert velocity_uip is None or position_xip.shape == velocity_uip.shape
         if wt_idx is None:
@@ -190,19 +207,13 @@ class ParticleMotionModel():
         new_velocity_uip = np.moveaxis([self.get_uvw(position_xip[:, i], wt_index=j,
                                                      spatial_filter=self.spatial_filter)
                                         for i, j in enumerate(wt_idx)], 0, 1)
-        if velocity_uip is None:
-            # reset particle
-            if self.temporal_filter:
-                for i, p in zip(wt_idx, self.flowSimulation.boundary_particle_index[wt_idx]):
-                    self.temporal_filter.reset((slice(None), i, p))
-            wt_idx, bpi = [0], [0]
-        else:
-            bpi = self.flowSimulation.boundary_particle_index[wt_idx]
 
-            if self.temporal_filter:
-                new_velocity_uip = self.temporal_filter(new_velocity_uip, velocity_uip)
-            if self.x_speed in [XSpeed.Global, XSpeed.Rotor]:
-                new_velocity_uip[0] = velocity_uip[0]
+        bpi = self.flowSimulation.boundary_particle_index[wt_idx]
+
+        if self.temporal_filter:
+            new_velocity_uip = self.temporal_filter(new_velocity_uip, velocity_uip)
+        if self.x_speed in [XSpeed.Global, XSpeed.Rotor]:
+            new_velocity_uip[0] = velocity_uip[0]
 
         new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
         position = position_xip + new_velocity_uip * self.dt
@@ -214,26 +225,26 @@ class ParticleMotionModel():
 
 
 class HillVortexParticleMotion(ParticleMotionModel):
-    def get_uvw(self, position, wt_index, spatial_filter):
-        uvw = ParticleMotionModel.get_uvw(self, position, wt_index, spatial_filter)
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+        position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
+
+        if wt_idx is None:
+            wt_idx = np.arange(self.flowSimulation.n_wt)
 
         fs = self.flowSimulation
-        i = [wt_index]
-        yaw, tilt = fs.windTurbines[i].yaw_tilt()
-        if position.shape[1] == 1:
-            p = self.flowSimulation.boundary_particle_index[i]
-            particle = fs.windTurbinesParticles[i].particles[0][p][0]
-            delta_U_w = particle.deficit_norm_magnitude(0)
-            m = [True]
-        else:
-            x_p = position[0]
-            m = [p.initial_position is not None for p in fs.windTurbinesParticles[i].particles[0]]
+        for i in wt_idx:
+            x_p = position_xip[0, i]
+            m = [p.yaw is not None for p in fs.windTurbinesParticles[i].particles[0]]
             delta_U_w = np.array([p.deficit_norm_magnitude([x - p.initial_position[0]])[0]
                                   for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
-        y, t = np.deg2rad(yaw), np.deg2rad(tilt)
-        # total angle
-        total = np.arctan(np.hypot(np.tan(y), np.tan(t)))
-        uvw_def = delta_U_w * [-0.4 * np.cos(total), -0.4 * np.sin(y), 0.4 * np.sin(t)]
+            yaw = [p.yaw for p in fs.windTurbinesParticles[i].particles[0][m]]
+            tilt = [p.tilt for p in fs.windTurbinesParticles[i].particles[0][m]]
+            y, t = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction), np.deg2rad(tilt)
+            # total angle
+            total = np.arctan(np.hypot(np.tan(y), np.tan(t)))
+            self_induc_um = delta_U_w * [-0.4 * np.cos(total), -0.4 * np.sin(y), 0.4 * np.sin(t)]
 
-        uvw[:, m] += uvw_def
-        return uvw
+            position[:, i, m] = position_xip[:, i, m] + (new_velocity_uip[:, i, m] + self_induc_um) * self.dt
+        # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
+
+        return position, new_velocity_uip

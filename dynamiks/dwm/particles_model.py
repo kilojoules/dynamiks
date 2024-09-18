@@ -66,8 +66,8 @@ class WindTurbineParticles():
             particle_positions_x, ip=(self.iwt, p),
             ** kwargs)
 
-    def emit_particle(self, p, particle_positions_x):
-        self.particles[p].emit(particle_positions_x)
+    def emit_particle(self, p, particle_positions_x, yaw, tilt):
+        self.particles[p].emit(particle_positions_x, yaw, tilt)
 
     def get_deficit(self, xyz, particle_positions_xp, mask_p, t, rotor_position):
         if isinstance(xyz, Points):

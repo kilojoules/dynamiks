@@ -77,8 +77,8 @@ class TurbulenceFieldSite(Site):
         Site.__init__(self, ws)
         assert isinstance(turbulenceField, TurbulenceField)
         self.turbulence_offset = turbulence_offset
-        self.turbulence_transport_speed = turbulence_transport_speed or self.turbulence_transport_speed
         self.turbulenceField = turbulenceField
+        self.turbulence_transport_speed = turbulence_transport_speed or self.turbulence_transport_speed
 
     def initialize(self, flowSimulation):
         Site.initialize(self, flowSimulation)

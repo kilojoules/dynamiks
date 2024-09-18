@@ -2,7 +2,7 @@ import numpy as np
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines, AeroSectionWindturbine
 from numpy import newaxis as na
-from dynamiks.views import GridSlice3D
+from dynamiks.views import GridSlice3D, EastNorthView
 import atexit
 import inspect
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
@@ -20,7 +20,7 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 
 class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
-    def __init__(self, x, y, htc_filename_lst, types, case_name='', z=0, suppress_output=True, coupling=None):
+    def __init__(self, x, y, htc_filename_lst, types=0, case_name='', z=0, suppress_output=True, coupling=None):
         WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, z, types)
         self.step_handlers.insert(0, self.step)
         self.time = 0
@@ -193,7 +193,8 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         return np.array(self.h2[idx].get_induction_rotoravg())
 
     def yaw_tilt(self, idx=slice(None)):
-        return np.array(self.h2[idx].get_rotor_orientation(deg=True))[:, :2].T
+        # hawc2 positive yaw is opposite (clockwise) while positive in Dynamiks is counter-clockwise
+        return (np.array(self.h2[idx].get_rotor_orientation(deg=True))[:, :2] * [-1, 1]).T
 
     def get_windspeed(self, x, y, z):
         wt_x, wt_y, wt_z = self.positions_east_north
@@ -216,9 +217,9 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         # blade positions relative to rotor center
         sec_rel_pos_xibs = sec_pos_xibs - rotor_pos_xi[:, :, na, na]
         if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
-            rotor_pos_xi += self.positions_east_north[:, [mpi_interface.rank]]
+            rotor_pos_xi += self.positions_xyz[:, [mpi_interface.rank]]
         else:
-            rotor_pos_xi += self.positions_east_north
+            rotor_pos_xi += self.positions_xyz
         return rotor_pos_xi, sec_rel_pos_xibs
 
     def get_aerosection_forces(self):
@@ -244,21 +245,29 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         self.h2.set_aerosections_windspeed([np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu])
 
     def plot_windTurbines(self, flowSimulation, view, ax):
-        xi, yi = ['xyz'.index(v) for v in view.plane]
-
+        fs = flowSimulation
         rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
-        pos_xi = self.positions_xyz
+        sec_pos_xibs = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
+        if isinstance(view, EastNorthView):
+            pos_xi = self.positions_east_north
+            rotor_pos_xi = get_east_north_height(rotor_pos_xi, fs.wind_direction, fs.center_offset)
+            sec_pos_xibs = get_east_north_height(sec_pos_xibs, fs.wind_direction, fs.center_offset)
+            xi, yi = 0, 1
+        else:
+            xi, yi = ['xyz'.index(v) for v in view.plane]
+            pos_xi = self.positions_xyz
+
         tilt_i = np.deg2rad(self.yaw_tilt()[1])
         # horizontal distance from tower bottom to rotor center
         s = np.sqrt(np.sum((rotor_pos_xi[:2] - pos_xi[:2])**2, 0))
         tower_top = np.array([pos_xi[0], pos_xi[1], rotor_pos_xi[2] - s * np.tan(tilt_i)])
 
         for i in range(self.N):
-            for b in range(sec_rel_pos_xibs.shape[2]):
-                ax.plot(rotor_pos_xi[xi, i, na] + sec_rel_pos_xibs[xi, i, b],
-                        rotor_pos_xi[yi, i, na] + sec_rel_pos_xibs[yi, i, b], 'k')
             ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
-                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
+                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'r')
+            for b in range(sec_rel_pos_xibs.shape[2]):
+                ax.plot(sec_pos_xibs[xi, i, b],
+                        sec_pos_xibs[yi, i, b], 'k')
 
 
 class FreeWindCoupling():
@@ -366,8 +375,8 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
                  case_name='', suppress_output=True):
         from h2lib_tests import tfp as h2_tfp
         htc_filename_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
-        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types, case_name,
-                                   suppress_output)
+        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types=0, case_name=case_name,
+                                   suppress_output=suppress_output)
         from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
         self.inductionModel = InductionMatch()
 

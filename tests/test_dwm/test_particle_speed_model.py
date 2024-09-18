@@ -13,7 +13,6 @@ from scipy import signal
 import re
 from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
 from py_wake.utils.plotting import setup_plot
-from dynamiks.visualizers._visualizers import ParticleVisualizer
 
 
 def get_damping(x, y, fs):
@@ -340,11 +339,11 @@ def test_ParticleMotionModel(x_speed, wake, ref):
 
 @pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
                          [(PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 65,
-                           [-0., 2.74, 12.31, 21.89, 30.96, 38.72, 45.17, 50.51, 54.96, 58.7],
-                          [70., 70.84, 73.76, 76.69, 79.46, 81.84, 83.81, 85.44, 86.8, 87.94]),
+                           [-0.0, 2.74, 12.31, 21.88, 30.26, 37.03, 42.54, 47.09, 50.89, 54.11],
+                          [70.0, 70.84, 73.76, 76.69, 79.25, 81.32, 83.0, 84.39, 85.55, 86.54]),
                           (jDWMAinslieGenerator(), 50,
-                          [-0., 2.9, 6.53, 10.14, 13.73, 17.26, 20.73, 24.13, 27.5, 30.83],
-                          [70., 70.89, 71.99, 73.1, 74.2, 75.28, 76.33, 77.37, 78.41, 79.42])
+                          [-0.0, 2.9, 6.52, 10.13, 13.68, 17.15, 20.55, 23.91, 27.25, 30.54],
+                          [70.0, 70.89, 71.99, 73.09, 74.18, 75.24, 76.28, 77.31, 78.33, 79.33])
                           ])
 def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],

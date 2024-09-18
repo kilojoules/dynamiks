@@ -12,6 +12,14 @@ import numpy as np
 from py_wake.examples.data.dtu10mw._dtu10mw import DTU10MW
 from dynamiks.views import XYView, MultiView, XZView, YZView
 import matplotlib.pyplot as plt
+from dynamiks.views import XYView, EastNorthView, MultiView, XZView, YZView
+import matplotlib.pyplot as plt
+from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion
+from dynamiks.visualizers._visualizers import ParticleVisualizer
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from py_wake.deficit_models.gaussian import ZongGaussianDeficit
+from wetb.hawc2.htc_file import HTCFile
 
 fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
 x, y = [50, 500, 1000], [100, 0, -100]
@@ -64,3 +72,58 @@ def test_sensor_setter():
 
     with pytest.raises(ValueError, match="Space not allowed in sensor name \('sensor with space'\)"):
         wt.add_sensor('sensor with space', lambda wt: wt.yaw)
+
+
+@pytest.mark.parametrize('wt_cls', [PyWakeWindTurbines, HAWC2WindTurbines, HAWC2WindTurbinesDummy][:1])
+def test_plot(wt_cls):
+
+    for axes, wd, yaw in zip(plt.subplots(2, 4, figsize=(18, 12))[1], [270, 240], [(30, 0), (0, -30)]):
+
+        if wt_cls is PyWakeWindTurbines:
+            wts = PyWakeWindTurbines(x=[0, 0], y=[-100, 100], windTurbine=[V80(), DTU10MW()], types=[0, 1])
+            site = 'uniform'
+            T = 50
+            wts.yaw = yaw
+        else:
+            htc_lst = []
+            htc = HTCFile(h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc')
+            for y in yaw:
+                htc.new_htc_structure.orientation.relative.body2_eulerang.values[2] = -y
+                htc.set_name(f'DTU_10MW_RWT_yaw{y}')
+                htc.save()
+                htc_lst.append(htc.filename)
+
+            wts = wt_cls(x=[0, 0], y=[-100, 100],
+                         htc_filename_lst=htc_lst,
+                         types=np.arange(len(htc_lst)),
+                         suppress_output=False)
+            site = 'mann'
+            T = .1
+
+        fs = DefaultDWMFlowSimulation(windTurbines=wts, ti=0.06, d_particle=.1, n_particles=100, site=site,
+
+                                      particleMotionModel=HillVortexParticleMotion())
+        fs.wind_direction = wd
+        if 0:
+            plt.figure()
+            fs.visualize(100, XYView(z=70, x=np.linspace(-100, 1500, 500), adaptive=False,
+                                     y=np.linspace(-500, 200), visualizers=[ParticleVisualizer()], ax=plt.gca()))
+        fs.run(T)
+        # plt.close()
+        # fs.visualize(500, XYView(z=70, x=np.linspace(-100, 1500, 500), adaptive=False,
+        #              y=np.linspace(-500, 200), visualizers=[ParticleVisualizer()]))
+
+        def kwargs():
+            return dict(x=np.linspace(-100, 500), y=np.linspace(-200, 200), z=np.linspace(0, 250),
+                        flowVisualizer=Flow2DVisualizer(color_bar=False),
+                        visualizers=[ParticleVisualizer()])
+
+        t = f' wd:{wd}'
+        fs.show(MultiView([
+            EastNorthView(**{**kwargs(), 'z': 70}, ax=axes[0], title='EastNorth' + t),
+            XYView(**{**kwargs(), 'z': 70}, ax=axes[1], title='XY' + t),
+            XZView(**{**kwargs(), 'y': 0}, ax=axes[2], title='XZ' + t),
+            YZView(**{**kwargs(), 'x': 200, 'y': np.linspace(200, -200)}, ax=axes[3], title='YZ' + t)
+        ]), block=False)
+    if 0:
+        plt.show()
