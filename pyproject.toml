@@ -47,6 +47,7 @@ packages = ["dynamiks"]
 
 [tool.setuptools_scm]
 version_file = "dynamiks/version.py"
+version_scheme = "no-guess-dev"
 
 
 [tool.coverage.run]
