@@ -114,6 +114,14 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
         else:
             return slice(xi, xi + Nx + 1)
 
+    def get_coordinates(self, ax_slice, axis, time):
+        if isinstance(ax_slice, slice):
+            ax_slice = np.arange(ax_slice.start or 0, ax_slice.stop or self.Nxyz[axis], ax_slice.step)
+        ax = self.get_axes(time)[axis]
+        x0 = ax[0]
+        dx = ax[1] - x0
+        return x0 + dx * ax_slice
+
     def __call__(self, x, y, z, time):
         offset = self.get_offset(time)
         x = x - offset[0]

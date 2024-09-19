@@ -108,6 +108,18 @@ def test_get_slices():
             npt.assert_array_almost_equal(ref, uvw)
 
 
+def test_get_coordinates():
+    fs = DefaultDWMFlowSimulation()
+    site = fs.site
+    tf = site.turbulenceField
+    for y in [0, 100, -100, -200]:
+        y_grid = tf.get_coordinates(tf.get_slice(y, 1, 0), 1, 0)[0]
+        y_slice = tf.get_slice(y_grid, 1, 0)
+        assert y_grid == tf.get_coordinates(y_slice, 1, 0)[0]
+
+    npt.assert_array_almost_equal(tf.get_coordinates(slice(None), 2, 0), tf.get_axes(0)[2])
+
+
 def test_mirror_repeat():
     fs = DefaultDWMFlowSimulation()
     fs.site.turbulenceField.double_xyz = (0, 1, 1)

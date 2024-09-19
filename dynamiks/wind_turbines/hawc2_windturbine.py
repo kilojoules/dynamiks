@@ -120,7 +120,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         xyz = [np.atleast_1d(v) for v in np.transpose(self._rotor_position)]
         xyz = hawc2gl_to_uvw(xyz, axis=0)
         if hasattr(self, "flowSimulation"):
-            enh = get_east_north_height(xyz, self.flowSimulation.wind_direction, self.flowSimulation.center_offset)
+            enh = get_east_north_height(xyz, self.flowSimulation.wind_direction, np.array([0, 0, 0]))
         else:
             enh = xyz
         return enh + self.positions_east_north
@@ -197,7 +197,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         return (np.array(self.h2[idx].get_rotor_orientation(deg=True))[:, :2] * [-1, 1]).T
 
     def get_windspeed(self, x, y, z):
-        wt_x, wt_y, wt_z = self.positions_east_north
+        wt_x, wt_y, wt_z = self.positions_xyz
         return np.array(self.h2.get_uvw(uvw_to_hawc2_gl([x - wt_x, y - wt_y, z - wt_z]).T.tolist())).T
 
     def get_aerosection_positions(self):
@@ -280,20 +280,11 @@ class FreeWindCoupling():
         self.init_windfield(flowSimulation)
         self.windTurbine.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
 
-    def get_slice(self, ax, start, N):
-        x0, dx = ax[0], ax[1] - ax[0]
-        xi = int(np.floor((start - x0) / dx))
-
-        if xi < 0 or xi + N > len(ax):
-            # repeat box
-            return np.arange(xi, xi + N)
-        else:
-            return slice(xi, xi + N)
-
     def init_windfield(self, flowSimulation):
         update_interval = self.windfield_update_interval
         site = flowSimulation.site
-        Xs, Ys, Zs = site.turbulenceField.get_axes(0)
+        tf = site.turbulenceField
+        Xs, Ys, Zs = tf.get_axes(0)
         dxyz = np.diff([Xs[:2], Ys[:2], Zs[:2]])
         D = self.windTurbine.diameter()
         # buffer size should be larger than rotor due to deflections and non-aligned grids
@@ -301,58 +292,51 @@ class FreeWindCoupling():
         Lz[:] = Zs[-1] - Zs[0]  # full box
         self.x_offset = update_interval * site.turbulence_transport_speed + Lx / 2
         Lx = update_interval * site.turbulence_transport_speed + Lx
+        self.Lxyz = Lx, Ly, Lz
         self.Nxyz = Nxyz = np.ceil(np.round([Lx, Ly, Lz] / dxyz + 1, 6)).astype(int)
+        # t = self.windTurbine.time
 
-        y, z = self.windTurbine.positions_xyz[1:]
-        yi = np.maximum(np.searchsorted(Ys, y - Ly / 2) - 1, 0)
-        zi = np.maximum(np.searchsorted(Zs, z - Lz / 2) - 1, 0)
-        box_offset_yz = np.array([Ys[yi] - y, Zs[:1] - z])
-        self.y_slice_lst = [slice(yi_, yi_ + Ny) for yi_, Ny in zip(yi, Nxyz[1])]
-        self.y_slice_lst = [self.get_slice(Ys, start, N) for start, N in zip(y - Ly / 2, Nxyz[1])]
-        self.z_slice_lst = [slice(None)] * self.windTurbine.N
-
+        grid_lst, h2_box_offset_xyz = self.get_grid(site)
         self.windTurbine.h2.init_windfield(Nxyz=Nxyz.T.tolist(), dxyz=dxyz[:, 0],
-                                           box_offset_yz=box_offset_yz.T.tolist(),
+                                           box_offset_yz=np.transpose(h2_box_offset_xyz[1:]).tolist(),
                                            transport_speed=site.turbulence_transport_speed)
-        grid_lst, box_offset_x_lst = self.get_grid(site)
+
         uvw_lst = [site.get_windspeed(grid) for grid in grid_lst]
-        self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
+        self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz[0])
         self.last_windfield_update = - update_interval
+        self.current_wind_direction = flowSimulation.wind_direction
 
     def get_grid(self, site):
-        grid_lst = []
-        box_offset_x_lst = []
-        for x, x_offset, Nx, y_slice, z_slice in zip(self.windTurbine.positions_xyz[0], self.x_offset, self.Nxyz[0],
-                                                     self.y_slice_lst, self.z_slice_lst):
-            axes = site.turbulenceField.get_axes(self.windTurbine.time)
-
-            x_ax = axes[0]
-            x0, dx = x_ax[0], x_ax[1] - x_ax[0]
-            xi = int(np.floor((x - x_offset - x0) / dx))
-            N = len(x_ax)
-            if xi < 0 or xi + Nx > N:
-                # repeat box
-                x_slice = np.arange(xi, xi + Nx)
-            else:
-                x_slice = slice(xi, xi + Nx)
-            x_slice = self.get_slice(axes[0], x - x_offset, Nx)
-            grid_lst.append(GridSlice3D(x_slice, y_slice, z_slice, axes))
-            box_offset_x_lst.append(xi * dx + x0 - x)
-
-        return grid_lst, box_offset_x_lst
+        tf = site.turbulenceField
+        t = self.windTurbine.time
+        x, y, z = xyz = self.windTurbine.positions_xyz
+        Lx, Ly, Lz = self.Lxyz
+        self.x_slice_lst = [tf.get_slice([start, start + L], 0, t) for start, L in zip(x - self.x_offset, Lx)]
+        self.y_slice_lst = [tf.get_slice([start, start + L], 1, t) for start, L in zip(y - Ly / 2, Ly)]
+        self.z_slice_lst = [slice(None)] * self.windTurbine.N
+        axes = tf.get_axes(t)
+        grid_lst = [GridSlice3D(x_s, y_s, z_s, axes)
+                    for x_s, y_s, z_s in zip(self.x_slice_lst, self.y_slice_lst, self.z_slice_lst)]
+        h2_box_offset_xyz = [[tf.get_coordinates(sl, i, t)[0] - p for sl, p in zip(slice_lst, pos)]
+                             for i, (slice_lst, pos) in enumerate(zip([self.x_slice_lst, self.y_slice_lst, self.z_slice_lst],
+                                                                      self.windTurbine.positions_xyz))]
+        return grid_lst, h2_box_offset_xyz
 
     def step(self, flowSimulation):
-        import time
-        if flowSimulation.time >= self.last_windfield_update + self.windfield_update_interval:
-            t = time.time()
+        # import time
+        # t = time.time()
+        if flowSimulation.wind_direction != self.current_wind_direction:
+            self.init_windfield(flowSimulation)
+        elif flowSimulation.time >= self.last_windfield_update + self.windfield_update_interval:
             site = flowSimulation.site
             # print('set new wind field')
-            grid_lst, box_offset_x_lst = self.get_grid(site)
+            grid_lst, h2_box_offset_xyz_lst = self.get_grid(site)
+
             uvw_lst = [flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i])
                        for i, grid in enumerate(grid_lst)]
-            self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=box_offset_x_lst)
+            self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz_lst[0])
             self.last_windfield_update = flowSimulation.time
-            # print('set windfield', flowSimulation.time, time.time() - t)
+        # print('set windfield', flowSimulation.time, time.time() - t)
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process

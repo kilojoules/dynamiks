@@ -18,8 +18,9 @@ import os
 from multiclass_interface import mpi_interface
 from numpy import newaxis as na
 from h2lib._h2lib import H2Lib
-from dynamiks.views import XZView, XYView, EastNorthView, YZView
+from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView
 from pathlib import Path
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 
 
 def test_gl2uvw():
@@ -263,6 +264,22 @@ def test_set_windfield_3wt():
         npt.assert_allclose(atf.wsp_gx(60, curved_length=True), gx)
         npt.assert_allclose(atf.wsp_gy(60, curved_length=True), gy)
         npt.assert_allclose(atf.wsp_gz(60, curved_length=True), gz)
+
+    # axes = plt.subplots(3, 1)[1]
+    # fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
+    #                    XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
+    #                    XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]), block=False)
+    fs.wind_direction = 275
+
+    # axes = plt.subplots(3, 1)[1]
+    # fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
+    #                    XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
+    #                    XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]))
+
+    fs.step()
+    xyz = wt.rotor_positions_xyz
+    npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
+                                  wt.get_windspeed(*xyz))
     wt.h2.close()
 
 
