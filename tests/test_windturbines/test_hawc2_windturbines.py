@@ -21,6 +21,7 @@ from h2lib._h2lib import H2Lib
 from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView
 from pathlib import Path
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 
 
 def test_gl2uvw():
@@ -334,3 +335,27 @@ def test_hawc2_windturbine_distributed_mpi():
     mpi_interface.mpi = False
     mpi_interface.rank = 0
     mpi_interface.size = 1
+
+
+def test_raise_nan_error():
+    x, y = [0, 500], [0, 0]
+    ws = 10
+    ti = 0.1
+    turbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
+
+    site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
+
+    from h2lib_tests import tfp as h2_tfp
+    fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
+    windTurbines = HAWC2WindTurbinesDummy(x=x, y=y, htc_filename_lst=fn, types=[0],
+                                          suppress_output=True)
+
+    class NAN_AddedTurbulence(SynchronizedAutoScalingIsotropicMannTurbulence):
+        def scale(self, U, target_std=1):
+            self.mannTurbulenceField.uvw[:] = np.nan
+
+    fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=windTurbines,
+                                  addedTurbulenceModel=NAN_AddedTurbulence())
+    with pytest.raises(AssertionError, match="uvw passed to h2lib.set_windfield contains nan"):
+        fs.run(1)
