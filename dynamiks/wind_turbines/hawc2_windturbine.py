@@ -305,6 +305,7 @@ class FreeWindCoupling():
         self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz[0])
         self.last_windfield_update = - update_interval
         self.current_wind_direction = flowSimulation.wind_direction
+        self.current_transport_speed = site.turbulence_transport_speed
 
     def get_grid(self, site):
         tf = site.turbulenceField
@@ -325,7 +326,8 @@ class FreeWindCoupling():
     def step(self, flowSimulation):
         # import time
         # t = time.time()
-        if flowSimulation.wind_direction != self.current_wind_direction:
+        if (flowSimulation.wind_direction != self.current_wind_direction or
+                flowSimulation.site.turbulence_transport_speed != self.current_transport_speed):
             self.init_windfield(flowSimulation)
         elif flowSimulation.time >= self.last_windfield_update + self.windfield_update_interval:
             site = flowSimulation.site

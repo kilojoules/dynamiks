@@ -265,17 +265,24 @@ def test_set_windfield_3wt():
         npt.assert_allclose(atf.wsp_gy(60, curved_length=True), gy)
         npt.assert_allclose(atf.wsp_gz(60, curved_length=True), gz)
 
-    # axes = plt.subplots(3, 1)[1]
-    # fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
-    #                    XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
-    #                    XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]), block=False)
-    fs.wind_direction = 275
+    if 0:
+        axes = plt.subplots(3, 1)[1]
+        fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
+                           XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
+                           XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]), block=False)
+        fs.wind_direction = 275
 
-    # axes = plt.subplots(3, 1)[1]
-    # fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
-    #                    XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
-    #                    XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]))
-
+        axes = plt.subplots(3, 1)[1]
+        fs.show(MultiView([XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='u'), ax=axes[0]),
+                           XYView(y=np.linspace(-400, 600), flowVisualizer=Flow2DVisualizer(uvw='v'), ax=axes[1]),
+                           XZView(y=0, flowVisualizer=Flow2DVisualizer(uvw='w'), ax=axes[2])]))
+    else:
+        fs.wind_direction = 275
+    fs.step()
+    xyz = wt.rotor_positions_xyz
+    npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
+                                  wt.get_windspeed(*xyz))
+    fs.site.turbulence_transport_speed = 10
     fs.step()
     xyz = wt.rotor_positions_xyz
     npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
