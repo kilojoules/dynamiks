@@ -51,7 +51,7 @@ class UniformSite(Site):
             raise TypeError(err)
 
         xyz = view.XYZ
-        uvw = np.array([*xyz]) * 0
+        uvw = np.array([*xyz], dtype=float) * 0
         return self.add_mean_windspeed(xyz, uvw, time)
 
     def get_turbulence_intensity(self, xyz):

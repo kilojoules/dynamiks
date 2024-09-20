@@ -188,8 +188,12 @@ class View1D(Grid):
         if flowVisualizer:
             visualizers = (visualizers or []) + [flowVisualizer]
         xyz = dict(x=x, y=y, z=z)
-        ax_init_kwargs['xlim'] = (ax_init_kwargs.get('xlim', None) or
-                                  xyz[self.plane[0]] is not None and xyz[self.plane[0]][[0, -1]])
+        if self.plane == 'z':
+            ax_init_kwargs['ylim'] = (ax_init_kwargs.get('ylim', None) or
+                                      xyz[self.plane[0]] is not None and xyz[self.plane[0]][[0, -1]])
+        else:
+            ax_init_kwargs['xlim'] = (ax_init_kwargs.get('xlim', None) or
+                                      xyz[self.plane[0]] is not None and xyz[self.plane[0]][[0, -1]])
         Grid.__init__(self, x, y, z, adaptive=adaptive, visualizers=visualizers, ax=ax, **ax_init_kwargs)
 
     @property
@@ -222,6 +226,9 @@ class ZView(View1D):
     def __init__(self, x, y, z=None, adaptive=True, flowVisualizer=None, visualizers=None, ax=None, **ax_init_kwargs):
         View1D.__init__(self, x, y, z, adaptive, flowVisualizer=flowVisualizer, visualizers=visualizers,
                         ax=ax, **ax_init_kwargs)
+
+    def get_ax_init_kwargs(self):
+        return dict(ax=self.ax, ylabel=f'{self.plane[0]} [m]', axis='auto')
 
 
 class XYView(View2D):

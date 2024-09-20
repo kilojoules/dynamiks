@@ -2,7 +2,7 @@ from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWake
 from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, CutOffFrqLarsen2008, ParticleMotionModel,\
     XSpeed, FirstOrderLowPass, SOSFilter
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
-from dynamiks.views import XYView
+from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit
@@ -13,6 +13,10 @@ from scipy import signal
 import re
 from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
 from py_wake.utils.plotting import setup_plot
+from py_wake.deflection_models.jimenez import JimenezWakeDeflection
+from py_wake.deficit_models.noj import NOJDeficit
+from dynamiks.visualizers._visualizers import ParticleVisualizer
+from dynamiks.sites._site import UniformSite
 
 
 def get_damping(x, y, fs):
@@ -239,37 +243,42 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
     assert np.diff(pm_data.sel(type='vel', uvw='u'))[i] < -5
 
 
+@pytest.mark.parametrize('pmm_cls', [ParticleMotionModel, HillVortexParticleMotion])
 @pytest.mark.parametrize('spatial_filter,wakes,ref', [(CGIRotorAvg(7), False, 7),
                                                       (CGIRotorAvg(7), True, 5.49),
                                                       (EqGridRotorAvg(), False, 8),
                                                       (EqGridRotorAvg(3), False, (4 + 8 * 8) / 9)])
-def test_spatial_filter(spatial_filter, wakes, ref):
+def test_spatial_filter(pmm_cls, spatial_filter, wakes, ref):
     dt = 1
-    pmm = ParticleMotionModel(x_speed=XSpeed.Particle, include_wakes=wakes, temporal_filter=None,
-                              spatial_filter=spatial_filter)
-
-    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8, ti=.1,
-                                  particleMotionModel=pmm,
-                                  dt=dt, d_particle=.5, n_particles=8,
-                                  site='uniform')
+    pmm = pmm_cls(x_speed=XSpeed.Particle, include_wakes=wakes, temporal_filter=None,
+                  spatial_filter=spatial_filter)
 
     def mean_ws(xyz, uvw, time=None):
-        # 0m/s 5m around rotor center, 8m/s elsewhere
-        uvw[0] += 4 + 4 * ((xyz[1]**2 + (xyz[2] - 70)**2) > 25)
+        # 4m/s from 0 to 5m from rotor center, 8m/s elsewhere
+        uvw[0] += 4. + 4 * ((xyz[1]**2 + (xyz[2] - 70)**2) > 25)
         return uvw
-    fs.site.add_mean_windspeed = mean_ws
-    i = 0
+    site = UniformSite(ws=8., ti=.1)
+    site.add_mean_windspeed = mean_ws
+    fs = DefaultDWMFlowSimulation(x=[0, -200], y=[0, 0], ws=8,
+                                  particleMotionModel=pmm,
+                                  dt=dt, d_particle=.5, n_particles=8,
+                                  site=site)
+
+    i = 2
     ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, i], include_wakes=pmm.include_wakes, exclude_wake_from=[i]),
                            coords={'uvw': ['u', 'v', 'w']})
     pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, i], fs.particle_velocity_uip[:, 0, i]],
                            coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
     fs.step_handlers.extend([ws_dumper, pm_dumper])
 
-    #fs.visualize(60, dt=1, view=XZView(x=np.linspace(-300, 1000), z=np.linspace(0, 200), y=0))
+    if 0:
+        fs.visualize(100, dt=1, view=XZView(x=np.linspace(-300, 300, 500), z=np.linspace(0, 200, 500), y=0,
+                                            visualizers=[ParticleVisualizer(), lambda fs:plt.plot(*fs.particle_position_xip[[0, 2], 0, i], '.r', zorder=32)]))
+
     fs.run(60)
 
     pm_data = pm_dumper.to_xarray()  # [:200:10]
-    npt.assert_allclose(pm_data.sel(type='vel', uvw='u')[46:], ref, atol=0.1)
+    npt.assert_allclose(pm_data.sel(type='vel', uvw='u')[pm_data.sel(type='pos', uvw='u') == 0][1:], ref, atol=0.1)
 
 
 def test_invalid_spatial_filter():

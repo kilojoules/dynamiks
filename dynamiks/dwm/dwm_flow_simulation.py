@@ -177,18 +177,20 @@ class DWMFlowSimulation(FlowSimulation):
         self.windTurbinesParticles.set_position(list(np.moveaxis(self.particle_position_xip, 1, 0)))
 
     def get_active_particles_idx(self, wt_idx, x):
-        px = self.particle_position_xip[0, wt_idx]
-        px_ordered = np.roll(px, -self.boundary_particle_index[wt_idx])
-        px_ordered_mono_inc = np.maximum.accumulate(px_ordered)
-        p_idx_use_ordered = np.where(np.r_[1, np.diff(px_ordered_mono_inc)] > 0)[0]
+        if not np.any(self._active_particles[wt_idx]):
+            return []
+        px = np.array([self.particle_position_xip[0, wt_idx], np.arange(self.n_particles)])
+        px_ordered = np.roll(px, -self.boundary_particle_index[wt_idx], 1)
+        active_ordered = np.roll(self._active_particles[wt_idx], -self.boundary_particle_index[wt_idx])
+        px_active_ordered = px_ordered[:, active_ordered]
+        idx_mono_inc = np.where(np.r_[1, np.diff(np.maximum.accumulate(px_active_ordered[0]))] > 0)[0]
+        px_active_mono_inc = px_active_ordered[:, idx_mono_inc]
 
-        idx = np.searchsorted(px_ordered[p_idx_use_ordered], x)
+        idx = np.searchsorted(px_active_mono_inc[0], x)
         # we need 2 particles on both sides of x for pchip interpolation
         idx = (np.unique(idx) + np.arange(-2, 2)[:, na]).flatten()
-        idx = np.sort(np.unique(np.clip(idx, 0, len(p_idx_use_ordered) - 1)))
-        p_idx_use = (p_idx_use_ordered[idx] + self.boundary_particle_index[wt_idx]) % self.n_particles
-        p_idx_use = p_idx_use[self._active_particles[wt_idx, p_idx_use]]
-        return p_idx_use
+        idx = np.sort(np.unique(np.clip(idx, 0, len(idx_mono_inc) - 1)))
+        return px_active_mono_inc[1, idx].astype(int)
 
     def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], xarray=False):
         if isinstance(xyz, (list, tuple, np.ndarray)):
