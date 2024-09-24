@@ -1,8 +1,8 @@
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, CutOffFrqLarsen2008, ParticleMotionModel,\
-    XSpeed, FirstOrderLowPass, SOSFilter
-from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt
-from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points
+    XSpeed, FirstOrderLowPass, SOSFilter, PyWakeDeflectionModel
+from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, DemoWindTurbines
+from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points, MultiView
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit
@@ -13,10 +13,12 @@ from scipy import signal
 import re
 from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
 from py_wake.utils.plotting import setup_plot
-from py_wake.deflection_models.jimenez import JimenezWakeDeflection
 from py_wake.deficit_models.noj import NOJDeficit
 from dynamiks.visualizers._visualizers import ParticleVisualizer
 from dynamiks.sites._site import UniformSite
+from py_wake.wind_farm_models.engineering_models import PropagateDownwind
+from py_wake.deflection_models.jimenez import JimenezWakeDeflection
+from py_wake.deflection_models.gcl_hill_vortex import GCLHillDeflection
 
 
 def get_damping(x, y, fs):
@@ -348,11 +350,11 @@ def test_ParticleMotionModel(x_speed, wake, ref):
 
 @pytest.mark.parametrize('deficit_generator,T,ref_y,ref_z',
                          [(PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 65,
-                           [-0.0, 2.74, 12.31, 21.88, 30.26, 37.03, 42.54, 47.09, 50.89, 54.11],
-                          [70.0, 70.84, 73.76, 76.69, 79.25, 81.32, 83.0, 84.39, 85.55, 86.54]),
-                          (jDWMAinslieGenerator(), 50,
-                          [-0.0, 2.9, 6.52, 10.13, 13.68, 17.15, 20.55, 23.91, 27.25, 30.54],
-                          [70.0, 70.89, 71.99, 73.09, 74.18, 75.24, 76.28, 77.31, 78.33, 79.33])
+                           [-0.0, 2.72, 12.25, 21.76, 30.09, 36.82, 42.3, 46.82, 50.6, 53.8],
+                           [70.0, 70.84, 73.76, 76.69, 79.25, 81.32, 83.0, 84.39, 85.55, 86.53]),
+                             (jDWMAinslieGenerator(), 50,
+                              [-0.0, 2.88, 6.49, 10.07, 13.61, 17.06, 20.43, 23.78, 27.1, 30.37],
+                              [70.0, 70.89, 71.99, 73.09, 74.18, 75.24, 76.28, 77.31, 78.33, 79.33])
                           ])
 def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
@@ -382,3 +384,50 @@ def test_deflection_pywake_deficit(deficit_generator, T, ref_y, ref_z):
     npt.assert_array_almost_equal(-y[0], ref_y, 2)
     npt.assert_array_almost_equal(z[0] - 70, 70 - z[1])
     npt.assert_array_almost_equal(z[0], ref_z, 2)
+
+
+@pytest.mark.parametrize('deflectionModel,dt', [(JimenezWakeDeflection(beta=.1), 1),
+                                                (GCLHillDeflection(N=100), .1)])
+def test_PyWakeDeflectionModel(deflectionModel, dt):
+    k = .1
+    deficitModel = BastankhahGaussianDeficit(k=k)
+    deflectionModel._wake_deficitModel = deficitModel
+    windTurbines = DemoWindTurbines(x=[0, 0], y=[0, 200], z=0)
+    windTurbines.yaw = 20, -20
+    windTurbines.tilt = 6, -6
+    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
+                                  windTurbines=windTurbines,
+                                  particleMotionModel=PyWakeDeflectionModel(
+                                      deflectionModel, CutOffFrqLarsen2008),
+                                  n_particles=30,
+                                  dt=dt, d_particle=.5,
+                                  wakeDeficitModel=PyWakeDeficitGenerator(deficitModel),
+                                  site='uniform')
+    fs.run(100, verbose=0)
+
+    from py_wake.examples.data.hornsrev1 import V80
+    from py_wake.site import UniformSite as UniformSitePW
+
+    from py_wake.flow_map import XYGrid
+    for i in [0, 1]:
+        p_xp = fs.particle_position_xip[:, i, fs.get_active_particles_idx(i, np.linspace(0, 600))]
+
+        k = .1
+        wfm = PropagateDownwind(UniformSitePW(ws=10), V80(), deficitModel, deflectionModel=deflectionModel)
+        sim_res = wfm([0, 0], [0, 200], yaw=windTurbines.yaw, tilt=windTurbines.tilt, wd=[270])
+        sim_res.flow_map(XYGrid(x=p_xp[0], y=[0]))
+        hcw = -wfm.deflectionModel.hcw_ijlk[i, :, 0, 0]
+        dh = -wfm.deflectionModel.dh_ijlk[i, :, 0, 0]
+        if 0:
+            axes = plt.subplots(2, 1)[1]
+            fs.show(MultiView([XYView(x=np.linspace(-200, 1000), y=np.linspace(-200, 600),
+                                      visualizers=[ParticleVisualizer()], ax=axes[0]),
+                              XZView(x=np.linspace(-200, 1000), y=0, z=np.linspace(0, 200),
+                                     visualizers=[ParticleVisualizer()], ax=axes[1])]))
+            plt.figure()
+            plt.plot(p_xp[0], p_xp[1], '.-', label='dynamiks')
+            plt.plot(p_xp[0], hcw, '.-', label='pywake')
+            plt.legend()
+            plt.show()
+        npt.assert_allclose(p_xp[1], hcw, rtol=.03)  # decrease dt to get more accurate results
+        npt.assert_allclose(p_xp[2], dh + windTurbines.hub_height(i), rtol=.003)

@@ -22,16 +22,18 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
             else:
                 u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0, 0]  # waked ws
                 ws = u_scale
-
+            yaw, tilt = windTurbine.yaw_tilt()
             return {'D_src': windTurbine.diameter(),
                     'TI': windTurbine.rotor_avg_ti(),
                     'h': windTurbine.hub_height(),
                     'CT': windTurbine.ct(ws=ws),
+                    'yaw': yaw,
+                    'tilt': tilt,
                     'u_freestream': u_freestream,
                     'u_scale': u_scale}
         return get_kwargs
 
-    def new_particle_deficit(self, particle_position, ip, u_freestream, u_scale, D_src, TI, h, CT):
+    def new_particle_deficit(self, particle_position, ip, u_freestream, u_scale, D_src, TI, h, CT, yaw, tilt):
 
         kwargs = dict(D_src_il=np.reshape(D_src, (1, 1)),
                       WS_ilk=np.reshape(u_freestream / u_scale, (1, 1, 1)),
@@ -40,6 +42,8 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
                       TI_ilk=np.reshape(TI, (1, 1, 1)),
                       TI_eff_ilk=np.reshape(TI, (1, 1, 1)),
                       h_ilk=np.reshape(h, (1, 1, 1)),
+                      yaw_ilk=np.reshape(yaw, (1, 1, 1)),
+                      tilt_ilk=np.reshape(tilt, (1, 1, 1))
                       )
         return PyWakeDeficitProfile(particle_position=particle_position, generator=self,
                                     u_scale=u_scale, ip=ip, kwargs=kwargs)

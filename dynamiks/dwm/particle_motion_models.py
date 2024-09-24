@@ -5,6 +5,7 @@ from scipy import signal
 from scipy.signal._signaltools import _validate_sos
 from scipy.signal._sosfilt import _sosfilt
 from numpy import newaxis as na
+from py_wake.deflection_models.deflection_model import DeflectionIntegrator
 
 
 class CutOffFrq():
@@ -239,12 +240,73 @@ class HillVortexParticleMotion(ParticleMotionModel):
                                   for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
             yaw = [p.yaw for p in fs.windTurbinesParticles[i].particles[0][m]]
             tilt = [p.tilt for p in fs.windTurbinesParticles[i].particles[0][m]]
-            y, t = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction), np.deg2rad(tilt)
+            theta_yaw, theta_tilt = np.deg2rad(self.flowSimulation.wind_direction - np.array(yaw)), np.deg2rad(tilt)
             # total angle
-            total = np.arctan(np.hypot(np.tan(y), np.tan(t)))
-            self_induc_um = delta_U_w * [-0.4 * np.cos(total), -0.4 * np.sin(y), 0.4 * np.sin(t)]
+            w = np.tan(theta_yaw)
+            L = np.hypot(1, w)
+            h = np.tan(theta_tilt) * L
+            theta_total = np.arctan(np.hypot(w, h))
+            theta_total_direction = np.arctan2(h, w)
+
+            self_induc_um = delta_U_w * [-0.4 * np.cos(theta_total),
+                                         -0.4 * np.sin(theta_total) * np.cos(theta_total_direction),
+                                         0.4 * np.sin(theta_total) * np.sin(theta_total_direction)]
 
             position[:, i, m] = position_xip[:, i, m] + (new_velocity_uip[:, i, m] + self_induc_um) * self.dt
+        # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
+
+        return position, new_velocity_uip
+
+
+class PyWakeDeflectionModel(ParticleMotionModel):
+    def __init__(self, pyWakeDeflectionModel, x_speed=XSpeed.Global, temporal_filter=CutOffFrqLio2021,
+                 spatial_filter=None, include_wakes=False):
+        assert isinstance(
+            pyWakeDeflectionModel, DeflectionIntegrator), "pyWakeDeflectionModel must inherrit from py_wake.deflection_models.delection_model.DeflectionIntegrator"
+        self.pywakeDeflectionModel = pyWakeDeflectionModel
+        ParticleMotionModel.__init__(
+            self,
+            x_speed=x_speed,
+            temporal_filter=temporal_filter,
+            spatial_filter=spatial_filter,
+            include_wakes=include_wakes)
+
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+        position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
+
+        if wt_idx is None:
+            wt_idx = np.arange(self.flowSimulation.n_wt)
+
+        fs = self.flowSimulation
+        for i in wt_idx:
+            x_p = position_xip[0, i]
+            m = [p.yaw is not None for p in fs.windTurbinesParticles[i].particles[0]]
+            yaw = [p.yaw for p in fs.windTurbinesParticles[i].particles[0][m]]
+            tilt = [p.tilt for p in fs.windTurbinesParticles[i].particles[0][m]]
+            theta_yaw, theta_tilt = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction), np.deg2rad(tilt)
+            # total angle
+            w = np.tan(theta_yaw)
+            L = np.hypot(1, w)
+            h = np.tan(theta_tilt) * L
+            theta_total = np.arctan(np.hypot(w, h))
+            theta_total_direction = np.arctan2(h, w)
+
+            deflection_rate = [
+                self.pywakeDeflectionModel.get_deflection_rate(
+                    theta_ilk=total[na, na, na], **p.kwargs, dw_ijlkx=x, IJLK=(1, 1, 1, 1))[0, 0, 0, 0, 0]
+                for p, total, x in zip(fs.windTurbinesParticles[i].particles[0][m], theta_total, x_p[m])]
+            deflection_angle = np.arcsin(deflection_rate)
+
+            def polar2cart(r, theta, phi):
+                return np.array([np.cos(theta), np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi)])
+            M = np.array([polar2cart(1, deflection_angle, theta_total_direction),
+                          polar2cart(1, deflection_angle, theta_total_direction + np.pi / 2),
+                          polar2cart(1, deflection_angle + np.pi / 2, theta_total_direction),
+                          ]).T
+
+            position[:, i, m] = position_xip[:, i, m] + \
+                np.array([m @ uvw for m, uvw in zip(M, new_velocity_uip[:, i, m].T)]).T * self.dt
+
         # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
 
         return position, new_velocity_uip

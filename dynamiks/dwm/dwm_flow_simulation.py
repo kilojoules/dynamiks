@@ -147,7 +147,7 @@ class DWMFlowSimulation(FlowSimulation):
 
         if any(m):
             yaw, tilt = self.windTurbines.yaw_tilt()
-            yaw += self.wind_direction
+            yaw = self.wind_direction - yaw
 
             # emit old boundary particle
             for i, p in enumerate(self.boundary_particle_index):

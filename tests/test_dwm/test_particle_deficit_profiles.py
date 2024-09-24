@@ -18,6 +18,7 @@ import pytest
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 from dynamiks.visualizers._visualizers import ParticleVisualizer
+from py_wake.deficit_models.noj import NOJDeficit
 
 
 def test_pywake_wrapper():
@@ -80,7 +81,9 @@ def test_pywake_wrapper():
     ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()), 184,
      [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5]),
     ('ainslie', jDWMAinslieGenerator(), 120,
-     [0.0, 0.0, 0.0, 0.0, 0.06, 1.19, 3.89, 6.24, 6.23, 3.91, 1.03, 0.24, 2.07, 4.28, 3.79, 2.35, 3.84, 4.25, 1.98, 0.2])])
+     [0.0, 0.0, 0.0, 0.0, 0.06, 1.19, 3.89, 6.24, 6.23, 3.91, 1.03, 0.24, 2.07, 4.28, 3.79, 2.35, 3.84, 4.25, 1.98, 0.2]),
+    ('noj', PyWakeDeficitGenerator(deficitModel=NOJDeficit(rotorAvgModel=None)), 184,
+     [0.0, 0.0, 0.0, 0.0, 0.91, 1.1, 2.55, 2.55, 2.55, 2.55, 1.44, 1.37, 1.1, 1.1, 2.02, 2.21, 2.02, 1.1, 1.1, 1.1])])
 def test_profiles(l, deficit_generator, wake_width_ref, ref):
     ws = 10
     ti = .12
@@ -99,7 +102,8 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
     wake_width = np.array([fs.windTurbinesParticles[i].get_wake_radius(fs.particle_position_xip[0, i])[0] * 2
                            for i in range(4)])
     if 0:
-        fs.show(view=XYView(x=np.linspace(-100, 800), y=np.linspace(-200, 500), z=70), show=False)
+        fs.show(view=XYView(x=np.linspace(-100, 800, 500), y=np.linspace(-200, 500, 500), adaptive=False, z=70,
+                            visualizers=[ParticleVisualizer()]), block=False)
 
         c = plt.plot(deficit * 50 + px, py, label=l)[0].get_color()
         plt.plot(deficit[::50] * 50 + px[0], py[::50], '.', color=c)
