@@ -43,16 +43,28 @@ class ParticleDeficitProfile(ABC):
         else:
             return [(np.zeros(shape) + xyz) for xyz in [0, rel_y, rel_z]]
 
-    def get_profile_norm(self, x, rel_y, rel_z):
+    def get_profile_norm(self, x, rel_y, rel_z, wind_direction):
         if self.initial_position is None:
-            return np.zeros_like(rel_y)
+            return np.zeros((3,) + rel_y.shape)
         xyz = self.get_rel_xyz(x, rel_y, rel_z)
-        return self._get_profile_norm(*xyz)
+        profile = self._get_profile_norm(*xyz)
+        if self.yaw is not None and self.yaw != wind_direction:
+            w = np.tan(np.deg2rad(wind_direction - self.yaw))
+            L = np.hypot(1, w)
+            h = np.tan(np.deg2rad(-self.tilt)) * L
+            theta_total = np.arctan(np.hypot(w, h))
+            theta_total_direction = np.arctan2(h, w)
 
-    def get_profile(self, x, rel_y, rel_z):
-        return self.get_profile_norm(x, rel_y, rel_z) * self.u_scale(rel_y, rel_z)
+            projection = np.array([np.cos(theta_total), np.sin(theta_total) * np.cos(theta_total_direction),
+                                   np.sin(theta_total) * np.sin(theta_total_direction)])
+        else:
+            projection = np.array([1, 0, 0])
+        return np.array([p * profile for p in projection])
 
-    def get_profile_norm_gradient(self, x, rel_y, rel_z):
+    def get_profile(self, x, rel_y, rel_z, wind_direction):
+        return self.get_profile_norm(x, rel_y, rel_z, wind_direction) * self.u_scale(rel_y, rel_z)
+
+    def get_profile_norm_gradient(self, x, rel_y, rel_z, wind_direction):
         xyz = self.get_rel_xyz(x, rel_y, rel_z)
         return self._get_profile_norm_gradient(*xyz)
 

@@ -6,7 +6,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView
+from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView, MultiView, XZView
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,9 +14,8 @@ from py_wake.utils.plotting import setup_plot
 import xarray as xr
 from py_wake.examples.data.hornsrev1 import V80
 from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy, HAWC2WindTurbines
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbinesDummy
 from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindTurbinesParticles
-from py_wake.utils.layouts import rectangle
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.visualizers._visualizers import ParticleVisualizer
@@ -161,7 +160,7 @@ def test_changing_winddirection():
     power_dumper = DataDumper(lambda fs: np.round(fs.windTurbines.power() / 1000), coords={'wt': [0, 1]})
     fs = DefaultDWMFlowSimulation(x=[0, 400], y=[0, 0], site='uniform',
                                   step_handlers=[((50, 1), wd_changer), power_dumper])
-    ref = [1341.0, 1341.0, 1341.0, 1341.0, 522.0, 511.0, 516.0, 759.0, 1286.0, 1341.0, 1341.0]
+    ref = [1341.0, 1341.0, 1341.0, 1341.0, 522.0, 511.0, 527.0, 794.0, 1293.0, 1341.0, 1341.0]
     if 0:
         fs.visualize(100, view=EastNorthView(z=70, x=np.linspace(-800, 800), y=np.linspace(-800, 800)))
     fs.run(110)
@@ -237,3 +236,32 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
 def test_n_particles(wd):
     fs = DefaultDWMFlowSimulation(x=[0, 80 * 5], y=[0, 0], d_particle=0.1, n_particles=None, wind_direction=wd)
     assert fs.n_particles == np.maximum(np.ceil(np.cos(np.deg2rad(270 - wd)) * 400 * 1.2 / (.1 * 80)), 10)
+
+
+def test_particle_path():
+    fs = DefaultDWMFlowSimulation(x=[0, 100], y=[0, 200])
+    x = np.linspace(-100, 500)
+    pxyz = fs.get_particle_path(0, x)
+    npt.assert_array_equal(pxyz, [[], [], []])
+    fs.run(100)
+    if 0:
+        axes = plt.subplots(2, 1)[1]
+        fs.show(MultiView([
+            XYView(x=x, y=np.linspace(-100, 100), visualizers=[ParticleVisualizer()], ax=axes[0]),
+            XZView(x=x, y=0, z=np.linspace(0, 150), visualizers=[ParticleVisualizer()], ax=axes[1]),
+        ]), block=False)
+        for i, c in enumerate('ry'):
+            px, py, pz = fs.get_particle_path(i, x)
+            axes[0].plot(px, py, '--', color=c, zorder=32)
+            axes[1].plot(px, pz, '--', color=c, zorder=32)
+
+        plt.show()
+    ref = [[[22.45, 144.9, 267.35, 389.8], [-0.42, 16.45, -5.4, -47.2], [71.95, 66.3, 66.86, 75.42]],
+           [[144.9, 267.35, 389.8], [200.8, 199.24, 204.86], [72.11, 79.06, 64.42]]]
+    for wt_i in [0, 1]:
+        pxyz = fs.get_particle_path(wt_i, x[::10])
+        #print(np.round(pxyz, 2).tolist())
+        npt.assert_array_almost_equal(ref[wt_i], pxyz, 2)
+    npt.assert_array_equal(fs.get_particle_path(0, [100]), fs.get_particle_path(0, 100))
+    pxyz2 = fs.get_particle_path(wt_i)
+    npt.assert_array_almost_equal(np.interp(pxyz[0], pxyz2[0], pxyz2[1]), pxyz[1], 4)

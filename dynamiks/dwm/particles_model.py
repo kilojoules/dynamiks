@@ -69,7 +69,7 @@ class WindTurbineParticles():
     def emit_particle(self, p, particle_positions_x, yaw, tilt):
         self.particles[p].emit(particle_positions_x, yaw, tilt)
 
-    def get_deficit(self, xyz, particle_positions_xp, mask_p, t, rotor_position):
+    def get_deficit(self, xyz, particle_positions_xp, mask_p, t, rotor_position, wind_direction):
         if isinstance(xyz, Points):
             x, y, z = [np.atleast_1d(v) for v in xyz]
             YZ = [y, z]
@@ -82,26 +82,27 @@ class WindTurbineParticles():
             if isinstance(xyz, Grid):
                 x, y, z = [np.atleast_1d(v) for v in [xyz.x, xyz.y, xyz.z]]
                 YZ = np.meshgrid(y, z, indexing='ij')
-
+        s = (3,) + s
         if self.addedTurbulenceModel:
             u_deficit_norm_y = self.get(ParticleDeficitProfile.get_profile_norm, x, *YZ,
-                                        particle_positions_xp, mask_p).reshape(s)
+                                        particle_positions_xp, mask_p, wind_direction).reshape(s)
             deficit_norm_gradient_y = self.get(ParticleDeficitProfile.get_profile_norm_gradient, x, *YZ,
-                                               particle_positions_xp, mask_p).reshape(s)
+                                               particle_positions_xp, mask_p, wind_direction).reshape(s)
             deficit_norm_gradient_norm_y = deficit_norm_gradient_y * self.R
             deficit_uy = self.addedTurbulenceModel(
-                xyz, t, self.iwt, rotor_position, u_deficit_norm_y, deficit_norm_gradient_norm_y).reshape((3,) + s)
+                xyz, t, self.iwt, rotor_position, u_deficit_norm_y, deficit_norm_gradient_norm_y).reshape(s)
         else:
-            deficit_uy = np.zeros((3,) + s)
-        deficit_uy[0] += self.get(ParticleDeficitProfile.get_profile, x, *YZ, particle_positions_xp, mask_p).reshape(s)
+            deficit_uy = np.zeros(s)
+        deficit_uy += self.get(ParticleDeficitProfile.get_profile, x, *YZ, particle_positions_xp, mask_p,
+                               wind_direction).reshape(s)
         return deficit_uy
 
     def get_wake_radius(self, x):
         return np.array([ParticleDeficitProfile.get_wake_radius(p, x_)[0] for x_, p in zip(x, self.particles)])
 
-    def get(self, cls_method, x, y_j, z_j, particle_positions_xp, mask_p):
+    def get(self, cls_method, x, y_j, z_j, particle_positions_xp, mask_p, wind_direction):
         x0s, y0s, z0s = particle_positions_xp[:, mask_p]
-        res = np.zeros((len(x),) + y_j.shape)
+        res = np.zeros((3, len(x),) + y_j.shape)
         if len(x0s) <= 1:
             return res
         dy = pchip_interpolate(x0s, y0s, x)
@@ -114,8 +115,8 @@ class WindTurbineParticles():
             x0, x1 = x0s[p_i:p_i + 2]
             dx = x1 - x0
             for i in np.where((x >= x0s[p_i, na]) & (x < x0s[p_i + 1]))[0]:
-                v0 = cls_method(p0, x[i], y_j - dy[i], z_j - dz[i])
-                v1 = cls_method(p1, x[i], y_j - dy[i], z_j - dz[i])
+                v0 = cls_method(p0, x[i], y_j - dy[i], z_j - dz[i], wind_direction)
+                v1 = cls_method(p1, x[i], y_j - dy[i], z_j - dz[i], wind_direction)
                 w0 = np.where(dx != 0, ((x1 - x[i]) / dx), 1)
-                res[i] = v0 * w0 + v1 * (1 - w0)
+                res[:, i] = v0 * w0 + v1 * (1 - w0)
         return res

@@ -1,6 +1,6 @@
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, CutOffFrqLarsen2008, ParticleMotionModel,\
-    XSpeed, FirstOrderLowPass, SOSFilter, PyWakeDeflectionModel
+    XSpeed, FirstOrderLowPass, SOSFilter, PyWakeDeflectionModel, CutOffFrqLio2021
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, DemoWindTurbines
 from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points, MultiView
 import matplotlib.pyplot as plt
@@ -19,6 +19,7 @@ from dynamiks.sites._site import UniformSite
 from py_wake.wind_farm_models.engineering_models import PropagateDownwind
 from py_wake.deflection_models.jimenez import JimenezWakeDeflection
 from py_wake.deflection_models.gcl_hill_vortex import GCLHillDeflection
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 
 
 def get_damping(x, y, fs):
@@ -245,6 +246,47 @@ def test_ParticleMotionModel_temporal_filter_reset(sos_filter):
     assert np.diff(pm_data.sel(type='vel', uvw='u'))[i] < -5
 
 
+# @pytest.mark.parametrize('pmm_cls', [ParticleMotionModel, HillVortexParticleMotion])
+# def test_temporal_filter(pmm_cls):
+#     dt = .1
+#     axes = plt.subplots(2, 1)[1]
+#     for temporal_filter in [None, 5, 1, .1]:
+#         pmm = pmm_cls(x_speed=XSpeed.Global, include_wakes=False, temporal_filter=temporal_filter,
+#                       spatial_filter=CGIRotorAvg(7))
+#         fs = DefaultDWMFlowSimulation(x=[0], y=[0],
+#                                       particleMotionModel=pmm,
+#                                       dt=dt, d_particle=5, n_particles=20,
+#                                       )
+#
+#         p_i = -1
+#         fs.run(40)
+#         ws_dumper = DataDumper(lambda fs: fs.get_windspeed(fs.particle_position_xip[:, 0, p_i], include_wakes=pmm.include_wakes, exclude_wake_from=[0]),
+#                                coords={'uvw': ['u', 'v', 'w']})
+#         pm_dumper = DataDumper(lambda fs: [fs.particle_position_xip[:, 0, p_i], fs.particle_velocity_uip[:, 0, p_i]],
+#                                coords={'type': ['pos', 'vel'], 'uvw': ['u', 'v', 'w']})
+#         fs.step_handlers.extend([ws_dumper, pm_dumper])
+#
+#         if 0:
+#             axes = plt.subplots(2, 1)[1]
+#             fs.visualize(500, dt=10, view=MultiView([
+#                 XYView(x=np.linspace(-300, 4000, 500), y=np.linspace(-200, 200, 500), ax=axes[0],
+#                        flowVisualizer=Flow2DVisualizer(uvw='v', include_wakes=False),
+#                        visualizers=[ParticleVisualizer(),
+#                                     lambda fs:axes[0].plot(*fs.particle_position_xip[[0, 1], 0, p_i], '.r', zorder=32)]),
+#                 XZView(x=np.linspace(-300, 4000, 500), z=np.linspace(0, 200, 500), y=0, ax=axes[1],
+#                        flowVisualizer=Flow2DVisualizer(uvw='w', include_wakes=False),
+#                        visualizers=[ParticleVisualizer(),
+#                                     lambda fs:axes[1].plot(*fs.particle_position_xip[[0, 2], 0, p_i], '.r', zorder=32)]),
+#             ]))
+#         fs.run(500, verbose=0)
+#         pm_data = pm_dumper.to_xarray()
+#
+#         pm_data.sel(type='pos', uvw='v').plot(label=str(temporal_filter), ax=axes[0])
+#         pm_data.sel(type='pos', uvw='w').plot(label=str(temporal_filter), ax=axes[1])
+#     plt.legend()
+#     plt.show()
+
+
 @pytest.mark.parametrize('pmm_cls', [ParticleMotionModel, HillVortexParticleMotion])
 @pytest.mark.parametrize('spatial_filter,wakes,ref', [(CGIRotorAvg(7), False, 7),
                                                       (CGIRotorAvg(7), True, 5.49),
@@ -431,3 +473,43 @@ def test_PyWakeDeflectionModel(deflectionModel, dt):
             plt.show()
         npt.assert_allclose(p_xp[1], hcw, rtol=.03)  # decrease dt to get more accurate results
         npt.assert_allclose(p_xp[2], dh + windTurbines.hub_height(i), rtol=.003)
+
+
+def test_deflection_deficit_direction():
+    deficit_generator = PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit())
+    fs = DefaultDWMFlowSimulation(x=[0, 0, 0], y=[-200, 0, 200],
+                                  particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
+                                  dt=1, d_particle=.5,
+                                  wakeDeficitModel=deficit_generator,
+                                  site='uniform')
+    fs.windTurbines.yaw = 20, 0, -20
+    fs.windTurbines.tilt = 6, 0, -6
+    fs.run(100)
+    fs.step()
+
+    wake_center_pos_xi = np.array([fs.get_particle_path(i, 100)[:, 0] for i in range(3)]).T
+
+    uvw_ui = np.array([fs.get_windspeed(p, include_wakes=True)[:, 0] for p in wake_center_pos_xi.T]).T
+    c_lst = ['#1f77b4', '#ff7f0e', '#2ca02c']  # [plt.plot([])[0].get_color() for _ in range(3)]
+    if 0:
+        axes = plt.subplots(4, 3, figsize=(18, 10))[1]
+        fs.show(MultiView(
+            [XYView(z=70, x=np.linspace(-50, 800, 100), y=np.linspace(-300, 300), ax=ax,
+                    visualizers=[lambda fs, ax=ax:[ax.plot(100, py, '.', color=c)
+                                                   for c, py in zip(c_lst, wake_center_pos_xi[1])]],
+                    flowVisualizer=Flow2DVisualizer(uvw=uvw))
+             for ax, uvw in zip(axes[0], 'uvw')] +
+
+            [XZView(z=np.linspace(0, 150), x=np.linspace(-50, 800, 100), y=y,
+                    ax=ax, flowVisualizer=Flow2DVisualizer(uvw=uvw),
+                    visualizers=[lambda fs, ax=ax, z=z, c=c: ax.plot(100, z, '.', color=c)])
+             for axes, y, c, z in zip(axes[1:], wake_center_pos_xi[1], c_lst, wake_center_pos_xi[2])
+             for ax, uvw in zip(axes, 'uvw')]
+        ))
+    print(np.round(uvw_ui, 2).tolist())
+    ref = [[1.21, 0.18, 1.21],  # u yawed has same u, while perpendicular has higher deficit
+           [-3.2, 0.0, 3.2],  # wt0 pushes wake to the south resulting in negative y, opposite for wt2
+           [0.98, 0.0, -0.98]]  # wt pushes wake up resulting in positive w, opposite for wt2
+    # total deficit of yawed turbines, sqrt((10-1.21)**2+3.2**2+.98**2) is less than deficit of wt1, 10-.18, because
+    # the ct of the yawed turbines are calculated from the perpendicular projection of the wind speed.
+    npt.assert_array_almost_equal(uvw_ui, ref, 2)

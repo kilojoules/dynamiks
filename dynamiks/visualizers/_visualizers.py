@@ -82,12 +82,12 @@ class ParticleVisualizer(Visualizer):
 
             if self.deficit_profile:
                 for j, (x, y) in enumerate(xy.T):
-                    # TODO: 5x max(R)???
                     assert self.view.plane == 'xy', f'requested plane {self.view.plane} and only xy is implemented'
                     hcw = np.linspace(-self.deficit_extend, self.deficit_extend)
-                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(x, hcw, 0)
+                    deficit = fs.windTurbinesParticles[i].particles[0][j].get_profile(x, hcw, 0, fs.wind_direction)[
+                        self.xy_index]
 
-                    ax.plot(x + deficit * self.deficit_scale, y + hcw, color=c, zorder=32)
+                    ax.plot(x + deficit[0] * self.deficit_scale, y + hcw + deficit[1], color=c, zorder=32)
 
             if self.velocity:
                 u, v = fs.particle_velocity_uip[:, i, p_use_idx][self.xy_index]
@@ -97,9 +97,8 @@ class ParticleVisualizer(Visualizer):
                 ax.quiver(*xy, u, v, color=c, zorder=32)
 
             if len(p_use_idx) > 1:
-                x, y, z = fs.particle_position_xip[:, i, p_use_idx]
-                x_ = np.linspace(x[0], x[-1], 10000)
-                xy = np.array([x_, pchip_interpolate(x, y, x_), pchip_interpolate(x, z, x_)])[self.xy_index]
+                xyz = fs.get_particle_path(i)
+                xy = xyz[self.xy_index]
                 if isinstance(self.view, EastNorthView):
                     xy = get_east_north_height(
                         [xy[0], xy[1], xy[0] * 0], fs.wind_direction, fs.center_offset)[:2]

@@ -51,7 +51,7 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
         added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
         x, y, z = [v - rp for v, rp in zip(xyz, rotor_position)]
         x = x - self.transport_speed * time
-        add_turb_uvw = np.moveaxis(self.mannTurbulenceField(x, y, z), -1, 0).reshape((3,) + np.shape(deficit_norm))
+        add_turb_uvw = np.moveaxis(self.mannTurbulenceField(x, y, z), -1, 0).reshape(np.shape(deficit_norm))
         return add_turb_uvw * added_turb_weight[na]
 
 

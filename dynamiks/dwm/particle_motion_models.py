@@ -1,4 +1,5 @@
 import numpy as np
+from numpy import cos, sin
 from enum import Enum, auto
 from py_wake.rotor_avg_models.rotor_avg_model import NodeRotorAvgModel
 from scipy import signal
@@ -240,21 +241,16 @@ class HillVortexParticleMotion(ParticleMotionModel):
                                   for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
             yaw = [p.yaw for p in fs.windTurbinesParticles[i].particles[0][m]]
             tilt = [p.tilt for p in fs.windTurbinesParticles[i].particles[0][m]]
-            theta_yaw, theta_tilt = np.deg2rad(self.flowSimulation.wind_direction - np.array(yaw)), np.deg2rad(tilt)
-            # total angle
-            w = np.tan(theta_yaw)
-            L = np.hypot(1, w)
-            h = np.tan(theta_tilt) * L
-            theta_total = np.arctan(np.hypot(w, h))
-            theta_total_direction = np.arctan2(h, w)
 
-            self_induc_um = delta_U_w * [-0.4 * np.cos(theta_total),
-                                         -0.4 * np.sin(theta_total) * np.cos(theta_total_direction),
-                                         0.4 * np.sin(theta_total) * np.sin(theta_total_direction)]
+            # for 0<theta_yaw<180, self induc point in positive y direction
+            theta_yaw = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction)
+            theta_tilt = np.deg2rad(tilt)
+            self_induc_um = delta_U_w * .4 * [-np.cos(theta_yaw) * np.cos(theta_tilt),  # induc opposite x
+                                              np.cos(theta_tilt) * np.sin(theta_yaw),
+                                              np.sin(theta_tilt)]
 
             position[:, i, m] = position_xip[:, i, m] + (new_velocity_uip[:, i, m] + self_induc_um) * self.dt
         # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
-
         return position, new_velocity_uip
 
 
@@ -297,12 +293,18 @@ class PyWakeDeflectionModel(ParticleMotionModel):
                 for p, total, x in zip(fs.windTurbinesParticles[i].particles[0][m], theta_total, x_p[m])]
             deflection_angle = np.arcsin(deflection_rate)
 
-            def polar2cart(r, theta, phi):
-                return np.array([np.cos(theta), np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi)])
-            M = np.array([polar2cart(1, deflection_angle, theta_total_direction),
-                          polar2cart(1, deflection_angle, theta_total_direction + np.pi / 2),
-                          polar2cart(1, deflection_angle + np.pi / 2, theta_total_direction),
-                          ]).T
+            # def polar2cart(r, theta, phi):
+            #     return np.array([np.cos(theta), np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi)])
+            # M = np.array([polar2cart(1, deflection_angle, theta_total_direction),
+            #               polar2cart(1, deflection_angle, theta_total_direction + np.pi / 2),
+            #               polar2cart(1, deflection_angle + np.pi / 2, theta_total_direction),
+            #               ]).T
+
+            # axes of rotated coordinate system (same as above)
+            a, b = deflection_angle, theta_total_direction
+            M = np.array([[cos(a), sin(a) * cos(b), sin(a) * sin(b)],
+                          [cos(a), -sin(a) * sin(b), sin(a) * cos(b)],
+                          [-sin(a), cos(a) * cos(b), cos(a) * sin(b)]]).T
 
             position[:, i, m] = position_xip[:, i, m] + \
                 np.array([m @ uvw for m, uvw in zip(M, new_velocity_uip[:, i, m].T)]).T * self.dt

@@ -9,6 +9,7 @@ from py_wake.superposition_models import LinearSum
 from dynamiks.dwm.particles_model import WindTurbinesParticles
 from dynamiks.flow_simulation import FlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
+from scipy.interpolate._cubic import pchip_interpolate
 
 """
 suffixes:
@@ -192,6 +193,18 @@ class DWMFlowSimulation(FlowSimulation):
         idx = np.sort(np.unique(np.clip(idx, 0, len(idx_mono_inc) - 1)))
         return px_active_mono_inc[1, idx].astype(int)
 
+    def get_particle_path(self, wt_idx, x=None):
+        if x is None:
+            px = self.particle_position_xip[0, wt_idx, self._active_particles[wt_idx]]
+            x = np.linspace(px.min(), px.max(), 1000)
+        px, py, pz = self.particle_position_xip[:, wt_idx, self.get_active_particles_idx(wt_idx, x)]
+        if len(px) < 2:
+            return np.array([[], [], []])
+        x = np.atleast_1d(x)
+        x = x[(x >= px[0]) & (x <= px[-1])]
+
+        return np.array([x, pchip_interpolate(px, py, x), pchip_interpolate(px, pz, x)])
+
     def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], xarray=False):
         if isinstance(xyz, (list, tuple, np.ndarray)):
             view = Points(*xyz)
@@ -228,7 +241,7 @@ class DWMFlowSimulation(FlowSimulation):
 
         deficit_iug = self.windTurbinesParticles[src_wt_lst].get_deficit(
             view, [self.particle_position_xip[:, i] for i in src_wt_lst], mask_ip,
-            self.time, self.windTurbines.rotor_positions_xyz[:, src_wt_lst].T.tolist())
+            self.time, self.windTurbines.rotor_positions_xyz[:, src_wt_lst].T.tolist(), self.wind_direction)
         return self.superpositionModel(deficit_iug)
 
     def get_turbulence_intensity(self, xyz, include_wake_turbulence):
