@@ -1,7 +1,7 @@
 from dynamiks.dwm.added_turbulence_models import IsotropicMannTurbulence, AutoScalingIsotropicMannTurbulence,\
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, tfp
-from dynamiks.views import XYView, YView, GridSlice3D
+from dynamiks.views import XYView, YView, GridSlice3D, MultiView
 import numpy as np
 from dynamiks.visualizers.visualizer_utils import AxesInitializer
 from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer, Flow2DVisualizer, Flow
@@ -41,20 +41,17 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
     fs = DefaultDWMFlowSimulation(x=[-5 * D, 0, D * 5, D * 10], y=[0, 0, 0, 0], ws=U, ti=ti, site=site,
                                   addedTurbulenceModel=atm,
                                   step_handlers=step_handlers)
+
+    fs.run(22)  # wake from wt1 has just hit x=200
+    assert fs.get_windspeed(YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True), True)[0].min() < 5
     if 0:
-        fig = InteractiveFigure(figsize=(10, 8))
-        ax1, ax2 = fig.subplots(2)
+        ax1, ax2 = plt.subplots(2, 1)[1]
+        fs.visualize(100, MultiView([
+            YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True, ax=ax2),
+            XYView(z=70, x=np.linspace(-500, 500, 500), y=np.linspace(-200, 200), adaptive=False, ax=ax1,
+                   visualizers=[lambda fs:ax1.axvline(200)])
 
-        view1d = YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True, ax=ax2)
-        view2d = XYView(z=70, x=np.linspace(-500, 500), y=np.linspace(-200, 200), adaptive=False, ax=ax1)
-        flow_visualizer = Flow1DVisualizer(view=view1d)
-        step_handlers = (fs._visualization_step_handlers(view=view2d, flowVisualizer=Flow2DVisualizer(),
-                                                         particleVisualizer=False) +
-                         [AxesInitializer(ax=ax2),
-                          lambda fs:ax1.axvline(200),
-                          flow_visualizer, fig])
-
-        fs.step_handlers.extend(step_handlers)
+        ]))
 
     fs.run(100)
     view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=False)

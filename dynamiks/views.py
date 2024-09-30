@@ -127,9 +127,11 @@ class Grid(View):
                 s, axis = get_slice(xyz, n, mirror)
                 slices.append(s)
             else:
-                i = np.argmin(np.abs(xyz - getattr(self, n)))
-                slices.append(np.array(i))
-                axis = (xyz[1] - xyz[0]) * np.array(i) + xyz[0]
+                desired = getattr(self, n)
+                dactual = np.round(xyz[1] - xyz[0], 10)
+                idx = np.array(np.round((desired - xyz[0]) / dactual), dtype=int)
+                slices.append(idx)
+                axis = dactual * np.array(idx) + xyz[0]
             axes_lst.append(axis)
 
         self.x, self.y, self.z = axes_lst
