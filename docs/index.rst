@@ -49,5 +49,6 @@ Contents
     notebooks/Views
     notebooks/StepHandlers
     notebooks/MeanFlowVariations
+    notebooks/WindFarmControlSimple
     notebooks/ImplementationDetails
 
