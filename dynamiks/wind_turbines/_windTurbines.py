@@ -4,6 +4,7 @@ from dynamiks.utils.geometry import get_xyz
 from dynamiks.utils.data_dumper import DataDumper
 from numpy import newaxis as na
 from multiclass_interface import mpi_interface
+from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg
 
 
 class Sensors(DataDumper):
@@ -21,14 +22,16 @@ class Sensors(DataDumper):
             raise ValueError(f"Space not allowed in sensor name ('{name}')")
         if mpi_interface.rank < self.windTurbines.N:
             if getter is None:
-                setattr(self.windTurbines, f'_{name}', np.zeros(self.windTurbines.N))
+                object.__setattr__(self, f'_{name}', np.zeros(self.windTurbines.N))
 
                 def getter(wt):
-                    return getattr(wt, f'_{name}')
+                    return getattr(wt.sensors, f'_{name}')
 
                 if setter is None:
                     def setter(wt, value):
                         getter(wt)[:] = value
+                elif not setter:
+                    setter = None
 
             self.dict[name] = (getter, setter)
 
@@ -98,19 +101,23 @@ class Sensors(DataDumper):
 
 
 class WindTurbines(ABC):
-    def __init__(self, names, x, y, z=0, types=0):
+    def __init__(self, names, x, y, z=0, types=0, rotorAvgModel=CGIRotorAvg(7)):
         assert len(x) == len(y)
         self.N = len(x)
         z = np.zeros_like(x) + z
         self.positions_east_north = np.array([x, y, z], dtype=float)
         self.types = types = np.zeros(len(x), dtype=int) + types
+        self.rotorAvgModel = rotorAvgModel
         self.idx = np.arange(self.N)
         self._names = names
         self.sensors = Sensors(self)
-        self.step_handlers = [self.sensors]
+        self.add_sensor('rotor_avg_windspeed', setter=False)
+        self.add_sensor('rotor_avg_freestream', setter=False)
+        self.step_handlers = [self.update_sensors, self.sensors]
 
     def initialize(self, flowSimulation):
         self.flowSimulation = flowSimulation
+        self.update_sensors(flowSimulation)
 
     @abstractmethod
     def diameter(self, idx=slice(None)):
@@ -130,16 +137,28 @@ class WindTurbines(ABC):
         return get_xyz(self.rotor_positions_east_north, self.flowSimulation.wind_direction,
                        self.flowSimulation.center_offset)
 
-    def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
-        if not isinstance(idx, (int, np.integer)):
-            return np.array([WindTurbines.rotor_avg_windspeed(self, include_wakes, i)
-                            for i in np.atleast_1d(self.idx)[idx]]).T
+    def update_sensors(self, flowSimulation):
+        self.rotor_avg_windspeed = self._rotor_avg_windspeed(include_wakes=flowSimulation.time > 0).T
+        self.rotor_avg_freestream = self._rotor_avg_windspeed(include_wakes=False).T
 
-        rp = self.rotor_positions_xyz[:, idx]
-        # if len(np.shape(rp)) == 2:
-        #     rp = rp[:, list(np.atleast_1d(self.idx)).index(idx)]
-        # x,y,z is floats (not arrays) but get_windspeed returns a list, so extract for first position
-        return self.flowSimulation.get_windspeed(rp, include_wakes=include_wakes, exclude_wake_from=[idx])[:, 0]
+    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+
+        if not isinstance(idx, (int, np.integer)):
+            return np.array([WindTurbines._rotor_avg_windspeed(self, include_wakes, i)
+                            for i in np.atleast_1d(self.idx)[idx]]).T
+        # only one wt as we need to exclude self induction
+        rp_x = self.rotor_positions_xyz[:, idx]
+        ram = self.rotorAvgModel
+        if ram:
+            y, z, w = ram.nodes_x, ram.nodes_y, ram.nodes_weight
+            nodes_position_xn = rp_x[:, na] + np.array([y * 0, y, z])[na, :] * self.diameter(idx)
+            uvw_un = self.flowSimulation.get_windspeed(*nodes_position_xn, include_wakes=include_wakes,
+                                                       exclude_wake_from=[idx])
+            if w is None:
+                return np.mean(uvw_un, -1)
+            return np.sum(w * uvw_un, -1)
+        else:
+            return self.flowSimulation.get_windspeed(rp_x, include_wakes=include_wakes, exclude_wake_from=[idx])[:, 0]
 
     def rotor_avg_ti(self, idx=slice(None)):
         # TODO: Change to effective TI instead of ambient???

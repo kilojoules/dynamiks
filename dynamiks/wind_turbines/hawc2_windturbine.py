@@ -86,7 +86,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         self._rotor_position = self.h2.get_rotor_position()
         self._diameter = self.h2.get_diameter()
 
-    def add_sensor(self, name, getter, setter=None):
+    def add_sensor(self, name, getter=None, setter=None):
         """add a wind turbine sensor
 
         Sensor values available using: windTurbines.sensors.<name>
@@ -153,6 +153,8 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
             def __getattr__(self, name):
                 attr = getattr(self.windTurbines, name)
+                if isinstance(attr, (np.ndarray)):
+                    return attr[self.idx[0]]
                 argspec = inspect.getfullargspec(attr)
                 if ((inspect.ismethod(attr) or inspect.isfunction(attr)) and
                         'idx' in argspec.args + argspec.kwonlyargs):
@@ -161,17 +163,17 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                     return wrap
         return WindTurbine(self, idx)
 
-    def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         if include_wakes and self.time > 0:
             return np.array(self.h2[idx].get_rotor_avg_uvw()).T
-        return WindTurbines.rotor_avg_windspeed(self, include_wakes, idx=idx)
+        return WindTurbines._rotor_avg_windspeed(self, include_wakes, idx=idx)
 
     def ct(self, idx=slice(None), **_):
         # Tn = 1/2 rho ctn A (U cos theta)^2
         # ctx = ctn (cos theta)^2 = 2 Tn / (rho A U^2)
         T = self.sensors.aero_thrust[idx, 0] * 1000
         A = np.pi * (self.diameter(idx=idx) / 2)**2
-        U = np.array(self.rotor_avg_windspeed(include_wakes=True, idx=idx))[0]
+        U = self.rotor_avg_windspeed[idx, 0]
         ct_x = 2 * T / (1.225 * A * U**2)
         return ct_x
 
@@ -301,7 +303,7 @@ class FreeWindCoupling():
                                            box_offset_yz=np.transpose(h2_box_offset_xyz[1:]).tolist(),
                                            transport_speed=site.turbulence_transport_speed)
 
-        uvw_lst = [site.get_windspeed(grid) for grid in grid_lst]
+        uvw_lst = [np.asfortranarray(site.get_windspeed(grid)) for grid in grid_lst]
         self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz[0])
         self.last_windfield_update = - update_interval
         self.current_wind_direction = flowSimulation.wind_direction
@@ -334,7 +336,7 @@ class FreeWindCoupling():
             # print('set new wind field')
             grid_lst, h2_box_offset_xyz_lst = self.get_grid(site)
 
-            uvw_lst = [flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i])
+            uvw_lst = [np.asfortranarray(flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i]))
                        for i, grid in enumerate(grid_lst)]
             self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz_lst[0])
             self.last_windfield_update = flowSimulation.time
@@ -357,7 +359,7 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     """Dummy wind turbine with same Dynamiks interface and behaviour as HAWC2WindTurbines,
     but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2WindTurbines interface"""
 
-    def __init__(self, x, y, htc_filename_lst, types,
+    def __init__(self, x, y, htc_filename_lst, types=0,
                  case_name='', suppress_output=True):
         from h2lib_tests import tfp as h2_tfp
         htc_filename_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
@@ -375,8 +377,8 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     def ct(self, idx=slice(None), **_):
         return np.full(self.N, 8 / 9)[idx]
 
-    def rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
-        return WindTurbines.rotor_avg_windspeed(self, include_wakes, idx=idx)
+    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+        return WindTurbines._rotor_avg_windspeed(self, include_wakes, idx=idx)
 
     def axisymetric_induction(self, r, idx=slice(None)):
         tsr = 7

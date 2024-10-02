@@ -28,7 +28,7 @@ def test_pywake_wrapper():
     turbfield = RandomTurbulence(ti=0, ws=10)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield)
 
-    wt = PyWakeWindTurbines(x, y, V80())
+    wt = PyWakeWindTurbines(x, y, V80(), rotorAvgModel=None)
     deficit_model = FugaDeficit()
 
     ref = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.937, 0.937, 2.467, 2.479, 2.428, 2.37, 2.345, 2.335, 2.323,
@@ -66,7 +66,6 @@ def test_pywake_wrapper():
             View(ax=ax3, visualizers=[draw3])
         ])
         fs.visualize(100, view=view, verbose=False)
-
     fs.run(100, verbose=False)
     print(list(np.round(np.squeeze(tsd.data[::5]), 3)))
 
@@ -82,6 +81,8 @@ def test_pywake_wrapper():
      [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5]),
     ('ainslie', jDWMAinslieGenerator(), 120,
      [0.0, 0.0, 0.0, 0.0, 0.06, 1.19, 3.89, 6.24, 6.23, 3.91, 1.03, 0.24, 2.07, 4.28, 3.79, 2.35, 3.84, 4.25, 1.98, 0.2]),
+    ('ainslie', jDWMAinslieGenerator(scale_with_freestream=True), 120,
+     [0.0, 0.0, 0.0, 0.0, 0.06, 1.18, 3.91, 6.57, 6.92, 4.52, 1.19, 0.25, 2.07, 4.28, 3.79, 2.34, 3.84, 4.25, 1.98, 0.2]),
     ('noj', PyWakeDeficitGenerator(deficitModel=NOJDeficit(rotorAvgModel=None)), 184,
      [0.0, 0.0, 0.0, 0.0, 0.91, 1.1, 2.55, 2.55, 2.55, 2.55, 1.44, 1.37, 1.1, 1.1, 2.02, 2.21, 2.02, 1.1, 1.1, 1.1])])
 def test_profiles(l, deficit_generator, wake_width_ref, ref):

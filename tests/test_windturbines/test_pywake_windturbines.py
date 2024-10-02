@@ -82,7 +82,7 @@ def test_custom_input():
         coords={'derate': [1, 0], 'ws': u_p, }).transpose('derate', 'ws')
 
     pw_wt = WindTurbine(name='test', diameter=80, hub_height=70, powerCtFunction=PowerCtXr(ds, 'w'))
-    wt = PyWakeWindTurbines(x=[0, 500], y=[0, 0], windTurbine=pw_wt)
+    wt = PyWakeWindTurbines(x=[0, 500], y=[0, 0], windTurbine=pw_wt, rotorAvgModel=None)
     wt.add_sensor('derate', lambda self: self._derate, lambda self, value: setattr(self, '_derate', value))
 
     wt.sensors.derate = [0, 0]
@@ -101,7 +101,7 @@ def test_custom_input():
     m2 = (da.time > 200) & (da.time < 250)  # full wake, wt0 derated 20%
 
     # power of downstream wt increased by more than 10%
-    assert da.sel(sensor='power', wt=1)[m2].mean() > da.sel(sensor='power', wt=1)[m1].mean() * 1.1
+    assert da.sel(sensor='power', wt=1)[m2].mean().item() > da.sel(sensor='power', wt=1)[m1].mean().item() * 1.1
 
 
 def get_process_id(self):

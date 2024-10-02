@@ -44,16 +44,16 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
 
     fs.run(22)  # wake from wt1 has just hit x=200
     assert fs.get_windspeed(YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True), True)[0].min() < 5
+    fs.run(100)
     if 0:
         ax1, ax2 = plt.subplots(2, 1)[1]
-        fs.visualize(100, MultiView([
+        fs.show(MultiView([
             YView(x=200, z=70, y=np.linspace(-200, 200, 500), adaptive=True, ax=ax2),
             XYView(z=70, x=np.linspace(-500, 500, 500), y=np.linspace(-200, 200), adaptive=False, ax=ax1,
                    visualizers=[lambda fs:ax1.axvline(200)])
 
         ]))
 
-    fs.run(100)
     view1d = YView(x=200, z=70, y=np.linspace(0, 10, 10), adaptive=False)
     # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
     if isinstance(atm, SynchronizedAutoScalingIsotropicMannTurbulence):
@@ -62,7 +62,7 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
     else:
         ref = [4.55, 4.87, 5.14, 5.56, 5.35, 5.01, 5.15, 4.91, 4.8, 4.83]
     if 0:
-        plt.plot(view1d.y, fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze())
+        plt.plot(view1d.y, fs.get_windspeed(view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')
         plt.legend()
         plt.show()

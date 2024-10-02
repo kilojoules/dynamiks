@@ -152,7 +152,7 @@ def test_MultiView():
 
     class MyDraw(Visualizer):
         def __call__(self, fs):
-            ws = fs.windTurbines.sensors.to_xarray(True).wind_speed
+            ws = fs.windTurbines.sensors.to_xarray(True).rotor_avg_windspeed
             for wt in ws.wt.values:
                 ws.sel(wt=wt).plot(label=f'wt{wt}', ax=self.ax)
             self.ax.legend()
@@ -171,5 +171,3 @@ def test_MultiView():
 def test_data_dumper():
     fs = DefaultDWMFlowSimulation()
     fs.visualize(10, view=fs.windTurbines.sensors.get_view())
-    
-    

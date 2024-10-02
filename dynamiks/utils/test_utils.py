@@ -11,6 +11,7 @@ from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particles_model import WindTurbinesParticles
 from dynamiks.sites.mean_wind import MeanWind
+from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg
 
 
 tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
@@ -24,8 +25,8 @@ if not os.path.exists(tfp):  # pragma: no cover
 npt = numpy.testing
 
 
-def DemoWindTurbines(x=[0], y=[0], z=0, windTurbine=V80()):
-    return PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=windTurbine)
+def DemoWindTurbines(x=[0], y=[0], z=0, windTurbine=V80(), rotorAvgModel=None):
+    return PyWakeWindTurbines(x=x, y=y, z=z, windTurbine=windTurbine, rotorAvgModel=rotorAvgModel)
 
 
 def DemoSite(ws, ti):

@@ -15,18 +15,16 @@ class PyWakeDeficitGenerator(ParticleDeficitGenerator):
 
     def get_kwargs_func(self):
         def get_kwargs(windTurbine):
-            u_freestream = windTurbine.rotor_avg_windspeed(include_wakes=False)[0, 0]  # free stream ws
+            u_freestream = windTurbine.rotor_avg_freestream[0]  # free stream ws
             if self.scale_with_freestream:
                 u_scale = u_freestream
-                ws = None
             else:
-                u_scale = windTurbine.rotor_avg_windspeed(include_wakes=True)[0, 0]  # waked ws
-                ws = u_scale
+                u_scale = windTurbine.rotor_avg_windspeed[0]  # waked ws
             yaw, tilt = windTurbine.yaw_tilt()
             return {'D_src': windTurbine.diameter(),
                     'TI': windTurbine.rotor_avg_ti(),
                     'h': windTurbine.hub_height(),
-                    'CT': windTurbine.ct(ws=ws),
+                    'CT': windTurbine.ct(),
                     'yaw': yaw,
                     'tilt': tilt,
                     'u_freestream': u_freestream,

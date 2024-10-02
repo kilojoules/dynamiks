@@ -2,9 +2,8 @@ from abc import ABC, abstractmethod
 import numpy as np
 from numpy import newaxis as na
 from dynamiks.views import GridSlice3D, Points, Grid, View
-from py_wake.site.shear import Shear as PyWakeShear
 from dynamiks.sites.mean_wind import ConstantWindSpeed
-from dynamiks.sites.turbulence_fields import TurbulenceField
+from dynamiks.sites.turbulence_fields import TurbulenceField, MannTurbulenceField
 
 
 class Site(ABC):
@@ -41,6 +40,9 @@ class UniformSite(Site):
         """
         Site.__init__(self, ws)
         self.ti = ti
+        self.turbulenceField = MannTurbulenceField(uvw=np.zeros((3, 0)), alphaepsilon=1, L=1, Gamma=1, Nxyz=(2, 2, 2),
+                                                   dxyz=(1e6, 1e6, 1e6), double_xyz=(0, 0, 0))
+        self.turbulence_offset = [-5e5, -5e5, 0]
 
     def get_windspeed(self, view, time=None):
         assert isinstance(view, View)

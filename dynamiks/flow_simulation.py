@@ -24,7 +24,7 @@ step_handler_time = {}
 class FlowSimulation(ABC):
 
     def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None):
-
+        self.time = 0
         self.site = site
         site.initialize(self)
         self.step_handlers = step_handlers or []
@@ -32,14 +32,12 @@ class FlowSimulation(ABC):
         self._wind_direction = wind_direction
         wt_pos = windTurbines.positions_east_north
         self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
-        windTurbines.initialize(self)
         self.n_wt = windTurbines.N
+        windTurbines.initialize(self)
         self.windTurbines = windTurbines
         self.step_handlers = site.step_handlers + windTurbines.step_handlers + self.step_handlers
 
         self.dt = float(dt)
-        self.time = 0
-        self.n_wt = self.windTurbines.N
         # self.wt_diameters = self.windTurbines.diameter()
 
     @property
@@ -53,6 +51,7 @@ class FlowSimulation(ABC):
         self._wind_direction = wd
         self.particle_position_xip = get_xyz(p_pos_eip, self.wind_direction, self.center_offset)
         self.particle_velocity_uip = get_xyz(p_vel_eip, self.wind_direction, np.array([0, 0, 0]))
+        self.windTurbines.update_sensors(self)
 
     def run(self, time_stop, verbose=False):
         steps = int(np.ceil(np.round((time_stop - self.time) / self.dt, 6)))

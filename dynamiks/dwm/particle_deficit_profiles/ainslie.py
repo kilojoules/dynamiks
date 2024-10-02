@@ -39,7 +39,10 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
 
     def get_kwargs_func(self):
         def kwargs_func(windTurbine):
-            u_scale = windTurbine.rotor_avg_windspeed(include_wakes=not self.scale_with_freestream)[0]
+            if self.scale_with_freestream:
+                u_scale = windTurbine.rotor_avg_freestream[0]
+            else:
+                u_scale = windTurbine.rotor_avg_windspeed[0]
             r = np.linspace(0, self.r_max, self.n_r)
             a = windTurbine.axisymetric_induction(r)[:, 0]
             TI = windTurbine.rotor_avg_ti()[0]

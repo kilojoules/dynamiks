@@ -158,7 +158,7 @@ class DWMFlowSimulation(FlowSimulation):
             # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
             self.particle_position_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
-
+            self.windTurbines.update_sensors(self)
             # reset new boundary particle
             for i, p in enumerate(self.boundary_particle_index):
                 if m[i]:
@@ -178,8 +178,6 @@ class DWMFlowSimulation(FlowSimulation):
         self.windTurbinesParticles.set_position(list(np.moveaxis(self.particle_position_xip, 1, 0)))
 
     def get_active_particles_idx(self, wt_idx, x):
-        if not np.any(self._active_particles[wt_idx]):
-            return []
         px = np.array([self.particle_position_xip[0, wt_idx], np.arange(self.n_particles)])
         px_ordered = np.roll(px, -self.boundary_particle_index[wt_idx], 1)
         active_ordered = np.roll(self._active_particles[wt_idx], -self.boundary_particle_index[wt_idx])

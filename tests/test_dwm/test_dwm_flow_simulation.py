@@ -23,8 +23,8 @@ from dynamiks.visualizers._visualizers import ParticleVisualizer
 
 def test_windspeed_and_production():
     ws_dumper = DataDumper(data_dumper_function=lambda fs:
-                           [[fs.windTurbines.rotor_avg_windspeed(idx=wt, include_wakes=wakes)[0]
-                             for wakes in [False, True]] for wt in [0, 1, 2]],
+                           np.array([fs.windTurbines.rotor_avg_freestream[:, 0],
+                                     fs.windTurbines.rotor_avg_windspeed[:, 0]]).T,
                            coords={'wt': [0, 1, 2], 'wakes': [False, True]})
 
     power_dumper = DataDumper(data_dumper_function=lambda fs: [[fs.windTurbines.power(wakes, wt)
@@ -205,8 +205,10 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
         windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
+
         ref = [9.7, 7.5, 5.4, 3.4, 3.5, 5.5, 7.3, 7.7, 9.7, 11.6, 11.2,
                10.2, 10.7, 9.9, 8.1, 4.7, 0.3, -2.6, -2.3, 1.7, 5.6]
+    windTurbines.rotorAvgModel = None
 
     try:
         fs = DefaultDWMFlowSimulation(

@@ -1,25 +1,22 @@
 from h2lib_tests import tfp as h2_tfp
 import pytest
+from wetb.hawc2.htc_file import HTCFile
 
-from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
-from py_wake.examples.data.hornsrev1 import V80
-from py_wake.wind_turbines._wind_turbines import WindTurbines
-from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
-from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation, npt
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, HAWC2WindTurbinesDummy
-
-import numpy as np
-from py_wake.examples.data.dtu10mw._dtu10mw import DTU10MW
-from dynamiks.views import XYView, MultiView, XZView, YZView
-import matplotlib.pyplot as plt
-from dynamiks.views import XYView, EastNorthView, MultiView, XZView, YZView
-import matplotlib.pyplot as plt
 from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion
+from dynamiks.sites._site import UniformSite
+from dynamiks.utils.test_utils import tfp, DefaultDWMFlowSimulation, npt
+from dynamiks.views import XYView, EastNorthView, MultiView, XZView, YZView
 from dynamiks.visualizers._visualizers import ParticleVisualizer
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
-from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
-from py_wake.deficit_models.gaussian import ZongGaussianDeficit
-from wetb.hawc2.htc_file import HTCFile
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, HAWC2WindTurbinesDummy
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
+import matplotlib.pyplot as plt
+import numpy as np
+from py_wake.examples.data.dtu10mw._dtu10mw import DTU10MW
+from py_wake.examples.data.hornsrev1 import V80
+from py_wake.wind_turbines.generic_wind_turbines import GenericWindTurbine
+from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, GridRotorAvg
+
 
 fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
 x, y = [50, 500, 1000], [100, 0, -100]
@@ -64,13 +61,13 @@ def test_sensor_setter():
     npt.assert_array_equal(wt.sensors.yaw, (30, 30))
     wt.sensors.yaw = 10, 20
     npt.assert_array_equal(wt.sensors.yaw, (10, 20))
-    with pytest.raises(Exception, match="The 'wind_speed' sensor has no setter"):
-        wt.sensors.wind_speed = 10
+    with pytest.raises(Exception, match="The 'rotor_avg_windspeed' sensor has no setter"):
+        wt.sensors.rotor_avg_windspeed = 10
 
     with pytest.raises(ValueError, match="'yaw' is already a sensor name. Please use another name"):
         wt.add_sensor('yaw', lambda wt: wt.yaw)
 
-    with pytest.raises(ValueError, match="Space not allowed in sensor name \('sensor with space'\)"):
+    with pytest.raises(ValueError, match=r"Space not allowed in sensor name \('sensor with space'\)"):
         wt.add_sensor('sensor with space', lambda wt: wt.yaw)
 
 
@@ -127,3 +124,28 @@ def test_plot(wt_cls):
         ]), block=False)
     if 0:
         plt.show()
+
+
+@pytest.mark.parametrize('wt_cls', [PyWakeWindTurbines, HAWC2WindTurbines, HAWC2WindTurbinesDummy][:1])
+@pytest.mark.parametrize('rotorAvgModel,ref', [(CGIRotorAvg(7), [[7, 0, 0]]),
+                                               (GridRotorAvg(nodes_x=[-.5, 0, .5], nodes_y=[0, 0, 0]), [[(8 + 8 + 4) / 3, 0, 0]])])
+def test_rotor_average_windspeed(wt_cls, rotorAvgModel, ref):
+    if wt_cls == PyWakeWindTurbines:
+        wts = PyWakeWindTurbines(x=[0], y=[0], windTurbine=[V80()], rotorAvgModel=rotorAvgModel)
+    else:
+        htc_lst = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
+        wts = wt_cls(x=[0], y=[0],
+                     htc_filename_lst=htc_lst,
+                     suppress_output=True)
+
+    def mean_ws(xyz, uvw, time=None):
+        # 4m/s from 0 to 5m from rotor center, 8m/s elsewhere
+        uvw[0] += 4. + 4 * ((xyz[1]**2 + (xyz[2] - wts.hub_height(0))**2) > 25)
+        return uvw
+    site = UniformSite(ws=8., ti=.1)
+    site.add_mean_windspeed = mean_ws
+    fs = DefaultDWMFlowSimulation(windTurbines=wts, ws=8,
+                                  dt=1, d_particle=.5, n_particles=8,
+                                  site=site)
+    fs.step()
+    npt.assert_array_equal(fs.windTurbines.rotor_avg_windspeed, ref)
