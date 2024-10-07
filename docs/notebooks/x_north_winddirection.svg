@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="88mm"
+   height="64mm"
+   viewBox="0 0 88 64"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25, custom)"
+   sodipodi:docname="x_north_winddirection.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.122532"
+     inkscape:cx="440.52196"
+     inkscape:cy="305.11379"
+     inkscape:window-width="1920"
+     inkscape:window-height="1129"
+     inkscape:window-x="-8"
+     inkscape:window-y="-3"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1">
+    <inkscape:path-effect
+       effect="bspline"
+       id="path-effect17"
+       is_visible="true"
+       lpeversion="1.3"
+       weight="33.333333"
+       steps="2"
+       helper_size="0"
+       apply_no_weight="true"
+       apply_with_weight="true"
+       only_selected="false"
+       uniform="false" />
+    <inkscape:perspective
+       sodipodi:type="inkscape:persp3d"
+       inkscape:vp_x="-1.649917 : -91.806825 : 1"
+       inkscape:vp_y="0 : 999.99988 : 0"
+       inkscape:vp_z="187.13699 : -112.31289 : 1"
+       inkscape:persp3d-origin="105.00002 : -133.99997 : 1"
+       id="perspective10" />
+    <marker
+       style="overflow:visible"
+       id="ArrowWideRounded"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Wide, rounded arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         style="fill:none;stroke:context-stroke;stroke-width:1;stroke-linecap:round"
+         d="M 3,-3 0,0 3,3"
+         transform="rotate(180,0.125,0)"
+         sodipodi:nodetypes="ccc"
+         id="path10" />
+    </marker>
+    <marker
+       style="overflow:visible"
+       id="ArrowWide"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Wide arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         style="fill:none;stroke:context-stroke;stroke-width:1;stroke-linecap:butt"
+         d="M 3,-3 0,0 3,3"
+         transform="rotate(180,0.125,0)"
+         sodipodi:nodetypes="ccc"
+         id="path9" />
+    </marker>
+    <inkscape:path-effect
+       effect="bspline"
+       id="path-effect6"
+       is_visible="true"
+       lpeversion="1.3"
+       weight="33.333333"
+       steps="2"
+       helper_size="0"
+       apply_no_weight="true"
+       apply_with_weight="true"
+       only_selected="false"
+       uniform="false" />
+    <inkscape:path-effect
+       effect="bspline"
+       id="path-effect4"
+       is_visible="true"
+       lpeversion="1.3"
+       weight="33.333333"
+       steps="2"
+       helper_size="0"
+       apply_no_weight="true"
+       apply_with_weight="true"
+       only_selected="false"
+       uniform="false" />
+    <inkscape:path-effect
+       effect="bspline"
+       id="path-effect2"
+       is_visible="true"
+       lpeversion="1.3"
+       weight="33.333333"
+       steps="2"
+       helper_size="0"
+       apply_no_weight="true"
+       apply_with_weight="true"
+       only_selected="false"
+       uniform="false" />
+    <marker
+       style="overflow:visible"
+       id="Triangle"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Triangle arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         transform="scale(0.5)"
+         style="fill:context-stroke;fill-rule:evenodd;stroke:context-stroke;stroke-width:1pt"
+         d="M 5.77,0 -2.88,5 V -5 Z"
+         id="path135" />
+    </marker>
+    <inkscape:path-effect
+       effect="bspline"
+       id="path-effect1"
+       is_visible="true"
+       lpeversion="1.3"
+       weight="33.333333"
+       steps="2"
+       helper_size="0"
+       apply_no_weight="true"
+       apply_with_weight="true"
+       only_selected="false"
+       uniform="false" />
+  </defs>
+  <g
+     inkscape:label="Lag 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.565;stroke-dasharray:none;marker-end:url(#Triangle)"
+       d="M 74.666665,107.66666 C 69.444445,99.444443 64.222222,91.22222 59,83"
+       id="path1"
+       inkscape:path-effect="#path-effect1"
+       inkscape:original-d="M 74.666665,107.66666 C 69.444443,99.444444 64.222222,91.22222 59,83"
+       transform="rotate(31.79585,175.67856,26.358042)" />
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.565;stroke-dasharray:none;marker-end:url(#Triangle)"
+       d="M 74.666665,107.66666 C 69.444445,99.444443 64.222222,91.22222 59,83"
+       id="path2"
+       inkscape:path-effect="#path-effect4"
+       inkscape:original-d="M 74.666665,107.66666 C 69.444443,99.444444 64.222222,91.22222 59,83"
+       transform="rotate(154.73787,68.141174,71.74253)" />
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.565;stroke-dasharray:2.26, 0.565;stroke-dashoffset:0"
+       d="M 74.666665,107.66666 C 69.444445,99.444443 64.222222,91.22222 59,83"
+       id="path4"
+       inkscape:path-effect="#path-effect6"
+       inkscape:original-d="M 74.666665,107.66666 C 69.444443,99.444444 64.222222,91.22222 59,83"
+       transform="rotate(154.73787,56.856581,60.502071)" />
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.564999;stroke-dasharray:2.26, 0.564999;stroke-dashoffset:0;marker-start:url(#ArrowWide);marker-end:url(#ArrowWideRounded)"
+       id="path6"
+       sodipodi:type="arc"
+       sodipodi:cx="46.786797"
+       sodipodi:cy="41.860382"
+       sodipodi:rx="12.333332"
+       sodipodi:ry="12.333332"
+       sodipodi:start="4.7397793"
+       sodipodi:end="3.6135481"
+       sodipodi:arc-type="arc"
+       d="M 47.124568,29.531676 A 12.333332,12.333332 0 0 1 58.723895,38.759292 12.333332,12.333332 0 0 1 53.082529,52.465797 12.333332,12.333332 0 0 1 38.348267,50.854953 12.333332,12.333332 0 0 1 35.801732,36.253294"
+       sodipodi:open="true" />
+    <text
+       xml:space="preserve"
+       style="font-size:3.175px;fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none;stroke-dashoffset:0"
+       x="42.022495"
+       y="9.8959274"
+       id="text7"><tspan
+         sodipodi:role="line"
+         id="tspan7"
+         style="fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none"
+         x="42.022495"
+         y="9.8959274">North</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:3.175px;fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none;stroke-dashoffset:0"
+       x="74.313705"
+       y="59.864807"
+       id="text8"><tspan
+         sodipodi:role="line"
+         id="tspan8"
+         style="fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none"
+         x="74.313705"
+         y="59.864807">x</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:3.175px;fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none;stroke-dashoffset:0"
+       x="61.232231"
+       y="39.476562"
+       id="text10"><tspan
+         sodipodi:role="line"
+         id="tspan10"
+         style="fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none"
+         x="61.232231"
+         y="39.476562">wind_direction</tspan></text>
+    <rect
+       style="fill:none;stroke:#000000;stroke-width:0.165;stroke-dasharray:none;stroke-dashoffset:0"
+       id="rect16"
+       width="32.055508"
+       height="14.849242"
+       x="7.3698387"
+       y="-3.8799999"
+       transform="rotate(31.541367)" />
+    <text
+       xml:space="preserve"
+       style="font-size:3.175px;fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none;stroke-dashoffset:0"
+       x="11.225505"
+       y="6.2750649"
+       id="text16"
+       transform="rotate(29.668247)"><tspan
+         sodipodi:role="line"
+         id="tspan16"
+         style="fill:#000000;stroke:#000000;stroke-width:0.165;stroke-dasharray:none"
+         x="11.225505"
+         y="6.2750649">Turbulence field</tspan></text>
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.565;stroke-dasharray:none;marker-end:url(#Triangle)"
+       d="m 74.666665,107.66666 c -1.88406,-2.96639 -3.768124,-5.93279 -5.652185,-8.899183"
+       id="path16"
+       inkscape:path-effect="#path-effect17"
+       inkscape:original-d="m 74.666665,107.66666 c -1.884061,-2.96639 -3.768123,-5.93279 -5.652185,-8.899183"
+       transform="rotate(154.73787,62.829349,60.650613)"
+       sodipodi:nodetypes="cc" />
+  </g>
+</svg>
