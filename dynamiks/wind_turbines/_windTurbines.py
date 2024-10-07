@@ -52,7 +52,7 @@ class Sensors(DataDumper):
                 res = np.array([[v for wt_sensor in wt_sensors for v in wt_sensor]
                                for wt_sensors in res[:self.windTurbines.N]])
             return res
-        else:
+        elif mpi_interface.rank < self.windTurbines.N:
             return self.dict[name][0](self.windTurbines)
 
     def __setattr__(self, name, value):

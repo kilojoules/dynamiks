@@ -1,10 +1,9 @@
 from abc import abstractmethod, ABC
 import numpy as np
+from numpy import newaxis as na
 from dynamiks.visualizers.visualizer_utils import color_lst
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
 from itertools import product
-from scipy.interpolate._cubic import pchip_interpolate
-from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
 import matplotlib.pyplot as plt
 
 
@@ -113,6 +112,9 @@ class DataDumperVisualizer(Visualizer):
     def __call__(self, flowSimulation):
         labels = [", ".join(l) for l in product(*[[f'{v}' for v in v_lst]
                                                   for k, v_lst in self.dataDumper.coords.items()])]
-        for d, l in zip(np.atleast_2d(np.squeeze(self.dataDumper.data)).T, labels):
-            self.lines = self.ax.plot(self.dataDumper.time, d, label=l)
-        self.ax.legend(loc='upper left', bbox_to_anchor=(1, 1))
+        if len(self.dataDumper.time) > 1:
+            data = np.reshape(self.dataDumper.data, (len(self.dataDumper.time), -1))
+            for d, l in zip(data.T, labels):
+                self.lines = self.ax.plot(self.dataDumper.time, d, label=l)
+            if any(labels):
+                self.ax.legend(loc='upper left', bbox_to_anchor=(1, 1))

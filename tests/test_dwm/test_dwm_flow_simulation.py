@@ -6,7 +6,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
-from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView, MultiView, XZView
+from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView, MultiView, XZView, XView
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
@@ -137,6 +137,23 @@ def test_windspeed_grid(addedTurbulenceModel):
 def test_wind_direction(wd, ref_xy):
     fs = DefaultDWMFlowSimulation(x=[0, 200, 0, -200], y=[0, 0, 100, -100], wind_direction=wd)
     npt.assert_array_almost_equal(fs.windTurbines.rotor_positions_xyz[:2, :], ref_xy, 2)
+
+
+def test_get_wind_direction():
+    wd = 300
+    fs = DefaultDWMFlowSimulation(wind_direction=wd, site='uniform')
+
+    def add30deg(xyz, uvw, time):
+        theta = np.deg2rad(30)
+        uvw[0] += np.cos(theta) * 10
+        uvw[1] -= np.sin(theta) * 10
+        return uvw
+    fs.site.add_mean_windspeed = add30deg
+    assert fs.get_wind_direction([0, 0, 0], include_wakes=True, xarray=False) == 330
+    npt.assert_array_equal(fs.get_wind_direction(XView(y=0, z=70, x=[0, 100]), include_wakes=True), 330)
+    npt.assert_array_equal(fs.get_wind_direction(XView(y=0, z=70, x=[0, 100]), include_wakes=True, xarray=True), 330)
+    npt.assert_array_equal(fs.get_wind_direction(
+        XView(y=0, z=70, x=[0, 100]), include_wakes=True, xarray=True).sel(x=[0, 100]), 330)
 
 
 @pytest.mark.parametrize('windTurbines', [

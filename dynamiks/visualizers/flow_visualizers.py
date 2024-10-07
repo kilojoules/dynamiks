@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from dynamiks.visualizers._visualizers import Visualizer
+from mpl_toolkits.axes_grid1.axes_divider import make_axes_locatable
 
 
 class Flow():
@@ -40,8 +41,12 @@ class Flow2DVisualizer(Visualizer, Flow):
 
         X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
         c = self.ax.contourf(X, Y, flow, levels=levels)
-        if self.color_bar and not hasattr(self.ax, 'cb'):
-            self.ax.cb = plt.colorbar(c)
+        if self.color_bar:
+            if hasattr(self, 'cax'):
+                self.cax.clear()
+            else:
+                self.cax = make_axes_locatable(self.ax).append_axes("right", size="5%", pad="5%")
+            self.ax.cb = plt.colorbar(c, cax=self.cax)
 
 
 class Flow1DVisualizer(Flow2DVisualizer):

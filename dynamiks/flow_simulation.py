@@ -25,11 +25,11 @@ class FlowSimulation(ABC):
 
     def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None):
         self.time = 0
+        self._wind_direction = wind_direction
         self.site = site
         site.initialize(self)
         self.step_handlers = step_handlers or []
 
-        self._wind_direction = wind_direction
         wt_pos = windTurbines.positions_east_north
         self.center_offset = (wt_pos.max(1) + wt_pos.min(1)) / 2
         self.n_wt = windTurbines.N
@@ -86,6 +86,14 @@ class FlowSimulation(ABC):
     def get_windspeed(self, xyz, include_wakes=True, time=None, xarray=False):
         """"""
 
+    def get_wind_direction(self, xyz, include_wakes, xarray=False):
+        uvw = self.get_windspeed(xyz, include_wakes=include_wakes, xarray=xarray)
+        e, n, h = get_east_north_height(uvw, self.wind_direction, [0, 0, 0])
+        wd = (270 - np.rad2deg(np.arctan2(n, e))) % 360
+        if xarray:
+            wd = uvw[0].drop('uvw') * 0 + wd
+        return wd
+
     def _set_view_defaults(self, view, **kwargs):
         if 'flowVisualizer' in kwargs:  # pragma: no cover
             raise Exception(f"""show, visualize and animate with arguments view, flowVisualizer etc is deprecated.
@@ -135,7 +143,7 @@ class FlowSimulation(ABC):
 
         dt = dt or self.dt
         time_steps = int(np.ceil((time_stop - self.time) / dt))
-        self.step_handlers.append(view)
+        sh = self.add_step_handlers(view, t0=0, dt=dt)
         try:
             fig.animation = fig.animate(self, frames=time_steps, dt=dt, interval=interval or dt * 1000,
                                         repeat=False, verbose=verbose)
@@ -149,5 +157,5 @@ class FlowSimulation(ABC):
                 except (ModuleNotFoundError, AttributeError, AssertionError):
                     fig.show()
         finally:
-            self.step_handlers.remove(view)
+            self.step_handlers.remove(sh)
         return fig

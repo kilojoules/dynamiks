@@ -1,6 +1,6 @@
 import pytest
 
-from dynamiks.sites._site import TurbulenceFieldSite, Site, UniformSite
+from dynamiks.sites._site import TurbulenceFieldSite, Site, UniformSite, MetmastSite, NoTurbulenceField
 from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, DemoSite
 from dynamiks.views import XYView, YZView, GridSlice3D, Points, XZView, ZView
@@ -9,6 +9,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.site.shear import PowerShear, LogShear
 from dynamiks.sites.mean_wind import ConstantWindSpeed
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel
+from dynamiks.utils.geometry import get_east_north_height
+from dynamiks.utils.data_dumper import DataDumper
+from py_wake.utils.plotting import setup_plot
 
 
 def test_site():
@@ -120,3 +124,45 @@ def test_shear_int():
     fs = DefaultDWMFlowSimulation(site=site)
     npt.assert_allclose(fs.get_windspeed(XYView(z=70), False)[0].mean(),
                         (70 / 100)**.1 * 10 + 0.12, atol=.03)  # 0.12 offset due to non-zero mean turb at level
+
+
+def test_MetmastSite():
+    from py_wake.examples.data import example_data_path
+
+    d = np.load(example_data_path + "/time_series.npz")
+    dt = 600  # seconds between samples
+    start = int(3600 / dt * 24 * 23)  # start with day number 21.5
+    wd, ws, ws_std = [d[k][start:start + 6 * 12 + 1] for k in ['wd', 'ws', 'ws_std']]
+    #ti = np.minimum(ws_std/ws,.5)
+    t = np.arange(len(wd)) * dt
+
+    site = MetmastSite(ws=10, turbulenceField=NoTurbulenceField(ti=.05), wd_lst=wd, dt=dt,
+                       max_wd_step=0.02, update_interval=5)
+
+    def get_wd(flowSimulation):
+        e, n, h = get_east_north_height(fs.get_windspeed([0, 0, 0], include_wakes=False)[
+                                        :, 0], fs.wind_direction, [0, 0, 0])
+        return (270 - np.rad2deg(np.arctan2(n, e))) % 360
+
+    wd_dumper = DataDumper(get_wd)  # Instant wind direction relative to the North
+    wd_slow_dumper = DataDumper(lambda fs: fs.wind_direction)  # Turbulence transport direction
+    # Instant wind direction relative to turbulence transport direction
+    wd_small_dumper = DataDumper(lambda fs: get_wd(fs) - fs.wind_direction)
+
+    fs = DefaultDWMFlowSimulation(x=[-200, 200], y=[0, 0], site=site,
+                                  particleMotionModel=ParticleMotionModel(temporal_filter=None),
+                                  d_particle=0.5, n_particles=20,
+                                  dt=300,  # very high dt, only for demo purposes
+                                  step_handlers=[wd_dumper, wd_slow_dumper, wd_small_dumper])
+    wd_dumper(fs)
+    fs.run(3600 * 12, verbose=1)
+    if 0:
+        plt.plot(t, wd, label='metmast wd')
+        wd_dumper.to_xarray().plot(label='simulated wd')
+        wd_slow_dumper.to_xarray().plot(label='transport direction')
+        plt.plot(wd_small_dumper.time, np.unwrap(wd_small_dumper.data, period=360), label='relative wd')
+        setup_plot()
+        plt.show()
+    npt.assert_array_almost_equal(wd, np.interp(t, wd_dumper.time, wd_dumper.data))  # compare wd with prescribed
+    assert np.abs(np.diff(wd_slow_dumper.data)).max() / 300 * 5 < 0.02 + 1e-10
+    assert np.abs(np.unwrap(wd_small_dumper.data, period=360)).max() < 42

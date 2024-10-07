@@ -128,3 +128,16 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
         y = y - offset[1]
         z = z - offset[2]
         return np.moveaxis(hipersim.MannTurbulenceField.__call__(self, x, y, z), -1, 0).astype(float)
+
+
+class NoTurbulenceField(MannTurbulenceField):
+    def __init__(self, ti):
+        MannTurbulenceField.__init__(self, uvw=np.zeros((3, 0)), alphaepsilon=1, L=1, Gamma=1, Nxyz=(2, 2, 2),
+                                     dxyz=(1e6, 1e6, 1e6), double_xyz=(0, 0, 0))
+        self.ti = ti
+
+    def __call__(self, x, y, z, time):
+        return np.zeros((3,) + np.shape(x))
+
+    def get_turbulence_intensity(self, xyz, U):
+        return np.zeros_like(U) + self.ti
