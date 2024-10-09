@@ -86,7 +86,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         self._rotor_position = self.h2.get_rotor_position()
         self._diameter = self.h2.get_diameter()
 
-    def add_sensor(self, name, getter=None, setter=None):
+    def add_sensor(self, name, getter=None, setter=None, expose=False, ext_lst=None):
         """add a wind turbine sensor
 
         Sensor values available using: windTurbines.sensors.<name>
@@ -108,12 +108,12 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             def getter(wt):
                 return np.array(wt.h2.get_sensor_values(idx))
 
-        if isinstance(setter, int):
+        if setter != False and isinstance(setter, int):  # noqa # False is int-instance
             variable_sensor_index = setter
 
             def setter(wt, value):
                 wt.h2.set_variable_sensor_value(variable_sensor_index, value)
-        WindTurbines.add_sensor(self, name, getter, setter)
+        WindTurbines.add_sensor(self, name, getter, setter, expose=expose, ext_lst=ext_lst)
 
     @property
     def rotor_positions_east_north(self):
@@ -163,10 +163,10 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                     return wrap
         return WindTurbine(self, idx)
 
-    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+    def get_rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         if include_wakes and self.time > 0:
             return np.array(self.h2[idx].get_rotor_avg_uvw()).T
-        return WindTurbines._rotor_avg_windspeed(self, include_wakes, idx=idx)
+        return WindTurbines.get_rotor_avg_windspeed(self, include_wakes, idx=idx)
 
     def ct(self, idx=slice(None), **_):
         # Tn = 1/2 rho ctn A (U cos theta)^2
@@ -266,7 +266,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
         for i in range(self.N):
             ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
-                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'r')
+                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
             for b in range(sec_rel_pos_xibs.shape[2]):
                 ax.plot(sec_pos_xibs[xi, i, b],
                         sec_pos_xibs[yi, i, b], 'k')
@@ -280,7 +280,8 @@ class FreeWindCoupling():
         self.windTurbine = windTurbine
         self.flowSimulation = flowSimulation
         self.init_windfield(flowSimulation)
-        self.windTurbine.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())))
+        self.windTurbine.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())),
+                                    ext_lst=['u', 'v', 'w'])
 
     def init_windfield(self, flowSimulation):
         update_interval = self.windfield_update_interval
@@ -377,8 +378,8 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     def ct(self, idx=slice(None), **_):
         return np.full(self.N, 8 / 9)[idx]
 
-    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
-        return WindTurbines._rotor_avg_windspeed(self, include_wakes, idx=idx)
+    def get_rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+        return WindTurbines.get_rotor_avg_windspeed(self, include_wakes, idx=idx)
 
     def axisymetric_induction(self, r, idx=slice(None)):
         tsr = 7

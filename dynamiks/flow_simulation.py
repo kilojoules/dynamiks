@@ -51,7 +51,7 @@ class FlowSimulation(ABC):
         self._wind_direction = wd
         self.particle_position_xip = get_xyz(p_pos_eip, self.wind_direction, self.center_offset)
         self.particle_velocity_uip = get_xyz(p_vel_eip, self.wind_direction, np.array([0, 0, 0]))
-        self.windTurbines.update_sensors(self)
+        self.update_wind_turbine_sensors(self)
 
     def run(self, time_stop, verbose=False):
         steps = int(np.ceil(np.round((time_stop - self.time) / self.dt, 6)))
@@ -81,6 +81,10 @@ class FlowSimulation(ABC):
     def add_step_handlers(self, step_handlers, t0=0, dt=None):
         self.step_handlers.append(((t0, dt or self.dt), step_handlers))
         return self.step_handlers[-1]
+
+    @abstractmethod
+    def update_wind_turbine_sensors(self, flowSimulation):
+        ""
 
     @abstractmethod
     def get_windspeed(self, xyz, include_wakes=True, time=None, xarray=False):

@@ -10,6 +10,7 @@ from dynamiks.dwm.particles_model import WindTurbinesParticles
 from dynamiks.flow_simulation import FlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import ParticleNoWakeProfile
 from scipy.interpolate._cubic import pchip_interpolate
+from multiclass_interface import mpi_interface
 
 """
 suffixes:
@@ -103,10 +104,11 @@ class DWMFlowSimulation(FlowSimulation):
         check_model(particleMotionModel, ParticleMotionModel, arg_name="particleMotionModel")
         self.particleMotionModel = particleMotionModel
 
-        if addedTurbulenceModel:
-            addedTurbulenceModel.initialize(self)
         n_wt = self.windTurbines.N
         D = self.windTurbines.diameter()
+        self.update_wind_turbine_sensors(self)
+        if addedTurbulenceModel:
+            addedTurbulenceModel.initialize(self)
 
         self.d_particle = d_particle * D
         if n_particles is None:
@@ -138,6 +140,15 @@ class DWMFlowSimulation(FlowSimulation):
 
         self.particle_velocity_uip = self.particleMotionModel.reset_particles(self.particle_position_xip)
 
+    def update_wind_turbine_sensors(self, flowSimulation):
+        if mpi_interface.main or mpi_interface.COLLECTIVE_MPI:
+            wts = self.windTurbines
+            if 'rotor_avg_windspeed' not in wts.sensors.dict:
+                wts.add_sensor('rotor_avg_windspeed', expose=True, ext_lst=['u', 'v', 'w'])
+                wts.add_sensor('rotor_avg_freestream', expose=True, ext_lst=['u', 'v', 'w'])
+            wts.rotor_avg_windspeed = wts.get_rotor_avg_windspeed(include_wakes=flowSimulation.time > 0).T
+            wts.rotor_avg_freestream = wts.get_rotor_avg_windspeed(include_wakes=False).T
+
     def update_particles(self, flowSimulation):
         windturbine_positions = self.windTurbines.positions_xyz
         rotor_positions = self.windTurbines.rotor_positions_xyz
@@ -158,7 +169,7 @@ class DWMFlowSimulation(FlowSimulation):
             # update boundary_particle_index
             self.boundary_particle_index[m] = (self.boundary_particle_index[m] - 1) % self.n_particles
             self.particle_position_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
-            self.windTurbines.update_sensors(self)
+            self.update_wind_turbine_sensors(self)
             # reset new boundary particle
             for i, p in enumerate(self.boundary_particle_index):
                 if m[i]:
@@ -176,6 +187,7 @@ class DWMFlowSimulation(FlowSimulation):
             self.particle_position_xip, self.particle_velocity_uip)
 
         self.windTurbinesParticles.set_position(list(np.moveaxis(self.particle_position_xip, 1, 0)))
+        self.update_wind_turbine_sensors(self)
 
     def get_active_particles_idx(self, wt_idx, x):
         px = np.array([self.particle_position_xip[0, wt_idx], np.arange(self.n_particles)])

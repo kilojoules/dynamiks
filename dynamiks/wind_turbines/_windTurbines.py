@@ -13,16 +13,24 @@ class Sensors(DataDumper):
     def __init__(self, windTurbines):
         self.dict = {}
         self.windTurbines = windTurbines
-        DataDumper.__init__(self, data_dumper_function=self.get_all_sensor_values)
+        DataDumper.__init__(self, data_dumper_function=self.get_all_sensor_values,
+                            coords={'wt': np.arange(self.windTurbines.N), 'sensor': []})
 
-    def add_sensor(self, name, getter=None, setter=None):
+    def add_sensor(self, name, getter=None, setter=None, ext_lst=None):
         if name in self.dict:
             raise ValueError(f"'{name}' is already a sensor name. Please use another name")
         if ' ' in name:
             raise ValueError(f"Space not allowed in sensor name ('{name}')")
         if mpi_interface.rank < self.windTurbines.N:
+            if ext_lst:
+                dims = (self.windTurbines.N, len(ext_lst))
+                self.coords['sensor'].extend([f'{name}_{c}' for c in ext_lst])
+            else:
+                dims = self.windTurbines.N
+                self.coords['sensor'].append(name)
+
             if getter is None:
-                object.__setattr__(self, f'_{name}', np.zeros(self.windTurbines.N))
+                object.__setattr__(self, f'_{name}', np.zeros(dims))
 
                 def getter(wt):
                     return getattr(wt.sensors, f'_{name}')
@@ -30,8 +38,6 @@ class Sensors(DataDumper):
                 if setter is None:
                     def setter(wt, value):
                         getter(wt)[:] = value
-                elif not setter:
-                    setter = None
 
             self.dict[name] = (getter, setter)
 
@@ -61,25 +67,7 @@ class Sensors(DataDumper):
             return object.__setattr__(self, name, value)
         if mpi_interface.rank < self.windTurbines.N:
             setter = self.dict[name][1]
-            if setter is None:
-                raise Exception(f"The '{name}' sensor has no setter")
             setter(self.windTurbines, value)
-
-    def __call__(self, flowSimulation):
-        if self.coords == {}:
-            def get_names(name, n):
-                if n == 1:
-                    return [name]
-                else:
-                    return [f'{name}_{i}' for i in range(n)]
-            if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
-                names = [n for name, (g, _) in self.dict.items()
-                         for n in get_names(name, len(g(self.windTurbines)))]
-            else:
-                names = [n for name, (g, _) in self.dict.items()
-                         for n in get_names(name, np.array(g(self.windTurbines))[..., na].shape[1])]
-            self.coords = {'wt': np.arange(self.windTurbines.N), 'sensor': names}
-        DataDumper.__call__(self, flowSimulation)
 
     def get_all_sensor_values(self, flowSimulation):
         if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
@@ -111,13 +99,10 @@ class WindTurbines(ABC):
         self.idx = np.arange(self.N)
         self._names = names
         self.sensors = Sensors(self)
-        self.add_sensor('rotor_avg_windspeed', setter=False)
-        self.add_sensor('rotor_avg_freestream', setter=False)
-        self.step_handlers = [self.update_sensors, self.sensors]
+        self.step_handlers = [self.sensors]
 
     def initialize(self, flowSimulation):
         self.flowSimulation = flowSimulation
-        self.update_sensors(flowSimulation)
 
     @abstractmethod
     def diameter(self, idx=slice(None)):
@@ -137,14 +122,10 @@ class WindTurbines(ABC):
         return get_xyz(self.rotor_positions_east_north, self.flowSimulation.wind_direction,
                        self.flowSimulation.center_offset)
 
-    def update_sensors(self, flowSimulation):
-        self.rotor_avg_windspeed = self._rotor_avg_windspeed(include_wakes=flowSimulation.time > 0).T
-        self.rotor_avg_freestream = self._rotor_avg_windspeed(include_wakes=False).T
-
-    def _rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
+    def get_rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
 
         if not isinstance(idx, (int, np.integer)):
-            return np.array([WindTurbines._rotor_avg_windspeed(self, include_wakes, i)
+            return np.array([WindTurbines.get_rotor_avg_windspeed(self, include_wakes, i)
                             for i in np.atleast_1d(self.idx)[idx]]).T
         # only one wt as we need to exclude self induction
         rp_x = self.rotor_positions_xyz[:, idx]
@@ -191,7 +172,7 @@ class WindTurbines(ABC):
     def yaw_tilt(self):
         ""
 
-    def add_sensor(self, name, getter=None, setter=None, expose=False):
+    def add_sensor(self, name, getter=None, setter=None, expose=False, ext_lst=None):
         """add a wind turbine sensor
 
         Sensor values available using: windTurbines.sensors.<name>
@@ -206,11 +187,15 @@ class WindTurbines(ABC):
             function, f(wt, value) -> None,
         expose : boolean, optional
             if True, the getter/setter is exposed to the wind turbine enabling e.g. wt.yaw as a shorthand for wt.sensors.yaw
+        ext_lst : list or None
+            List of sensor name extensions in case the sensor returns more than one value,
+            e.g. the u,v and w components of the wind, see examples
         Examples
         --------
         windTurbines.add_sensor('power', lambda wt: wt.power())
+        windTurbines.add_sensor('ws', ext_lst=['u','v','w'])" # adds the three sensors: ws_u, ws_v, ws_w
         """
-        self.sensors.add_sensor(name, getter, setter)
+        self.sensors.add_sensor(name, getter, setter, ext_lst)
         if expose:
             setattr(self.__class__, name, property(lambda self, name=name: self.sensors.dict[name][0](self),
                                                    lambda self, value, name=name: self.sensors.dict[name][1](self, value)))

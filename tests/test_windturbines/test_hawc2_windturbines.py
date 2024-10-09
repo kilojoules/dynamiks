@@ -236,7 +236,7 @@ def test_set_windfield_3wt():
                            particleMotionModel=ParticleMotionModel(temporal_filter=0.1))
 
     fs.windTurbines.coupling.windfield_update_interval = 0.4
-    wt.add_sensor('rotor_speed', 'constraint bearing1 shaft_rot 2')
+    wt.add_sensor('rotor', 'constraint bearing1 shaft_rot 2', ext_lst=['angle', 'speed'])
     wt.add_sensor('yaw', 'general variable 1 0', 1)
 
     if os.path.isfile(h2lib_tfp + "DTU_10_MW/output_at_time_wt0.dat"):

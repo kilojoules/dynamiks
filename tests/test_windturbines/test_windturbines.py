@@ -61,8 +61,6 @@ def test_sensor_setter():
     npt.assert_array_equal(wt.sensors.yaw, (30, 30))
     wt.sensors.yaw = 10, 20
     npt.assert_array_equal(wt.sensors.yaw, (10, 20))
-    with pytest.raises(Exception, match="The 'rotor_avg_windspeed' sensor has no setter"):
-        wt.sensors.rotor_avg_windspeed = 10
 
     with pytest.raises(ValueError, match="'yaw' is already a sensor name. Please use another name"):
         wt.add_sensor('yaw', lambda wt: wt.yaw)
