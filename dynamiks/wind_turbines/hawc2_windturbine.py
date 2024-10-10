@@ -100,7 +100,13 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             if function: f(wt) -> sensor_value
         setter : int, function or None, optional
             if int, index of the HAWC2 'general variable' sensor to set
-            if function, f(wt, value) -> None,
+            if function, f(wt, value) -> None
+        expose : boolean, optional
+            if True, the getter/setter is exposed to the wind turbine enabling e.g. wt.yaw as a shorthand for wt.sensors.yaw
+        ext_lst : list or None
+            List of sensor name extensions in case the sensor returns more than one value,
+            e.g. the u,v and w components of the wind. In this case "add_sensor('ws', ext_lst=['u','v','w'])" will add
+            the three sensors: ws_u, ws_v, ws_w
         """
         if isinstance(getter, str):
             idx = self.h2.add_sensor(getter)
