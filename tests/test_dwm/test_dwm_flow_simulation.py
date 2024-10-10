@@ -7,7 +7,7 @@ from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbule
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
 from dynamiks.views import GridSlice3D, YView, EastNorthView, XYView, MultiView, XZView, XView
-from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
 from py_wake.utils.plotting import setup_plot
@@ -203,7 +203,7 @@ def test_turbulence_intensity():
     # WindTurbinesParticles,  # only needed to ensure eq when recalculating ref
     DistributedWindTurbinesParticles
 ])
-@pytest.mark.parametrize('windTurbines_cls', [ParallelPyWakeWindTurbines, HAWC2WindTurbinesDummy])
+@pytest.mark.parametrize('windTurbines_cls', [PyWakeWindTurbines, HAWC2WindTurbinesDummy])
 def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     ws = 10
     ti = 0.05
@@ -214,7 +214,7 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
 
     turbfield.scale_TI(ti=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
-    if windTurbines_cls == ParallelPyWakeWindTurbines:
+    if windTurbines_cls == PyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
         ref = [10.7, 9.8, 7.6, 0.8, 3.0, 9.2, 9.9, 8.8, 10.0, 11.7, 11.3,
                10.2, 10.9, 10.6, 10.4, 10.0, 5.5, -7.6, -3.6, 8.1, 9.8]

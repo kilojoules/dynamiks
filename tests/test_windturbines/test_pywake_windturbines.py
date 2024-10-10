@@ -1,4 +1,4 @@
-from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, ParallelPyWakeWindTurbines
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from py_wake.examples.data.hornsrev1 import V80
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from py_wake.wind_turbines._wind_turbines import WindTurbines, WindTurbine
@@ -115,8 +115,8 @@ def get_var(self, name):
 
 def test_parallel_windturbines():
     wt_lst = [V80(), GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]
-    with ParallelPyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
-                                    windTurbine=wt_lst, types=[0, 1, 0]) as wt:
+    with PyWakeWindTurbines(x=[50, 500, 1000], y=[100, 0, -100],
+                            windTurbine=wt_lst, types=[0, 1, 0]) as wt:
         npt.assert_array_equal(wt.rotor_positions_east_north, [[50, 500, 1000],
                                                                [100, 0, -100],
                                                                [70, 80, 70]])

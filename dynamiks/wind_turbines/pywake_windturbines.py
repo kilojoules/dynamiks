@@ -116,22 +116,22 @@ class PyWakeWindTurbines(WindTurbines):
                      'yz': (WindTurbinesPW.plot_yz, 270)}[view.plane]
         f(self, x, y, types=self.types, wd=wd, yaw=yaw, tilt=tilt, ax=ax)
 
-
-class DummyWT():
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-
-
-class ParallelPyWakeWindTurbines(PyWakeWindTurbines):
-    def __init__(self, x, y, windTurbine, types=0, z=0, rotorAvgModel=CGIRotorAvg(7), inductionModel=None):
-        PyWakeWindTurbines.__init__(self, x, y, windTurbine, types=types, z=z, rotorAvgModel=rotorAvgModel,
-                                    inductionModel=inductionModel)
-        self.dist_wt = MultiProcessClassInterface(DummyWT, [(x, y) for x, y in zip(x, y)])
-        atexit.register(self.dist_wt.close)
+    @property
+    def dist_wt(self):
+        if not hasattr(self, '_dist_wt'):
+            x, y, _ = self.positions_east_north
+            self._dist_wt = MultiProcessClassInterface(DummyWT, [(x, y) for x, y in zip(x, y)])
+            atexit.register(self._dist_wt.close)
+        return self._dist_wt
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.dist_wt.close()
+
+
+class DummyWT():
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
