@@ -185,7 +185,11 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
     def power(self, include_wakes=True, idx=slice(None)):
         assert include_wakes, "HAWC2WindTurbines cannot calculate power without wakes"
-        return self.sensors.aero_power[idx, 0]
+        power = self.sensors.aero_power
+        if mpi_interface.main:
+            return power[idx, 0]
+        else:  # pragma: no cover
+            return 0
 
     def axisymetric_induction(self, r, idx=slice(None)):
         R_lst = np.array(self.diameter(idx)) / 2
@@ -254,28 +258,42 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
     def plot_windTurbines(self, flowSimulation, view, ax):
         fs = flowSimulation
-        rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
-        sec_pos_xibs = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
-        if isinstance(view, EastNorthView):
-            pos_xi = self.positions_east_north
-            rotor_pos_xi = get_east_north_height(rotor_pos_xi, fs.wind_direction, fs.center_offset)
-            sec_pos_xibs = get_east_north_height(sec_pos_xibs, fs.wind_direction, fs.center_offset)
-            xi, yi = 0, 1
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            try:
+                rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
+                rotor_pos_xi, sec_rel_pos_xibs = rotor_pos_xi[:, 0], sec_rel_pos_xibs[:, 0]
+            except ChildProcessError:
+                rotor_pos_xi, sec_rel_pos_xibs = None, None
+            rotor_pos_xi = mpi_interface.comm.gather(rotor_pos_xi, root=0)
+            sec_rel_pos_xibs = mpi_interface.comm.gather(sec_rel_pos_xibs, root=0)
+            if mpi_interface.main:
+                rotor_pos_xi, sec_rel_pos_xibs = np.moveaxis(
+                    rotor_pos_xi[:self.N], 0, 1), np.moveaxis(sec_rel_pos_xibs[:self.N], 0, 1)
         else:
-            xi, yi = ['xyz'.index(v) for v in view.plane]
-            pos_xi = self.positions_xyz
+            rotor_pos_xi, sec_rel_pos_xibs = self.get_aerosection_positions()
 
-        tilt_i = np.deg2rad(self.yaw_tilt()[1])
-        # horizontal distance from tower bottom to rotor center
-        s = np.sqrt(np.sum((rotor_pos_xi[:2] - pos_xi[:2])**2, 0))
-        tower_top = np.array([pos_xi[0], pos_xi[1], rotor_pos_xi[2] - s * np.tan(tilt_i)])
+        if mpi_interface.main:
+            sec_pos_xibs = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
+            if isinstance(view, EastNorthView):
+                pos_xi = self.positions_east_north
+                rotor_pos_xi = get_east_north_height(rotor_pos_xi, fs.wind_direction, fs.center_offset)
+                sec_pos_xibs = get_east_north_height(sec_pos_xibs, fs.wind_direction, fs.center_offset)
+                xi, yi = 0, 1
+            else:
+                xi, yi = ['xyz'.index(v) for v in view.plane]
+                pos_xi = self.positions_xyz
 
-        for i in range(self.N):
-            ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
-                    [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
-            for b in range(sec_rel_pos_xibs.shape[2]):
-                ax.plot(sec_pos_xibs[xi, i, b],
-                        sec_pos_xibs[yi, i, b], 'k')
+            tilt_i = np.deg2rad(self.yaw_tilt()[1])
+            # horizontal distance from tower bottom to rotor center
+            s = np.sqrt(np.sum((rotor_pos_xi[:2] - pos_xi[:2])**2, 0))
+            tower_top = np.array([pos_xi[0], pos_xi[1], rotor_pos_xi[2] - s * np.tan(tilt_i)])
+
+            for i in range(self.N):
+                ax.plot([pos_xi[xi, i], tower_top[xi, i], rotor_pos_xi[xi, i]],
+                        [pos_xi[yi, i], tower_top[yi, i], rotor_pos_xi[yi, i]], 'k')
+                for b in range(sec_rel_pos_xibs.shape[2]):
+                    ax.plot(sec_pos_xibs[xi, i, b],
+                            sec_pos_xibs[yi, i, b], 'k')
 
 
 class FreeWindCoupling():

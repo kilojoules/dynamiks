@@ -21,7 +21,7 @@ class Sensors(DataDumper):
             raise ValueError(f"'{name}' is already a sensor name. Please use another name")
         if ' ' in name:
             raise ValueError(f"Space not allowed in sensor name ('{name}')")
-        if mpi_interface.rank < self.windTurbines.N:
+        if mpi_interface.main or mpi_interface.rank < self.windTurbines.N:
             if ext_lst:
                 dims = (self.windTurbines.N, len(ext_lst))
                 self.coords['sensor'].extend([f'{name}_{c}' for c in ext_lst])

@@ -58,16 +58,17 @@ class AnimationFigure():
 
 
 def update_figure(fig):
-    try:  # pragma: no cover
-        from IPython import get_ipython
-        assert 'IPKernelApp' in get_ipython().config
-        from IPython import display
-        display.display(fig)
-        display.clear_output(wait=True)
-    except (ModuleNotFoundError, AttributeError, AssertionError):
-        fig.canvas.draw()
-        fig.canvas.flush_events()
-        plt.pause(0.01)
+    if mpi_interface.main:
+        try:  # pragma: no cover
+            from IPython import get_ipython
+            assert 'IPKernelApp' in get_ipython().config
+            from IPython import display
+            display.display(fig)
+            display.clear_output(wait=True)
+        except (ModuleNotFoundError, AttributeError, AssertionError):
+            fig.canvas.draw()
+            fig.canvas.flush_events()
+            plt.pause(0.01)
 
 
 class AxesInitializer():
@@ -97,16 +98,18 @@ class AxesInitializer():
         #     # display.display(self.ax.figure)
         # except (ModuleNotFoundError, AttributeError, AssertionError):
         #     pass
-        if self.clear:
-            self.ax.cla()
+        from multiclass_interface import mpi_interface
+        if mpi_interface.main:
+            if self.clear:
+                self.ax.cla()
 
-        if self.xlabel:
-            self.ax.set_xlabel(self.xlabel)
-        if self.ylabel:
-            self.ax.set_ylabel(self.ylabel)
-        if self.title:
-            self.ax.set_title(self.title)
-        else:
-            self.ax.set_title(np.round(fs.time, 3))
+            if self.xlabel:
+                self.ax.set_xlabel(self.xlabel)
+            if self.ylabel:
+                self.ax.set_ylabel(self.ylabel)
+            if self.title:
+                self.ax.set_title(self.title)
+            else:
+                self.ax.set_title(np.round(fs.time, 3))
 
-        self.set_lim(fs)
+            self.set_lim(fs)

@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from dynamiks.visualizers._visualizers import Visualizer
 from mpl_toolkits.axes_grid1.axes_divider import make_axes_locatable
+from multiclass_interface import mpi_interface
 
 
 class Flow():
@@ -32,21 +33,24 @@ class Flow2DVisualizer(Visualizer, Flow):
 
     def __call__(self, flowSimulation):
         flow = self.get_flow(flowSimulation, self.view).T
-        if isinstance(self.levels, int):
-            self.value_lim = [np.floor(np.minimum(self.value_lim[0], flow.min())),
-                              np.ceil(np.maximum(self.value_lim[1], flow.max()))]
-            levels = np.linspace(self.value_lim[0], np.maximum(self.value_lim[1], self.value_lim[0] + 1), self.levels)
-        else:
-            levels = self.levels
-
-        X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
-        c = self.ax.contourf(X, Y, flow, levels=levels)
-        if self.color_bar:
-            if hasattr(self, 'cax'):
-                self.cax.clear()
+        if mpi_interface.main:
+            if isinstance(self.levels, int):
+                self.value_lim = [np.floor(np.minimum(self.value_lim[0], flow.min())),
+                                  np.ceil(np.maximum(self.value_lim[1], flow.max()))]
+                levels = np.linspace(self.value_lim[0],
+                                     np.maximum(self.value_lim[1], self.value_lim[0] + 1),
+                                     self.levels)
             else:
-                self.cax = make_axes_locatable(self.ax).append_axes("right", size="5%", pad="5%")
-            self.ax.cb = plt.colorbar(c, cax=self.cax)
+                levels = self.levels
+
+            X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
+            c = self.ax.contourf(X, Y, flow, levels=levels)
+            if self.color_bar:
+                if hasattr(self, 'cax'):
+                    self.cax.clear()
+                else:
+                    self.cax = make_axes_locatable(self.ax).append_axes("right", size="5%", pad="5%")
+                self.ax.cb = self.ax.figure.colorbar(c, cax=self.cax)
 
 
 class Flow1DVisualizer(Flow2DVisualizer):
@@ -54,11 +58,12 @@ class Flow1DVisualizer(Flow2DVisualizer):
         Flow.__init__(self, uvw, include_wakes)
 
     def __call__(self, flowSimulation):
-        flow = self.get_flow(flowSimulation, self.view)
-        if self.view.plane[0] == 'z':
-            self.view.ax.plot(flow, self.view.X)
-        else:
-            self.view.ax.plot(self.view.X, flow)
+        if mpi_interface.main:
+            flow = self.get_flow(flowSimulation, self.view)
+            if self.view.plane[0] == 'z':
+                self.view.ax.plot(flow, self.view.X)
+            else:
+                self.view.ax.plot(self.view.X, flow)
 
 
 class MPIDummyFlowVisualizer(Flow2DVisualizer):

@@ -19,7 +19,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
-  "numpy<2",
+  "numpy",
   "py_wake",
   "xarray",
   "matplotlib",
@@ -39,7 +39,7 @@ dynamic = ["version"]
 test  = ["h2lib","h2lib_tests", "nbconvert", "ipykernel"]
 hawc2 = ["h2lib", "wetb"]
 ellipsys = ["ellipsys_flow_simulation @ git+https://gitlab.windenergy.dtu.dk/DYNAMIKS/ellipsys.git"]
-mpi = ["mpi4py"]
+mpi = ["mpi4py<=3.1.6"] #  22/10/24: on sophia 4.0.1 gives error with Python/3.10.4-GCCcore-11.3.0-bare and 4.0.0 gives error with Python/3.11.2-GCCcore-12.2.0-bare
 docs = ["sphinx", "python-docs-theme", "numpydoc", "nbsphinx", "sphinx_copybutton", "sphinx_sitemap", "sphinx_rtd_theme", "ipympl", "ipykernel"]
 
 [tool.setuptools]
