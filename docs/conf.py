@@ -82,7 +82,7 @@ nbsphinx_timeout = 300
 
 # This is processed by Jinja2 and inserted before each notebook
 nbsphinx_prolog = r"""
-{% set docname = 'docs/' + env.doc2path(env.docname, base=None) %}
+{% set docname = 'docs' / env.doc2path(env.docname, base=None) %}
 
 
 .. only:: html
@@ -93,7 +93,7 @@ nbsphinx_prolog = r"""
     .. nbinfo::
 
 
-        :raw-html:`<a href="https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks/-/tree/master/{{ docname }}"><img alt="Edit on Gitlab" src="https://img.shields.io/badge/Edit%20on-Gitlab-blue?style=flat&logo=gitlab" style="vertical-align:text-bottom"></a>
+        :raw-html:`<a href="https://gitlab.windenergy.dtu.dk/DYNAMIKS/dynamiks/-/tree/main/{{ docname }}"><img alt="Edit on Gitlab" src="https://img.shields.io/badge/Edit%20on-Gitlab-blue?style=flat&logo=gitlab" style="vertical-align:text-bottom"></a>
         <a href="https://mybinder.org/v2/git/https%3A%2F%2Fgitlab.windenergy.dtu.dk%2FDYNAMIKS%2Fdynamiks.git/main?labpath={{ docname }}" target="_blank"><img alt="Launch with Binder" src="https://mybinder.org/badge_logo.svg" style="vertical-align:text-bottom"></a>`
 
 
