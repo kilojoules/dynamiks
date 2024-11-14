@@ -70,9 +70,9 @@ def test_windspeed_and_production():
                             [1.0, 0.8294646920198068, 0.855144263012068], atol=0.02)
 
         # wake_loss (max, min and mean)
-        npt.assert_allclose(1 - eff.min('time'), [0.0, 0.7206347579765005, 0.7539577666771913], atol=0.02)
-        npt.assert_allclose(1 - eff[60:].max('time'), [0.0, 0.29782703450248005, 0.29089187041223685], atol=0.02)
-        npt.assert_allclose(1 - eff[60:].mean('time'), [0.0, 0.5147842463987394, 0.5467172997827072], atol=0.02)
+        npt.assert_allclose(1 - eff.min('time'), [0.0, 0.72, 0.74], atol=0.02)
+        npt.assert_allclose(1 - eff[60:].max('time'), [0.0, 0.27, 0.28], atol=0.02)
+        npt.assert_allclose(1 - eff[60:].mean('time'), [0.0, 0.51, 0.54], atol=0.02)
     except BaseException:
         for v in [(ws.sel(wakes=True) / ws.sel(wakes=False)).min('time'),
                   (ws.sel(wakes=True) / ws.sel(wakes=False))[60:].max('time'),
@@ -212,7 +212,7 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
     )
 
-    turbfield.scale_TI(ti=ti, U=ws)
+    turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == PyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
@@ -275,8 +275,8 @@ def test_particle_path():
             axes[1].plot(px, pz, '--', color=c, zorder=32)
 
         plt.show()
-    ref = [[[22.45, 144.9, 267.35, 389.8], [-0.42, 16.45, -5.4, -47.2], [71.95, 66.3, 66.86, 75.42]],
-           [[144.9, 267.35, 389.8], [200.8, 199.24, 204.86], [72.11, 79.06, 64.42]]]
+    ref = [[[22.45, 144.9, 267.35, 389.8], [-0.42, 16.61, -5.4, -47.51], [71.96, 66.27, 66.94, 75.68]],
+           [[144.9, 267.35, 389.8], [200.81, 199.19, 205.01], [72.13, 79.11, 64.38]]]
     for wt_i in [0, 1]:
         pxyz = fs.get_particle_path(wt_i, x[::10])
         #print(np.round(pxyz, 2).tolist())

@@ -34,7 +34,7 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
 
     step_handlers = []
     turbfield = MannTurbulenceField.generate(dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
-    turbfield.scale_TI(ti=0, U=U)
+    turbfield.scale_TI(TI=0, U=U)
     turbfield.get_turbulence_intensity = lambda xyz, U: ti
     site = TurbulenceFieldSite(ws=U, turbulenceField=turbfield, turbulence_offset=(0, 0, 0))
 
@@ -60,7 +60,7 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
         # SynchronizedAutoScalingIsotropicMannTurbulence has a random wt dependent offset
         ref = [4.85, 4.88, 5.1, 4.42, 3.87, 4.32, 4.44, 4.47, 4.39, 4.38]
     else:
-        ref = [4.55, 4.87, 5.14, 5.56, 5.35, 5.01, 5.15, 4.91, 4.8, 4.83]
+        ref = [4.55, 4.86, 5.13, 5.54, 5.33, 5., 5.14, 4.9, 4.8, 4.83]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed(view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')

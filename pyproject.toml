@@ -24,7 +24,7 @@ dependencies = [
   "xarray",
   "matplotlib",
   "tqdm",
-  "hipersim",
+  "hipersim>=0.1.7",
   "jDWM",
   "multiclass_interface",
 ]

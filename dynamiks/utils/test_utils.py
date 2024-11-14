@@ -37,7 +37,7 @@ def DemoSite(ws, ti):
         _ws = ws.ws
     else:
         _ws = ws
-    turbfield.scale_TI(ti=ti, U=_ws)
+    turbfield.scale_TI(TI=ti, U=_ws)
     return TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
 
 

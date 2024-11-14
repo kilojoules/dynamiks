@@ -50,7 +50,7 @@ class MannTurbulenceField(hipersim.MannTurbulenceField, TurbulenceField):
 
     def get_turbulence_intensity(self, xyz, U):
         if self.transport_speed != self.ti[0]:
-            self.ti = (self.transport_speed, self.spectrum_TI(U=self.transport_speed, T=600, cutoff_frq=10))
+            self.ti = (self.transport_speed, self.spectrum_TI(U=self.transport_speed))
         return np.zeros_like(U) + self.ti[1]
 
     @staticmethod

@@ -42,7 +42,7 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
         # from a lower cut-off frequency (which corresponds to the Lx / transport speed) and up
         Lx = (self.mannTurbulenceField.Nxyz[0] - 1) * self.mannTurbulenceField.dxyz[0]
         T = Lx / U
-        self.mannTurbulenceField.scale_TI(ti=target_std, U=1, T=T)  # U=1 as ti=target_std for U=1
+        self.mannTurbulenceField.scale_TI(TI=target_std, U=1, T=T)  # U=1 as ti=target_std for U=1
 
     def __call__(self, xyz, time, wt_idx, rotor_position, deficit_norm, deficit_norm_gradient):
         if isinstance(xyz, Grid):

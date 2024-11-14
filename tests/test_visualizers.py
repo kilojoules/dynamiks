@@ -25,7 +25,7 @@ def test_flow_visualizer():
 
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
-    turbfield.scale_TI(ti=ti, U=ws)
+    turbfield.scale_TI(TI=ti, U=ws)
     turbfield.uvw[:, :3] = 5
     turbfield.uvw[:, :, :3] = 5
     turbfield.uvw[:, :, :, :3] = 5

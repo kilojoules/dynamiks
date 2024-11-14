@@ -252,7 +252,7 @@ class DWMFlowSimulation(FlowSimulation):
         deficit_iug = self.windTurbinesParticles[src_wt_lst].get_deficit(
             view, [self.particle_position_xip[:, i] for i in src_wt_lst], mask_ip,
             self.time, self.windTurbines.rotor_positions_xyz[:, src_wt_lst].T.tolist(), self.wind_direction)
-        return self.superpositionModel(deficit_iug)
+        return self.superpositionModel(np.array(deficit_iug))
 
     def get_turbulence_intensity(self, xyz, include_wake_turbulence):
         if isinstance(xyz, (list, tuple, np.ndarray)):

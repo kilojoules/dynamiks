@@ -1,6 +1,6 @@
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, CutOffFrqLarsen2008, ParticleMotionModel,\
-    XSpeed, FirstOrderLowPass, SOSFilter, PyWakeDeflectionModel, CutOffFrqLio2021
+    XSpeed, FirstOrderLowPass, SOSFilter, PyWakeDeflectionModel
 from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, DemoWindTurbines
 from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points, MultiView
 import matplotlib.pyplot as plt
@@ -13,7 +13,6 @@ from scipy import signal
 import re
 from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg, EqGridRotorAvg
 from py_wake.utils.plotting import setup_plot
-from py_wake.deficit_models.noj import NOJDeficit
 from dynamiks.visualizers._visualizers import ParticleVisualizer
 from dynamiks.sites._site import UniformSite
 from py_wake.wind_farm_models.engineering_models import PropagateDownwind
@@ -333,12 +332,12 @@ def test_invalid_spatial_filter():
 
 
 @pytest.mark.parametrize('x_speed,wake,ref', [
-    (XSpeed.Global, False, [81.6, 4.11, 60.37]),
-    (XSpeed.Global, True, [81.6, 4.11, 60.37]),
-    (XSpeed.Rotor, False, [98.48, 8.67, 59.34]),
-    (XSpeed.Rotor, True, [47.07, 1.03, 62.17]),
-    (XSpeed.Particle, False, [104.17, 10.2, 57.71]),
-    (XSpeed.Particle, True, [54.09, -0.36, 62.33]),
+    (XSpeed.Global, False, [81.6, 4.06, 60.46]),
+    (XSpeed.Global, True, [81.6, 4.06, 60.46]),
+    (XSpeed.Rotor, False, [98.32, 8.57, 59.44]),
+    (XSpeed.Rotor, True, [46.94, 0.99, 62.23]),
+    (XSpeed.Particle, False, [103.96, 10.09, 57.82]),
+    (XSpeed.Particle, True, [54.02, 0.42, 62.47]),
 ])
 def test_ParticleMotionModel(x_speed, wake, ref):
 

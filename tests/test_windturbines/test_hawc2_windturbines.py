@@ -297,7 +297,7 @@ def test_HAWC2WindTurbinesDummy():
     ti = 0.1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
-    turbfield.scale_TI(ti=ti, U=ws)
+    turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
 
     from h2lib_tests import tfp as h2_tfp

@@ -100,7 +100,7 @@ def test_shear(shear_cls, f):
 
     mannturbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc")
-    mannturbfield.scale_TI(ti=0, U=U)
+    mannturbfield.scale_TI(TI=0, U=U)
     mannturbfield.time_offset = (0, [-2500, -100, 20])
     for turbfield in [mannturbfield, RandomTurbulence(ti=0, ws=10)]:
         site = TurbulenceFieldSite(ws=ConstantWindSpeed(U, shear=shear_cls()), turbulenceField=turbfield,
