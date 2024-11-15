@@ -132,7 +132,7 @@ class WindTurbines(ABC):
         ram = self.rotorAvgModel
         if ram:
             y, z, w = ram.nodes_x, ram.nodes_y, ram.nodes_weight
-            nodes_position_xn = rp_x[:, na] + np.array([y * 0, y, z])[na, :] * self.diameter(idx)
+            nodes_position_xn = rp_x[:, na] + np.array([y * 0, y, z])[na, :] * self.diameter(idx) / 2
             uvw_un = self.flowSimulation.get_windspeed(*nodes_position_xn, include_wakes=include_wakes,
                                                        exclude_wake_from=[idx])
             if w is None:
