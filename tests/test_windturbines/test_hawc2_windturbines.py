@@ -51,6 +51,8 @@ def test_windturbine():
 
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/tmp.htc"]
     wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_filename_lst, types=0, suppress_output=True)
+    assert wt.htc_lst[0].output.buffer[0] == 10000
+    assert wt.htc_lst[0].simulation.log_deltat[0] == 10000
     npt.assert_array_almost_equal(wt.rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
 
     npt.assert_array_almost_equal(wt.diameter() / 2, 88.95765294)

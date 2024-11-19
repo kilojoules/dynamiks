@@ -20,7 +20,8 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 
 class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
-    def __init__(self, x, y, htc_filename_lst, types=0, case_name='', z=0, suppress_output=True, coupling=None):
+    def __init__(self, x, y, htc_filename_lst, types=0, case_name='', z=0, suppress_output=True, buffer=10000,
+                 coupling=None):
         WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, z, types)
         self.step_handlers.insert(0, self.step)
         self.time = 0
@@ -39,6 +40,10 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                          case_name.replace(" ", "_"))
             if 'output_at_time' in htc:
                 htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'
+            if buffer:
+                htc.simulation.log_deltat = buffer
+                for output in [v for k, v in htc.contents.items() if k.startswith('output') and k != 'output_at_time']:
+                    output.buffer = buffer
             htc.save()
             return htc
 
