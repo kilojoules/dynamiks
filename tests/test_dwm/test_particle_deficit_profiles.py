@@ -19,6 +19,8 @@ from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 from dynamiks.visualizers._visualizers import ParticleVisualizer
 from py_wake.deficit_models.noj import NOJDeficit
+from jDWM import EddyViscosityModel
+import warnings
 
 
 def test_pywake_wrapper():
@@ -143,6 +145,94 @@ def test_ainslie():
     fs.d_particle = 160
     # failed previously when trying to calculate deficit profile upstream of boundary particle initial position
     fs.run(20)
+
+
+def test_ainslie_viscosity_model():
+    for evm, w300_ref, l in [
+        (EddyViscosityModel.madsen, 63.3, 'madsen(k1=.07,k2=0.008'),
+        (EddyViscosityModel.madsen(TI=1, k1=.1), 55.3, 'madsen(k1=.1)'),
+        (EddyViscosityModel.madsen(TI=1, k2=.016), 61.5, 'madsen(k2=.016)'),
+        (EddyViscosityModel.larsen, 68.7, 'larsen(kamb=.1,k2=0.008'),
+        (EddyViscosityModel.larsen(TI=1, kamb=.2), 54.3, 'larsen(kamb=.2)'),
+        (EddyViscosityModel.larsen(TI=1, k2=.016), 66.7, 'larsen(k2=0.016)'),
+        (EddyViscosityModel.keck, 49.2, 'keck(k1=0.0914,k2=0.0216)'),
+        (EddyViscosityModel.keck(TI=1, k1=.15), 32.0, 'keck(k1=.15)'),
+        (EddyViscosityModel.keck(TI=1, k2=.04), 40.6, 'keck(k2=0.04)'),
+    ]:
+        fs = DefaultDWMFlowSimulation(
+            x=[0], y=[0],
+            dt=0.1,
+            site='uniform',
+            wakeDeficitModel=jDWMAinslieGenerator(viscosity_model=evm),
+        )
+        fs.run(50)
+        if 0:
+            ax = plt.gca()
+            fs.show(MultiView([YView(x=50, z=70, y=np.linspace(-100, 100), ax=ax),
+                               YView(x=150, z=70, y=np.linspace(-100, 100), ax=ax, clear=False),
+                               YView(x=300, z=70, y=np.linspace(-100, 100), ax=ax, clear=False),
+                               ]))
+
+        def get_width(x, ws=6):
+            y_lst = np.linspace(-100, 0, 1000)
+            u = fs.get_windspeed(YView(x=x, z=70, y=y_lst), include_wakes=True)[0]
+            return -2 * y_lst[np.searchsorted(-u, -ws)]
+
+        x_lst = np.linspace(10, 300)
+        plt.plot(x_lst, [get_width(x) for x in x_lst], label=l)
+        w300 = get_width(300)
+        print(np.round(w300, 1))
+        npt.assert_allclose(w300_ref, w300, atol=.1)
+    if 0:
+        plt.legend()
+        plt.show()
+    else:
+        plt.close('all')
+
+
+def test_unstable():
+    with pytest.warns(RuntimeWarning, match='The implicit solver is probably unstable for the current dr and dx'):
+        gen = jDWMAinslieGenerator(dx=0.03)
+        np.random.seed(0)
+
+        a = np.random.random(size=51)
+        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80)
+        y_lst = np.linspace(-200, 200)
+        z_lst = y_lst * 0
+
+        if 0:
+            for x in np.linspace(0, 1000, 5):
+                try:
+                    plt.plot(y_lst, pf._get_profile_norm(z_lst + x, y_lst, z_lst), label=x)
+                except BaseException:
+                    pass
+
+            plt.legend()
+            plt.show()
+        deficit = pf._get_profile_norm(z_lst + 1000, y_lst, z_lst)
+        assert np.abs(deficit).max() > 1
+
+
+def test_stable():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        dr = 3 / 50
+        dx = dr**2 * 50  # https://doi.org/10.5194/wes-8-1387-2023 recommends dx>dr^2*25, and dr^2*25 cause error for some seeds
+        gen = jDWMAinslieGenerator(dx=dx)
+    y_lst = np.linspace(-200, 200)
+    z_lst = y_lst * 0
+    for s in range(50):
+        np.random.seed(s)
+        a = np.random.random(size=51)
+        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80)
+
+        if 0:
+            for x in np.linspace(0, 1000, 5):
+                plt.plot(y_lst, pf._get_profile_norm(z_lst + x, y_lst, z_lst), label=x)
+            plt.legend()
+            plt.show()
+        deficit = pf._get_profile_norm(z_lst + 1000, y_lst, z_lst)
+        assert np.abs(deficit).max() <= 1
 
 
 if __name__ == '__main__':

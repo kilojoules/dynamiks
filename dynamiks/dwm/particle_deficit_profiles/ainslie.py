@@ -4,19 +4,22 @@ from dynamiks.dwm.particle_deficit_profiles.particle_deficit_profile import Part
 from jDWM import BoundaryCondition
 from jDWM import EddyViscosityModel
 from jDWM.Solvers import implicit
+from jDWM.EddyViscosityModel import madsen, larsen, IEC, keck
+import inspect
+import warnings
 
 
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
     def __init__(self, boundaryConditionModel=BoundaryCondition.madsen,
                  viscosity_model=EddyViscosityModel.madsen, solver=implicit(),
-                 scale_with_freestream=False, r_max=3, n_r=51):
+                 scale_with_freestream=False, r_max=3, n_r=51, dx=0.1):
         """
         Parameters
         ----------
         boundaryConditionModel : jDWM.BoundaryConditionModel, optional
             boundary condition
         viscosity_model : jDWM.EddyViscosityModel, optional
-            Eddy viscosity model
+            Eddy viscosity model, class or object (TI will be overriden, so it can be set to TI=1)
         solver : jDWM.Solver, optional
             solver
         scale_with_freestream : bool, optional
@@ -27,15 +30,25 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
         n_r : int
             Number of points in axisymmetric control volume
         """
-        assert issubclass(viscosity_model, EddyViscosityModel.EddyViscosityModel)
+        if inspect.isclass(viscosity_model):
+            viscosity_model = viscosity_model(TI=1)
+        assert (isinstance(viscosity_model, EddyViscosityModel.EddyViscosityModel))
         assert issubclass(boundaryConditionModel, BoundaryCondition.BoundaryCondition)
-
-        self.viscosity_model = viscosity_model
+        vm_kwargs = {k: getattr(viscosity_model, k, 'missing')
+                     for k in inspect.getfullargspec(viscosity_model.__init__).args[2:]}
+        self.viscosity_model = lambda TI, kwargs =vm_kwargs, cls=viscosity_model.__class__: cls(TI=TI, **kwargs)
         self.solver = solver
         self.boundaryConditionModel = boundaryConditionModel()
         self.scale_with_freestream = scale_with_freestream
         self.r_max = r_max
         self.n_r = n_r
+        dr = r_max / (n_r - 1)
+        if isinstance(solver, implicit) and (dr > .2 or dx < dr**2 * 25):
+            warnings.warn(
+                "The implicit solver is probably unstable for the current dr and dx. See https://doi.org/10.5194/wes-8-1387-2023 figure 2",
+                RuntimeWarning)
+
+        self.dx = dx
 
     def get_kwargs_func(self):
         def kwargs_func(windTurbine):
@@ -61,7 +74,7 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
 
 
 class AinslieDeficitProfile(ParticleDeficitProfile):
-    def __init__(self, generator, particle_position, ip, diameter, u_scale, r, U, V, TI, dx=0.1):
+    def __init__(self, generator, particle_position, ip, diameter, u_scale, r, U, V, TI):
         ParticleDeficitProfile.__init__(
             self,
             generator=generator,
@@ -73,7 +86,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
         self.dr = r[1] - r[0]
         self.U = U
         self.V = V
-        self.dx = dx
+        self.dx = self.generator.dx or 25. * self.dr**2
         self.evolved_x_R = 0
         self.dUdr = U * 0
         self.viscosity_model = self.generator.viscosity_model(TI=TI)
