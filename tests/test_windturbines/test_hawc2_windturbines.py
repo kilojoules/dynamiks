@@ -138,6 +138,7 @@ def test_set_windfield_1wt(offset):
                                       wt.h2.get_uvw([0, 0, -100])[0])
         npt.assert_array_almost_equal(fs.get_windspeed([0, 50, 100], include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
+    npt.assert_array_equal(wt.sensors.to_xarray().sensor[2:4], ['rotor_speed_0', 'rotor_speed_1'])
     wt.h2.close()
 
 

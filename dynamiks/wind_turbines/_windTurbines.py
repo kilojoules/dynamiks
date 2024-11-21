@@ -13,8 +13,9 @@ class Sensors(DataDumper):
     def __init__(self, windTurbines):
         self.dict = {}
         self.windTurbines = windTurbines
+        self.sensor_name_lst = []
         DataDumper.__init__(self, data_dumper_function=self.get_all_sensor_values,
-                            coords={'wt': np.arange(self.windTurbines.N), 'sensor': []})
+                            coords={'wt': np.arange(self.windTurbines.N)})
 
     def add_sensor(self, name, getter=None, setter=None, ext_lst=None):
         if name in self.dict:
@@ -24,10 +25,11 @@ class Sensors(DataDumper):
         if mpi_interface.main or mpi_interface.rank < self.windTurbines.N:
             if ext_lst:
                 dims = (self.windTurbines.N, len(ext_lst))
-                self.coords['sensor'].extend([f'{name}_{c}' for c in ext_lst])
+
+                self.sensor_name_lst.append([f'{name}_{c}' for c in ext_lst])
             else:
                 dims = self.windTurbines.N
-                self.coords['sensor'].append(name)
+                self.sensor_name_lst.append([name])
 
             if getter is None:
                 object.__setattr__(self, f'_{name}', np.zeros(dims))
@@ -62,7 +64,7 @@ class Sensors(DataDumper):
             return self.dict[name][0](self.windTurbines)
 
     def __setattr__(self, name, value):
-        if name in ['dict', 'windTurbines', 'data_dumper_function',
+        if name in ['dict', 'windTurbines', 'data_dumper_function', 'sensor_name_lst',
                     'time_step_interval', 'coords', 'data', 'time', 'time_step']:
             return object.__setattr__(self, name, value)
         if mpi_interface.rank < self.windTurbines.N:
@@ -76,8 +78,21 @@ class Sensors(DataDumper):
             if mpi_interface.rank == 0:
                 res = np.array([[v for wt_sensor in wt_sensors for v in np.atleast_2d(wt_sensor)]
                                for wt_sensors in res[:self.windTurbines.N]])
+                if 'sensor' not in self.coords:
+                    # res = [np.atleast_2d(np.transpose(g(self.windTurbines))) for g, _ in self.dict.values()]
+                    # sensor_name_lst = [[s, [f'{s[0]}_{i}' for i in range(n)]][np.shape(s)[0] != n]
+                    #                    for s, n in zip(self.sensor_name_lst, [r.shape[0] for r in res])]
+                    self.coords['sensor'] = [s for s in self.sensor_name_lst for s in s]
+
             return res
         else:
+
+            if 'sensor' not in self.coords:
+                res = [np.atleast_2d(np.transpose(g(self.windTurbines))) for g, _ in self.dict.values()]
+                sensor_name_lst = [[s, [f'{s[0]}_{i}' for i in range(n)]][np.shape(s)[0] != n]
+                                   for s, n in zip(self.sensor_name_lst, [r.shape[0] for r in res])]
+                self.coords['sensor'] = [s for s in sensor_name_lst for s in s]
+                return np.concatenate(res).T
             return np.array([v for g, _ in self.dict.values()
                             for v in np.atleast_2d(np.transpose(g(self.windTurbines)))]).T
 
