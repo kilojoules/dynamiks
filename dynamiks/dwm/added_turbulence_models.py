@@ -4,6 +4,7 @@ from numpy import newaxis as na
 from hipersim.turbgen.spectral_tensor import MannTurbulenceInput
 import os
 from dynamiks.views import GridSlice3D, Grid
+from pathlib import Path
 
 
 class AddedTurbulenceModel():
@@ -11,6 +12,13 @@ class AddedTurbulenceModel():
 
 
 class IsotropicMannTurbulence(AddedTurbulenceModel):
+    """
+    From IEC 61400-1 - 2017, Annex E section 2.3:
+    "Although violating the second order statistics (i.e. the cross correlation), the
+    in-homogeneity of the induced turbulence is approximated by simple scaling of a
+    homogeneous and isotropic turbulence field with a length scale equal to one rotor diameter
+    and a turbulence standard deviation equal to 1m/s"
+    """
 
     def __init__(self, mannTurbulenceField, km1=0.6, km2=0.35):
         self.mannTurbulenceField = mannTurbulenceField
@@ -37,12 +45,8 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
             HighFreqComp=False, double_xyz=(0, 0, 0), cache_spectral_tensor=cache_spectra_tensor)
         return IsotropicMannTurbulence(mannTurbulenceField=mtf, km1=km1, km2=km2)
 
-    def scale(self, U, target_std=1):
-        # to scale the turbulence, we need to calculate the variance of the spectra
-        # from a lower cut-off frequency (which corresponds to the Lx / transport speed) and up
-        Lx = (self.mannTurbulenceField.Nxyz[0] - 1) * self.mannTurbulenceField.dxyz[0]
-        T = Lx / U
-        self.mannTurbulenceField.scale_TI(TI=target_std, U=1, T=T)  # U=1 as ti=target_std for U=1
+    def scale(self, target_std=1):
+        self.mannTurbulenceField.scale_TI(TI=target_std, U=1)  # ti=target_std for U=1
 
     def __call__(self, xyz, time, wt_idx, rotor_position, deficit_norm, deficit_norm_gradient):
         if isinstance(xyz, Grid):
@@ -58,10 +62,11 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
 class AutoScalingIsotropicMannTurbulence(IsotropicMannTurbulence):
     _flowSimulation = None
 
-    def __init__(self, cache_field=True, seed=1):
+    def __init__(self, cache_field=True, seed=1, km1=0.6, km2=0.35, folder=""):
         self.cache_field = cache_field
-        IsotropicMannTurbulence.__init__(self, mannTurbulenceField=None)
+        IsotropicMannTurbulence.__init__(self, mannTurbulenceField=None, km1=km1, km2=km2)
         self.seed = seed
+        self.folder = folder
 
     def initialize(self, flowSimulation):
         IsotropicMannTurbulence.initialize(self, flowSimulation)
@@ -74,19 +79,29 @@ class AutoScalingIsotropicMannTurbulence(IsotropicMannTurbulence):
         self.Nxyz = Nxyz
         kwargs = dict(alphaepsilon=1, L=D / 16., Gamma=0, Nxyz=Nxyz, dxyz=dxyz, seed=self.seed,
                       HighFreqComp=0, double_xyz=(0, 0, 0))
-        fn = MannTurbulenceInput(**kwargs, generator='Hipersim').name + ".nc"
+        fn = os.path.join(self.folder, MannTurbulenceInput(**kwargs, generator='Hipersim').name + ".nc")
         if self.cache_field:
             if os.path.isfile(fn):
                 self.mannTurbulenceField = MannTurbulenceField.from_netcdf(fn)
             else:
                 self.mannTurbulenceField = MannTurbulenceField.generate(**kwargs)
-                self.to_netcdf()
+                Path(self.folder).mkdir(parents=True, exist_ok=True)
+                self.to_netcdf(filename=fn)
         else:
             self.mannTurbulenceField = MannTurbulenceField.generate(**kwargs)
-        self.scale(U=self.transport_speed)
+        self.scale()
 
 
 class SynchronizedAutoScalingIsotropicMannTurbulence(AutoScalingIsotropicMannTurbulence):
+    """Similar to AutoScalingIsotropicMannTurbulence, but the grid points of
+    SynchronizedAutoScalingIsotropicMannTurbulence are at the same position as the grid points of the
+    flowSimulation.site.turbulenceField.
+    This is means less linear interpolation and faster execution as the values for the microturbulence boxes that are
+    passed to e.g. HAWC2 can be sliced instead of interpolated.
+
+    To avoid that all turbines yield the same added turbulence value for a point in space, a random offset is
+    applied to each turbine
+    """
 
     def initialize(self, flowSimulation):
         IsotropicMannTurbulence.initialize(self, flowSimulation)

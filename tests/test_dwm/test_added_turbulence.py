@@ -30,7 +30,7 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
     if atm == IsotropicMannTurbulence:
         atm = atm.from_netcdf(filename='Hipersim_mann_l5.0_ae1.0000_g0.0_h0_128x128x128_1.562x0.62x0.62_s0001.nc')
     if atm.__class__.__name__ == "IsotropicMannTurbulence":
-        atm.scale(U=U)
+        atm.scale()
 
     step_handlers = []
     turbfield = MannTurbulenceField.generate(dxyz=[1.5625, 0.625, 0.625], Nxyz=(32, 32, 32))
@@ -58,9 +58,9 @@ def test_IsotropicMannTurbulence(atm, delete_cache):
     # print(np.round(fs.get_windspeed_grid(grid=view1d, include_wakes=True)[0].squeeze(), 2).tolist())
     if isinstance(atm, SynchronizedAutoScalingIsotropicMannTurbulence):
         # SynchronizedAutoScalingIsotropicMannTurbulence has a random wt dependent offset
-        ref = [4.85, 4.88, 5.1, 4.42, 3.87, 4.32, 4.44, 4.47, 4.39, 4.38]
+        ref = [4.76, 4.78, 4.95, 4.43, 4.02, 4.37, 4.47, 4.5, 4.46, 4.46]
     else:
-        ref = [4.55, 4.86, 5.13, 5.54, 5.33, 5., 5.14, 4.9, 4.8, 4.83]
+        ref = [4.53, 4.77, 4.98, 5.31, 5.15, 4.9, 5.02, 4.84, 4.77, 4.81]
     if 0:
         plt.plot(view1d.y, fs.get_windspeed(view1d, include_wakes=True)[0].squeeze())
         plt.plot(view1d.y, ref, label='ref')
@@ -138,6 +138,20 @@ def test_deficit():
         plt.plot(grid.y, uvw[1])
         plt.show()
     npt.assert_allclose(uvw.mean(1), [8.54, 0, 0], atol=0.06)
+
+
+@pytest.mark.parametrize('folder', ["", 'added_turb'])
+def test_folder_arg(folder):
+    n = 'Hipersim_mann_l5.0_ae1.0000_g0.0_h0_128x128x128_1.562x0.62x0.62_s0001.nc'
+    p = Path(n)
+    if folder:
+        Path(folder).unlink(missing_ok=True)
+        p = folder / p
+    p.unlink(missing_ok=True)
+    addedTurbulenceModel = AutoScalingIsotropicMannTurbulence(folder=folder)
+    DefaultDWMFlowSimulation(x=[-5 * 80, 0, 80 * 5], y=[0, 0, 0], ws=10, ti=0.1, site='uniform',
+                             addedTurbulenceModel=addedTurbulenceModel)
+    assert p.exists()
 
 
 if __name__ == '__main__':

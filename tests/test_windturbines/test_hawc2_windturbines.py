@@ -355,7 +355,7 @@ def test_raise_nan_error():
                                           suppress_output=True)
 
     class NAN_AddedTurbulence(SynchronizedAutoScalingIsotropicMannTurbulence):
-        def scale(self, U, target_std=1):
+        def scale(self, target_std=1):
             self.mannTurbulenceField.uvw[:] = np.nan
 
     fs = DefaultDWMFlowSimulation(x, y, ws=ws, ti=ti, site=site, windTurbines=windTurbines,
