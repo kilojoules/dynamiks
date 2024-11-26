@@ -215,22 +215,13 @@ class DWMFlowSimulation(FlowSimulation):
 
         return np.array([x, pchip_interpolate(px, py, x), pchip_interpolate(px, pz, x)])
 
-    def get_windspeed(self, xyz, include_wakes, exclude_wake_from=[], xarray=False):
-        if isinstance(xyz, (list, tuple, np.ndarray)):
-            view = Points(*xyz)
-        else:
-            view = xyz
-        uvw = self.site.get_windspeed(view)
+    def _get_windspeed(self, view, include_wakes, exclude_wake_from=[], time=None):
+        uvw = self.site.get_windspeed(view, time=time)
 
         if include_wakes:
             deficit = self.get_deficit(view, exclude_wake_from)
             uvw -= deficit
-        if xarray:
-            return xr.DataArray(uvw, dims=['uvw'] + list(view.plane),
-                                coords={'uvw': ['u', 'v', 'w'], **view.get_coords(self)},
-                                attrs={xyz: getattr(view, xyz) for xyz in 'xyz' if xyz not in view.plane})
-        else:
-            return uvw
+        return uvw
 
     def get_deficit(self, view, exclude_wake_from=[]):
         assert isinstance(view, View)

@@ -53,8 +53,8 @@ class TurbulenceFieldSite(Site):
         Site.initialize(self, flowSimulation)
         self.turbulenceField.initialize(flowSimulation)
 
-    def get_windspeed(self, view):
-        time = self.time
+    def get_windspeed(self, view, time=None):
+        time = time or self.time
         assert isinstance(view, View)
         xyz = view.XYZ
         if isinstance(view, Points):

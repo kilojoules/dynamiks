@@ -1,14 +1,14 @@
 from tqdm.auto import tqdm
 import matplotlib.pyplot as plt
-from dynamiks.views import XYView
+from dynamiks.views import XYView, View, Points
 from dynamiks.visualizers.visualizer_utils import AnimationFigure
 import numpy as np
 import time
 from dynamiks.utils.geometry import get_east_north_height, get_xyz
 from abc import ABC, abstractmethod
 from multiclass_interface import mpi_interface
-import warnings
 from dynamiks.utils import is_notebook
+import xarray as xr
 
 
 """
@@ -86,9 +86,24 @@ class FlowSimulation(ABC):
     def update_wind_turbine_sensors(self, flowSimulation):
         ""
 
+    def get_windspeed(self, xyz, include_wakes=True, exclude_wake_from=[], time=None, xarray=False):
+        if isinstance(xyz, View):
+            view = xyz
+        else:
+            view = Points(*xyz)
+
+        uvw = self._get_windspeed(view, include_wakes=include_wakes, exclude_wake_from=exclude_wake_from, time=time)
+
+        if xarray:
+            return xr.DataArray(uvw, dims=['uvw'] + list(view.plane),
+                                coords={'uvw': ['u', 'v', 'w'], **view.get_coords(self)},
+                                attrs={xyz: getattr(view, xyz) for xyz in 'xyz' if xyz not in view.plane})
+        else:
+            return uvw
+
     @abstractmethod
-    def get_windspeed(self, xyz, include_wakes=True, time=None, xarray=False):
-        """"""
+    def _get_windspeed(self, view, include_wakes=True, time=None):
+        ""
 
     def get_wind_direction(self, xyz, include_wakes, xarray=False):
         uvw = self.get_windspeed(xyz, include_wakes=include_wakes, xarray=xarray)

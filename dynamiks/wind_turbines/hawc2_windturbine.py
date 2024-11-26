@@ -1,3 +1,4 @@
+import time as ctime
 import numpy as np
 import os
 from dynamiks.wind_turbines._windTurbines import WindTurbines, AeroSectionWindturbine
@@ -371,6 +372,53 @@ class FreeWindCoupling():
             self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz_lst[0])
             self.last_windfield_update = flowSimulation.time
         # print('set windfield', flowSimulation.time, time.time() - t)
+
+
+class AeroSectionCoupling():
+
+    def initialize(self, flowSimulation, windTurbines):
+        self.windTurbines = windTurbines
+        self.h2 = self.windTurbines.h2
+        self.h2_time = 0
+        try:
+            for i, uvw in enumerate('uvw', 1):
+                self.windTurbines.add_sensor(f'wind_speed_{uvw}', f'general variable {i} 0')
+        except ChildProcessError:  # pragma: no cover
+            pass
+
+    def step(self, flowSimulation):
+        wts = self.windTurbines
+
+        while self.h2_time < flowSimulation.time:
+            try:
+                rotor_pos_xi, sec_rel_pos_xibs = wts.get_aerosection_positions()
+                sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
+
+            except ChildProcessError:  # pragma: no cover
+                rotor_pos_xi = sec_pos_xibs = np.zeros((3, 0))
+
+            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
+            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
+
+            if sec_pos_xibs.shape[1]:
+                uvw_uibs = uvw_un.reshape(sec_pos_xibs.shape)
+                wts.set_aerosection_velocities(uvw_uibs)
+
+                # print (h2_time, sec_pos_xibs[:,0,0,35], uvw_uibs[0,0,0,35])
+
+                # set freestream hub velocity
+                for i, uvw in enumerate(uvw_hub_ui, 1):
+                    self.h2.set_variable_sensor_value(i, uvw.tolist())
+
+            try:
+                self.h2.step()
+                self.h2_time = np.atleast_1d(self.h2.get_time())[0]
+            except ChildProcessError:  # pragma: no cover
+                pass
+
+            if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+                # barrier to ensure all HAWC2 instances are finish
+                self.h2_time = mpi_interface.comm.bcast(self.h2_time, root=0)
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process

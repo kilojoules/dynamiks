@@ -1,27 +1,29 @@
-import pytest
-from tqdm import tqdm
+import os
+from pathlib import Path
 
+from h2lib_tests.test_files import tfp as h2lib_tfp
+from numpy import newaxis as na
+import pytest
+from wetb.hawc2.at_time_file import AtTimeFile
+from wetb.hawc2.htc_file import HTCFile
+
+from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
-from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.flow_simulation import FlowSimulation
+from dynamiks.sites._site import UniformSite, TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
-from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbines, HAWC2WindTurbinesDummy
+from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView, YView
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, AeroSectionCoupling
+from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbinesDummy
 import matplotlib.pyplot as plt
+from multiclass_interface import mpi_interface
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit
 from tests.test_windturbines.test_pywake_windturbines import get_process_id, get_var
-from wetb.hawc2.htc_file import HTCFile
-from wetb.hawc2.at_time_file import AtTimeFile
-import os
-from multiclass_interface import mpi_interface
-from numpy import newaxis as na
-from h2lib._h2lib import H2Lib
-from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView
-from pathlib import Path
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
-from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 
 
 def test_gl2uvw():
@@ -41,7 +43,6 @@ def test_gl2uvw():
 
 
 def test_windturbine():
-    from h2lib_tests.test_files import tfp as h2lib_tfp
     htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc")
     htc.simulation.visualization = 'visu.hdf5', 0, 0.01
     visualization_path = Path(h2lib_tfp + "DTU_10_MW/visualization/tmp_wt0.hdf5")
@@ -73,7 +74,6 @@ def test_windturbine():
 
 
 def test_windturbines():
-    from h2lib_tests.test_files import tfp as h2lib_tfp
     htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc",
                         h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore.htc"]
     wt = HAWC2WindTurbines(x=[50, 500, 1000], y=[100, 0, -100], htc_filename_lst=htc_filename_lst, types=[0, 1, 0],
@@ -107,7 +107,6 @@ def test_windturbines():
 
 @pytest.mark.parametrize('offset', [-500, -2500, -10000])
 def test_set_windfield_1wt(offset):
-    from h2lib_tests.test_files import tfp as h2lib_tfp
     ws = 20
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
@@ -213,12 +212,9 @@ def test_aerosection_windturbine():
 
 
 def test_set_windfield_3wt():
-    from h2lib_tests.test_files import tfp as h2lib_tfp
     ws = 20
-    ti = .1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
-    from numpy import newaxis as na
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
     turbfield.uvw[1] = np.arange(128)[na, :, na]
     turbfield.uvw[2] = np.arange(32)[na, na, :]
@@ -315,7 +311,6 @@ def test_HAWC2WindTurbinesDummy():
 
 
 def test_hawc2_windturbine_distributed_mpi():
-    from h2lib_tests.test_files import tfp as h2lib_tfp
     mpi_interface.COLLECTIVE_MPI = False
     mpi_interface.mpi = True
     mpi_interface.size = 2
@@ -362,3 +357,93 @@ def test_raise_nan_error():
                                   addedTurbulenceModel=NAN_AddedTurbulence())
     with pytest.raises(AssertionError, match="uvw passed to h2lib.set_windfield contains nan"):
         fs.run(1)
+
+
+def test_AaeroSsectionCoupling():
+    class EllipsysMockFlowSimulation(FlowSimulation):
+        """Dummy class that subtracts fraction of force from turbulence.
+        No physical relation between subtracted force and deficit
+        No wake recovery
+        Only for tests
+        """
+
+        def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None):
+            FlowSimulation.__init__(self, site, windTurbines, dt, wind_direction=wind_direction,
+                                    step_handlers=step_handlers)
+            self.step_handlers.insert(0, self.step_ellipsys)
+            ws, ti = 10, .1
+            turbfield = MannTurbulenceField.from_netcdf(
+                tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
+            turbfield.scale_TI(TI=ti, U=ws)
+            self.el = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
+
+            self.el.turbulenceField.time_offset = 0, np.array(self.el.turbulence_offset, dtype=float)
+            self.el.turbulenceField.site = self.el
+
+        def update_wind_turbine_sensors(self, flowSimulation):
+            ""
+
+        def set_aerosection_forces(self, rotor_pos_xi, sec_rel_pos_xibs, f_xibs):
+            sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
+
+            # find turbulence field slices around aero sections
+            uvw_shape = self.el.turbulenceField.uvw.shape[1:]
+
+            def get(s, i):
+                if isinstance(s, slice):
+                    return s
+                else:
+                    return s % uvw_shape[i]
+            for p_x, f_x in zip((sec_pos_xibs).reshape((3, -1)).T, f_xibs.reshape((3, -1)).T):
+                s1, s2, s3 = [get(self.el.turbulenceField.get_slice(p, i, self.time), i) for i, p in enumerate(p_x)]
+                self.el.turbulenceField.uvw[0, s1, s2, s3] -= (f_x[0] / 500000)  # subtract fraction of force from turb
+
+        def _get_windspeed(self, view, include_wakes=True, exclude_wake_from=[], time=None):
+            assert include_wakes, f"{self.__class__.__name__} cannot extract wind speed without wakes"
+            return self.el.get_windspeed(view)
+
+        def step_ellipsys(self, _):
+            try:
+                rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
+                f_xibs = self.windTurbines.get_aerosection_forces()
+                self.set_aerosection_forces(rotor_pos_xi, sec_rel_pos_xibs, f_xibs)
+            except ChildProcessError:
+                pass
+
+    htc_filename_lst = [h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_output_at_time.htc"]
+    wts = HAWC2WindTurbines(x=[0], y=[0], htc_filename_lst=htc_filename_lst, suppress_output=True,
+                            coupling=AeroSectionCoupling())
+    fs = EllipsysMockFlowSimulation(site=UniformSite(ws=10, ti=.1), windTurbines=wts, dt=.01)
+
+    if 0:
+        axes = plt.subplots(2, 1)[1]
+        fs.visualize(10, MultiView([
+            XYView(x=np.arange(-300, 1000, 5), y=np.arange(-300, 300, 5), ax=axes[0]),
+            YZView(x=20, y=np.arange(-300, 300, 5), z=np.arange(0, 290, 5), ax=axes[1])]), dt=1)
+    else:
+        fs.run(10)
+
+    y_lst = np.linspace(-100, 100, 20)
+    da = fs.get_windspeed(YView(x=20, y=y_lst, z=125), xarray=True)
+    # print(np.round(da.sel(uvw='u').values, 3))
+    ref = [9.814, 8.34, 7.108, 6.892, 6.691, 6.722, 7.815, 7.844,
+           8.519, 9.183, 9.132, 8.776, 8.496, 8.526, 8.505, 9.416,
+           10.155, 10.489, 11.291, 11.682, 10.036]
+
+    if 0:
+        plt.plot(da.y, ref, label='ref')
+        da.sel(uvw='u').plot(label='actual')
+        plt.legend()
+        plt.show()
+    npt.assert_array_almost_equal(ref, da.sel(uvw='u'), 3)
+
+    # da = fs.get_windspeed(YZView(x=20, y=np.arange(-300, 300, 5), z=np.arange(0, 290, 5)), xarray=True)
+    # da.to_netcdf(f'test_AaeroSsectionCoupling_0.0.4-12-g0553df7.nc')
+    # ref = 'test_AaeroSsectionCoupling_0.0.3-31-ge698ee3.nc'
+    # ref = xr.load_dataarray(ref)
+    # axes = plt.subplots(3, 1)[1]
+    # da.sel(uvw='u').plot(ax=axes[0], x='y')
+    # ref.sel(uvw='u').plot(ax=axes[1], x='y')
+    # (ref - da).sel(uvw='u').plot(ax=axes[2], x='y')
+    # print(np.abs((ref - da)).max().item())
+    # plt.show()
