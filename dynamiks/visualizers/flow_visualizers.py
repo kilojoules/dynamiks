@@ -25,11 +25,12 @@ class Flow():
 
 
 class Flow2DVisualizer(Visualizer, Flow):
-    def __init__(self, uvw='u', include_wakes=True, levels=55, color_bar=True):
+    def __init__(self, uvw='u', include_wakes=True, levels=55, color_bar=True, cmap='viridis'):
         Flow.__init__(self, uvw, include_wakes)
         self.levels = levels
         self.color_bar = color_bar
         self.value_lim = [1e100, -1e100]
+        self.cmap = cmap
 
     def __call__(self, flowSimulation):
         flow = self.get_flow(flowSimulation, self.view).T
@@ -44,7 +45,7 @@ class Flow2DVisualizer(Visualizer, Flow):
                 levels = self.levels
 
             X, Y = self.view.XY(flowSimulation.wind_direction, flowSimulation.center_offset)
-            c = self.ax.contourf(X, Y, flow, levels=levels)
+            c = self.ax.contourf(X, Y, flow, levels=levels, cmap=self.cmap)
             if self.color_bar:
                 if hasattr(self, 'cax'):
                     self.cax.clear()
