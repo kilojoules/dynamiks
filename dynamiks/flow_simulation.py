@@ -110,7 +110,7 @@ class FlowSimulation(ABC):
         e, n, h = get_east_north_height(uvw, self.wind_direction, [0, 0, 0])
         wd = (270 - np.rad2deg(np.arctan2(n, e))) % 360
         if xarray:
-            wd = uvw[0].drop('uvw') * 0 + wd
+            wd = uvw[0].drop_vars('uvw') * 0 + wd
         return wd
 
     def _set_view_defaults(self, view, **kwargs):

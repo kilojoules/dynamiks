@@ -1,5 +1,4 @@
 from dynamiks.utils.data_dumper import DataDumper
-from dynamiks.visualizers.visualizer_utils import AxesInitializer
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
@@ -12,7 +11,6 @@ from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarG
 from py_wake.examples.data.hornsrev1 import V80
 from dynamiks.views import XYView, YView, Points, MultiView, View
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
-from dynamiks.visualizers.flow_visualizers import Flow1DVisualizer
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
@@ -122,7 +120,7 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
 
         plt.legend()
         plt.show()
-        print(list(np.round(deficit[::50], 2)))
+        # print(list(np.round(deficit[::50], 2)))
         print(wake_width[1, 7])
 
     npt.assert_array_almost_equal(ref, deficit[::50], 2)
@@ -196,7 +194,7 @@ def test_unstable():
         np.random.seed(0)
 
         a = np.random.random(size=51)
-        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80)
+        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80, CT=None)
         y_lst = np.linspace(-200, 200)
         z_lst = y_lst * 0
 
@@ -224,7 +222,7 @@ def test_stable():
     for s in range(50):
         np.random.seed(s)
         a = np.random.random(size=51)
-        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80)
+        pf = gen.new_particle_deficit(particle_position=[0, 0, 70], ip=(0, 0), u_scale=1, a=a, TI=.1, D=80, CT=None)
 
         if 0:
             for x in np.linspace(0, 1000, 5):

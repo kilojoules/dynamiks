@@ -7,6 +7,7 @@ from scipy.signal._signaltools import _validate_sos
 from scipy.signal._sosfilt import _sosfilt
 from numpy import newaxis as na
 from py_wake.deflection_models.deflection_model import DeflectionIntegrator
+from py_wake.utils.model_utils import check_model
 
 
 class CutOffFrq():
@@ -257,15 +258,11 @@ class HillVortexParticleMotion(ParticleMotionModel):
 class PyWakeDeflectionModel(ParticleMotionModel):
     def __init__(self, pyWakeDeflectionModel, x_speed=XSpeed.Global, temporal_filter=CutOffFrqLio2021,
                  spatial_filter=None, include_wakes=False):
-        assert isinstance(
-            pyWakeDeflectionModel, DeflectionIntegrator), "pyWakeDeflectionModel must inherrit from py_wake.deflection_models.delection_model.DeflectionIntegrator"
+        check_model(model=pyWakeDeflectionModel, cls=DeflectionIntegrator,
+                    arg_name=pyWakeDeflectionModel, accept_None=False)
         self.pywakeDeflectionModel = pyWakeDeflectionModel
-        ParticleMotionModel.__init__(
-            self,
-            x_speed=x_speed,
-            temporal_filter=temporal_filter,
-            spatial_filter=spatial_filter,
-            include_wakes=include_wakes)
+        ParticleMotionModel.__init__(self, x_speed=x_speed, temporal_filter=temporal_filter,
+                                     spatial_filter=spatial_filter, include_wakes=include_wakes)
 
     def __call__(self, position_xip, velocity_uip, wt_idx=None):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
