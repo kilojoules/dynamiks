@@ -1,5 +1,4 @@
 import numpy as np
-from numpy import cos, sin
 from enum import Enum, auto
 from py_wake.rotor_avg_models.rotor_avg_model import NodeRotorAvgModel
 from scipy import signal
@@ -298,10 +297,12 @@ class PyWakeDeflectionModel(ParticleMotionModel):
             #               ]).T
 
             # axes of rotated coordinate system (same as above)
-            a, b = deflection_angle, theta_total_direction
-            M = np.array([[cos(a), sin(a) * cos(b), sin(a) * sin(b)],
-                          [cos(a), -sin(a) * sin(b), sin(a) * cos(b)],
-                          [-sin(a), cos(a) * cos(b), cos(a) * sin(b)]]).T
+            ca, cb = np.cos((deflection_angle, theta_total_direction))
+            sa, sb = np.sin((deflection_angle, theta_total_direction))
+            # M has shape (deflection_angle.size, 3, 3).
+            M = np.array([[ca, sa * cb, sa * sb],
+                          [ca, -sa * sb, sa * cb],
+                          [-sa, ca * cb, ca * sb]]).T
 
             position[:, i, m] = position_xip[:, i, m] + \
                 np.array([m @ uvw for m, uvw in zip(M, new_velocity_uip[:, i, m].T)]).T * self.dt
