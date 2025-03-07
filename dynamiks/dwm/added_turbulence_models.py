@@ -1,5 +1,5 @@
 import numpy as np
-from hipersim._hipersim import MannTurbulenceField
+from hipersim import MannTurbulenceField
 from numpy import newaxis as na
 from hipersim.turbgen.spectral_tensor import MannTurbulenceInput
 import os

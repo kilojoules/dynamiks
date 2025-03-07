@@ -1,3 +1,4 @@
+from py_wake.tests.test_files import tfp
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
@@ -73,7 +74,7 @@ def test_pywake_wrapper():
 
 
 @pytest.mark.parametrize("l,deficit_generator,wake_width_ref,ref", [
-    ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit()), 200,
+    ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit(tfp + 'fuga/2MW/Z0=0.03000000Zi=00401Zeta0=0.00E+00.nc')), 190,
      [-0.05, -0.04, -0.02, 0.06, 0.35, 0.96, 1.82, 2.51, 2.55, 1.9, 1.1, 0.81, 1.15, 1.6, 1.75, 1.73, 1.75, 1.58, 1.05, 0.46]),
     ('Bastankhah', PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 148,
      [0.0, 0.0, 0.0, 0.03, 0.26, 1.14, 2.84, 4.49, 5.01, 3.45, 1.28, 0.65, 1.58, 2.78, 2.68, 2.19, 2.7, 2.76, 1.52, 0.43]),
@@ -102,10 +103,11 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
     deficit = fs.get_deficit(Points(px, py, pz))[0]
     wake_width = np.array([fs.windTurbinesParticles[i].get_wake_radius(fs.particle_position_xip[0, i])[0] * 2
                            for i in range(4)])
+    ax = plt.gca()
     if 0:
         fs.show(view=XYView(x=np.linspace(-100, 800, 500), y=np.linspace(-200, 500, 500), adaptive=False, z=70,
                             visualizers=[ParticleVisualizer()]), block=False)
-
+        plt.sca(ax)
         c = plt.plot(deficit * 50 + px, py, label=l)[0].get_color()
         plt.plot(deficit[::50] * 50 + px[0], py[::50], '.', color=c)
         plt.plot(np.array(ref) * 50 + px[0], py[::50], 'x', label='ref')

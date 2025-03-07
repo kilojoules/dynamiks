@@ -9,6 +9,7 @@ import inspect
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.utils.geometry import get_east_north_height
 from multiclass_interface import mpi_interface
+import warnings
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -21,9 +22,14 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 
 class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
-    def __init__(self, x, y, htc_filename_lst, types=0, case_name='', z=0, suppress_output=True, buffer=10000,
-                 coupling=None):
-        WindTurbines.__init__(self, [os.path.basename(f) for f in htc_filename_lst], x, y, z, types)
+    def __init__(self, x, y, htc_lst=[], types=0, case_name='', z=0, suppress_output=True, buffer=10000,
+                 coupling=None, htc_filename_lst=None):
+        if htc_filename_lst:
+            warnings.warn("htc_filename_lst argument is deprecated use htc_lst instead", DeprecationWarning)
+            htc_lst = htc_filename_lst
+
+        htc_filename_lst = [os.path.basename(getattr(htc, 'filename', htc)) for htc in htc_lst]
+        WindTurbines.__init__(self, htc_filename_lst, x, y, z, types)
         self.step_handlers.insert(0, self.step)
         self.time = 0
 
@@ -35,10 +41,15 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         self.dist_wt = self.h2
         self.coupling = coupling
 
-        def make_wt_htc(htc_base_file, wt_index):
-            htc = HTCFile(htc_base_file)
-            htc.set_name(f'{os.path.splitext(os.path.basename(htc.filename))[0]}_wt{wt_index}',
-                         case_name.replace(" ", "_"))
+        def make_wt_htc(htc, wt_index):
+            if isinstance(htc, str):
+                htc = HTCFile(htc)
+                basename = os.path.splitext(os.path.basename(htc.filename))[0]
+            else:
+                basename = os.path.splitext(os.path.basename(htc.filename))[0]
+                htc = htc.copy()
+                htc.set_name(basename)
+            htc.set_name(f'{basename}_wt{wt_index}', case_name.replace(" ", "_"))
             if 'output_at_time' in htc:
                 htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'
             if buffer:
@@ -46,30 +57,28 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                 for output in [v for k, v in htc.contents.items() if k.startswith('output') and k != 'output_at_time']:
                     output.buffer = buffer
             htc.save()
-            return htc
+            filename, modelpath = htc.filename, htc.modelpath
+            return htc, filename, modelpath
 
         if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:
             rank = mpi_interface.rank
             if rank in np.unique(self.types, return_index=True)[1].tolist():
                 # first of each wt saves htc to create subfolders only from one mpi worker
-                make_wt_htc(htc_filename_lst[self.types[rank]], rank)
+                make_wt_htc(htc_lst[self.types[rank]], rank)
             if mpi_interface.comm:  # pragma: no cover
                 # syncronize
                 mpi_interface.comm.bcast(0)
 
             if self.h2.use_rank[rank]:
-                htc = make_wt_htc(htc_filename_lst[self.types[rank]], rank)
-                model_path_lst = htc.modelpath
-                htc_path_lst = htc.filename
-                self.htc_lst = htc
+                self.htc_lst, htc_path_lst, model_path_lst = make_wt_htc(htc_lst[self.types[rank]], rank)
             else:
                 return
         else:
             self.htc_lst, htc_path_lst, model_path_lst = [], [], []
             for i, t in enumerate(self.types):
-                htc = make_wt_htc(htc_filename_lst[t], i)
-                model_path_lst.append(htc.modelpath)
-                htc_path_lst.append(htc.filename)
+                htc, filename, modelpath = make_wt_htc(htc_lst[t], i)
+                model_path_lst.append(modelpath)
+                htc_path_lst.append(filename)
                 self.htc_lst.append(htc)
 
         self.h2.read_input(htc_path_lst, model_path_lst)
@@ -259,7 +268,6 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             uvw velocity at aerodynamic sections, shape=(3, nwt, nsections, nblades)
         """
         uvw_ibsu = np.moveaxis(uvw_uibs, [0], [-1])
-        arg = [np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu]
         self.h2.set_aerosections_windspeed([np.asfortranarray(uvw_bsu) for uvw_bsu in uvw_ibsu])
 
     def plot_windTurbines(self, flowSimulation, view, ax):
@@ -376,12 +384,22 @@ class FreeWindCoupling():
 
 class AeroSectionCoupling():
 
+    def __init__(self, general_variable_uvw=[1, 2, 3]):
+        """
+        Parameters
+        ----------
+        general_variable_uvw : list, optional
+            Indexes of the HAWC2 general variable sensors that will be updated with the rotor center uvw wind speed
+            These wind speeds are typically needed by the controller.
+        """
+        self.general_variable_uvw = general_variable_uvw
+
     def initialize(self, flowSimulation, windTurbines):
         self.windTurbines = windTurbines
         self.h2 = self.windTurbines.h2
         self.h2_time = 0
         try:
-            for i, uvw in enumerate('uvw', 1):
+            for i, uvw in zip(self.general_variable_uvw, 'uvw'):
                 self.windTurbines.add_sensor(f'wind_speed_{uvw}', f'general variable {i} 0')
         except ChildProcessError:  # pragma: no cover
             pass
@@ -390,10 +408,13 @@ class AeroSectionCoupling():
         wts = self.windTurbines
 
         while self.h2_time < flowSimulation.time:
+            # Get wind speed from flowSimulation and pass to HAWC2.
+            # Note, the distributed behaviuor:
+            # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
+            # I.e. there is no collective gathering of positions or wind speeds by rank 0.
             try:
                 rotor_pos_xi, sec_rel_pos_xibs = wts.get_aerosection_positions()
                 sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
-
             except ChildProcessError:  # pragma: no cover
                 rotor_pos_xi = sec_pos_xibs = np.zeros((3, 0))
 
@@ -413,7 +434,7 @@ class AeroSectionCoupling():
             try:
                 self.h2.step()
                 self.h2_time = np.atleast_1d(self.h2.get_time())[0]
-            except ChildProcessError:  # pragma: no cover
+            except ChildProcessError:   # pragma: no cover
                 pass
 
             if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
@@ -437,11 +458,11 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     """Dummy wind turbine with same Dynamiks interface and behaviour as HAWC2WindTurbines,
     but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2WindTurbines interface"""
 
-    def __init__(self, x, y, htc_filename_lst, types=0,
+    def __init__(self, x, y, htc_lst, types=0,
                  case_name='', suppress_output=True):
         from h2lib_tests import tfp as h2_tfp
-        htc_filename_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
-        HAWC2WindTurbines.__init__(self, x, y, htc_filename_lst, types=0, case_name=case_name,
+        htc_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
+        HAWC2WindTurbines.__init__(self, x, y, htc_lst, types=0, case_name=case_name,
                                    suppress_output=suppress_output)
         from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
         self.inductionModel = InductionMatch()

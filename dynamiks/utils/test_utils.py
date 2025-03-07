@@ -11,8 +11,9 @@ from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particles_model import WindTurbinesParticles
 from dynamiks.sites.mean_wind import MeanWind
-from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg
-
+from dynamiks.flow_simulation import FlowSimulation
+import numpy as np
+from numpy import newaxis as na
 
 tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
 if not os.path.exists(tfp):  # pragma: no cover
@@ -66,3 +67,49 @@ class DefaultDWMFlowSimulation(DWMFlowSimulation):
                                    addedTurbulenceModel=addedTurbulenceModel,
                                    windTurbinesParticles=windTurbineParticles_cls,
                                    )
+
+
+class EllipsysMockFlowSimulation(FlowSimulation):
+    def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None, update_flowfield=True):
+        FlowSimulation.__init__(self, site, windTurbines, dt, wind_direction=wind_direction,
+                                step_handlers=step_handlers)
+        self.step_handlers.insert(0, self.step_ellipsys)
+        # ws, ti = 10, .1
+        # turbfield = MannTurbulenceField.from_netcdf(
+        #     tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
+        # turbfield.scale_TI(TI=ti, U=ws)
+        # self.el = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
+        self.el = site
+        if hasattr(self.el, 'turbulenceField'):
+            self.el.turbulenceField.time_offset = 0, np.array(self.el.turbulence_offset, dtype=float)
+            self.el.turbulenceField.site = self.el
+        self.update_flowfield = update_flowfield
+
+    def update_wind_turbine_sensors(self, flowSimulation):
+        ""
+
+    def set_aerosection_forces(self, rotor_pos_xi, sec_rel_pos_xibs, f_xibs):
+        sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
+        uvw_shape = self.el.turbulenceField.uvw.shape[1:]
+
+        def get(s, i):
+            if isinstance(s, slice):
+                return s
+            # else:
+            #     return s % uvw_shape[i]
+        for p_x, f_x in zip((sec_pos_xibs).reshape((3, -1)).T, f_xibs.reshape((3, -1)).T):
+            s1, s2, s3 = [get(self.el.turbulenceField.get_slice(p, i, self.time), i) for i, p in enumerate(p_x)]
+            self.el.turbulenceField.uvw[0, s1, s2, s3] -= (f_x[0] / 500000)
+
+    def _get_windspeed(self, view, include_wakes=True, exclude_wake_from=[], time=None):
+        assert include_wakes, f"{self.__class__.__name__} cannot extract wind speed without wakes"
+        return self.el.get_windspeed(view)
+
+    def step_ellipsys(self, _):
+        try:
+            rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
+            f_xibs = self.windTurbines.get_aerosection_forces()
+            if self.update_flowfield:
+                self.set_aerosection_forces(rotor_pos_xi, sec_rel_pos_xibs, f_xibs)
+        except ChildProcessError:  # pragma: no cover
+            pass

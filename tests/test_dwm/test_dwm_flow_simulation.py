@@ -160,7 +160,7 @@ def test_get_wind_direction():
     lambda: PyWakeWindTurbines(x=[0, 0, 0], y=[0, 500, 1000],
                                windTurbine=[V80(),
                                             GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]),
-    lambda: HAWC2WindTurbinesDummy(x=[0, 0, 0], y=[0, 500, 1000], htc_filename_lst=[''], types=[0], suppress_output=True)])
+    lambda: HAWC2WindTurbinesDummy(x=[0, 0, 0], y=[0, 500, 1000], htc_lst=[''], types=[0], suppress_output=True)])
 def test_combinations(windTurbines):
     fs = DefaultDWMFlowSimulation(windTurbines=windTurbines())
     atm_lst = [SynchronizedAutoScalingIsotropicMannTurbulence(),
@@ -221,7 +221,7 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
-        windTurbines = windTurbines_cls(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True)
+        windTurbines = windTurbines_cls(x=x, y=y, htc_lst=fn, types=[0], suppress_output=True)
 
         ref = [9.7, 7.5, 5.4, 3.4, 3.5, 5.5, 7.3, 7.7, 9.7, 11.6, 11.2,
                10.2, 10.7, 9.9, 8.1, 4.7, 0.3, -2.6, -2.3, 1.7, 5.6]
