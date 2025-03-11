@@ -10,6 +10,7 @@ from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.utils.geometry import get_east_north_height
 from multiclass_interface import mpi_interface
 import warnings
+from abc import abstractmethod, ABC
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -92,8 +93,11 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
 
     def initialize(self, flowSimulation):
         WindTurbines.initialize(self, flowSimulation)
-        if self.coupling is None and isinstance(flowSimulation, DWMFlowSimulation):
-            self.coupling = FreeWindCoupling()
+        if self.coupling is None:
+            if isinstance(flowSimulation, DWMFlowSimulation):
+                self.coupling = FreeWindCoupling()
+            else:
+                raise ValueError("Please specify a coupling for HAWC2WindTurbines")
 
         self.coupling.initialize(flowSimulation, self)
 
@@ -382,7 +386,7 @@ class FreeWindCoupling():
         # print('set windfield', flowSimulation.time, time.time() - t)
 
 
-class AeroSectionCoupling():
+class AeroSectionCoupling(ABC):
 
     def __init__(self, general_variable_uvw=[1, 2, 3]):
         """
@@ -403,43 +407,48 @@ class AeroSectionCoupling():
                 self.windTurbines.add_sensor(f'wind_speed_{uvw}', f'general variable {i} 0')
         except ChildProcessError:  # pragma: no cover
             pass
+        self.positions_last = self.get_positions()
+
+    def get_positions(self):
+        try:
+            rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
+            sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
+        except ChildProcessError:  # pragma: no cover
+            rotor_pos_xi = sec_pos_xibs = np.zeros((3, 0))
+        return rotor_pos_xi, sec_pos_xibs
+
+    def set_velocities(self, sec_pos_xibs, uvw_hub_ui, uvw_un):
+        if sec_pos_xibs.shape[1]:
+            uvw_uibs = uvw_un.reshape(sec_pos_xibs.shape)
+            self.windTurbines.set_aerosection_velocities(uvw_uibs)
+
+            # set freestream hub velocity
+            for i, uvw in enumerate(uvw_hub_ui, 1):
+                self.h2.set_variable_sensor_value(i, uvw.tolist())
+
+    def step_hawc2(self, T=None):
+        try:
+            if T is None:
+                self.h2.step()
+            else:
+                self.h2.run(T)
+            self.h2_time = np.atleast_1d(self.h2.get_time())[0]
+        except ChildProcessError:   # pragma: no cover
+            pass
+
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            # barrier to ensure all HAWC2 instances are finish
+            self.h2_time = mpi_interface.comm.bcast(self.h2_time, root=0)
 
     def step(self, flowSimulation):
-        wts = self.windTurbines
-
         while self.h2_time < flowSimulation.time:
-            # Get wind speed from flowSimulation and pass to HAWC2.
-            # Note, the distributed behaviuor:
-            # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
-            # I.e. there is no collective gathering of positions or wind speeds by rank 0.
-            try:
-                rotor_pos_xi, sec_rel_pos_xibs = wts.get_aerosection_positions()
-                sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
-            except ChildProcessError:  # pragma: no cover
-                rotor_pos_xi = sec_pos_xibs = np.zeros((3, 0))
+            rotor_pos_xi, sec_pos_xibs = self.get_positions()
 
-            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
-            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
+            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)))
+            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi)
 
-            if sec_pos_xibs.shape[1]:
-                uvw_uibs = uvw_un.reshape(sec_pos_xibs.shape)
-                wts.set_aerosection_velocities(uvw_uibs)
-
-                # print (h2_time, sec_pos_xibs[:,0,0,35], uvw_uibs[0,0,0,35])
-
-                # set freestream hub velocity
-                for i, uvw in enumerate(uvw_hub_ui, 1):
-                    self.h2.set_variable_sensor_value(i, uvw.tolist())
-
-            try:
-                self.h2.step()
-                self.h2_time = np.atleast_1d(self.h2.get_time())[0]
-            except ChildProcessError:   # pragma: no cover
-                pass
-
-            if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
-                # barrier to ensure all HAWC2 instances are finish
-                self.h2_time = mpi_interface.comm.bcast(self.h2_time, root=0)
+            self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
+            self.step_hawc2()
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process

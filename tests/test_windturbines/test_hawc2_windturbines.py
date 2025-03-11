@@ -139,66 +139,22 @@ def test_set_windfield_1wt(offset):
         npt.assert_array_almost_equal(fs.get_windspeed([0, 50, 100], include_wakes=False),
                                       wt.get_windspeed(0, 50, 100))
     npt.assert_array_equal(wt.sensors.to_xarray().sensor[2:4], ['rotor_speed_0', 'rotor_speed_1'])
-    wt.h2.close()
 
+    if offset == -500:
+        x, y, z = np.linspace(-200, 200), np.linspace(-200, 200), np.linspace(0, 200)
+        fs.wind_direction = 300
 
-def test_aerosection_windturbine():
-    from h2lib_tests.test_files import tfp as h2lib_tfp
+        for view in [XYView(z=70, x=x, y=y, adaptive=False),
+                     EastNorthView(z=70, x=x, y=y, adaptive=False),
+                     XZView(y=0, x=x, z=z, adaptive=False),
+                     YZView(x=0, y=y, z=z, adaptive=False),
+                     # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
+                     ]:
 
-    wt = HAWC2WindTurbines(x=[0], y=[50], htc_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_no_aerodrag.htc"],
-                           types=[0], suppress_output=1)
-
-    fs = DefaultDWMFlowSimulation(windTurbines=wt, dt=.5,
-                                  wakeDeficitModel=PyWakeDeficitGenerator(deficitModel=NoWakeDeficit()))
-
-    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
-    pos_before = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
-    uvw_uibs = np.zeros_like(pos_before)
-    uvw_uibs[0] = 6
-    wt.set_aerosection_velocities(uvw_uibs)
-
-    x, y, z = np.linspace(-200, 200), np.linspace(-200, 200), np.linspace(0, 200)
-    fs.wind_direction = 300
-    fs.windTurbines.yaw = 10
-    fs.windTurbines.tilt = 5
-
-    for view in [XYView(z=70, x=x, y=y, adaptive=False),
-                 EastNorthView(z=70, x=x, y=y, adaptive=False),
-                 XZView(y=0, x=x, z=z, adaptive=False),
-                 YZView(x=0, y=y, z=z, adaptive=False),
-                 # Points, Grid(), GridSlice3D, View2D', 'View1D', 'XView', 'YView', 'ZView',
-                 ]:
-
-        fs.show(view=view, block=False)
-        view.ax.set_title(view.__class__.__name__)
-        if 0:
-            plt.show()
-
-    fs.run(5, verbose=1)
-
-    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
-    pos_before = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
-    f_xibs_before = wt.get_aerosection_forces()
-    uvw_uibs[0] = 8
-    wt.set_aerosection_velocities(uvw_uibs)
-    wt.h2.step()
-    rotor_pos_xi, sec_rel_pos_xibs = wt.get_aerosection_positions()
-    pos_after = rotor_pos_xi[:, :, na, na] + sec_rel_pos_xibs
-    f_xibs_after = wt.get_aerosection_forces()
-
-    if 0:
-        ax = plt.figure().add_subplot(projection='3d')
-        for i in range(3):
-            c = ax.plot(*pos_before[:, 0, i], label=f'blade before {i}')[0].get_color()
-            ax.quiver(*pos_before[:, 0, i], *f_xibs_before[:, 0, i] / 100, color=c)
-            c = ax.plot(*pos_after[:, 0, i], label=f'blade after{i}')[0].get_color()
-            ax.quiver(*pos_after[:, 0, i], *f_xibs_after[:, 0, i] / 100, color=c)
-        ax.set_xlim3d([-50, 50])
-        plt.legend()
-        plt.show()
-
-    # total force at all sections except tip section is increased
-    np.all((np.sum(f_xibs_after**2, 0) > np.sum(f_xibs_before**2, 0))[:, :, :-1])
+            fs.show(view=view, block=False)
+            view.ax.set_title(view.__class__.__name__)
+            if 0:
+                plt.show()
     wt.h2.close()
 
 
@@ -357,12 +313,17 @@ def test_AeroSectionCoupling():
 
     htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_output_at_time.htc")
     htc.aerodrag.delete()
+    wts_no_coupling = HAWC2WindTurbines(x=[0], y=[0], htc_lst=[htc], suppress_output=1)
+
     wts = HAWC2WindTurbines(x=[0], y=[0], htc_lst=[htc], suppress_output=1, coupling=AeroSectionCoupling())
     ws, ti = 10, .1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
+    with pytest.raises(ValueError, match='Please specify a coupling for HAWC2WindTurbines'):
+        EllipsysMockFlowSimulation(site=site, windTurbines=wts_no_coupling, dt=.01)
+
     fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.01)
 
     if 0:
@@ -385,3 +346,5 @@ def test_AeroSectionCoupling():
         plt.legend()
         plt.show()
     npt.assert_array_almost_equal(ref, da.sel(uvw='u'), 3)
+    wts.coupling.step_hawc2(11)
+    assert wts.coupling.h2_time == 11

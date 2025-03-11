@@ -74,11 +74,6 @@ class EllipsysMockFlowSimulation(FlowSimulation):
         FlowSimulation.__init__(self, site, windTurbines, dt, wind_direction=wind_direction,
                                 step_handlers=step_handlers)
         self.step_handlers.insert(0, self.step_ellipsys)
-        # ws, ti = 10, .1
-        # turbfield = MannTurbulenceField.from_netcdf(
-        #     tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
-        # turbfield.scale_TI(TI=ti, U=ws)
-        # self.el = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
         self.el = site
         if hasattr(self.el, 'turbulenceField'):
             self.el.turbulenceField.time_offset = 0, np.array(self.el.turbulence_offset, dtype=float)
@@ -90,15 +85,9 @@ class EllipsysMockFlowSimulation(FlowSimulation):
 
     def set_aerosection_forces(self, rotor_pos_xi, sec_rel_pos_xibs, f_xibs):
         sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
-        uvw_shape = self.el.turbulenceField.uvw.shape[1:]
 
-        def get(s, i):
-            if isinstance(s, slice):
-                return s
-            # else:
-            #     return s % uvw_shape[i]
         for p_x, f_x in zip((sec_pos_xibs).reshape((3, -1)).T, f_xibs.reshape((3, -1)).T):
-            s1, s2, s3 = [get(self.el.turbulenceField.get_slice(p, i, self.time), i) for i, p in enumerate(p_x)]
+            s1, s2, s3 = [self.el.turbulenceField.get_slice(p, i, self.time) for i, p in enumerate(p_x)]
             self.el.turbulenceField.uvw[0, s1, s2, s3] -= (f_x[0] / 500000)
 
     def _get_windspeed(self, view, include_wakes=True, exclude_wake_from=[], time=None):
