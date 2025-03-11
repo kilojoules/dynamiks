@@ -55,6 +55,7 @@ version_scheme = "no-guess-dev"
 omit = [
     "dynamiks/version.py",
     "dynamiks/utils/doc_utils.py",
+    "dynamiks/ellipsys/*",
     ]
 
 [tool.coverage.report]
