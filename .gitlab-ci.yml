@@ -72,6 +72,20 @@ test_Dynamiks_notebooks:  # name the job what we like
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 
+test_mpitest_openmpi:
+    stage:
+     test
+    image: registry.windenergy.dtu.dk/hawc2/hawc2lib:mpi
+    script:
+    - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
+    - pip install .[test]
+    - pytest tests/test_mpi.py
+    rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    tags: 
+    - ci-ubuntu
+
 # ===== Trigger PyWakeEllipSys pipeline =====
 trigger_Ellipsys_test:
   stage: test
