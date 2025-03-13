@@ -9,6 +9,16 @@ import inspect
 import warnings
 
 
+class ViscosityModelWrapper():
+    def __init__(self, viscosity_model):
+        self.visocity_model_cls = viscosity_model.__class__
+        self.kwargs = {k: getattr(viscosity_model, k, 'missing')
+                       for k in inspect.getfullargspec(viscosity_model.__init__).args[2:]}
+
+    def __call__(self, TI):
+        return self.visocity_model_cls(TI=TI, **self.kwargs)
+
+
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
     def __init__(self, boundaryConditionModel=BoundaryCondition.madsen,
                  viscosity_model=EddyViscosityModel.madsen, solver=implicit(),
@@ -34,9 +44,7 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
             viscosity_model = viscosity_model(TI=1)
         assert (isinstance(viscosity_model, EddyViscosityModel.EddyViscosityModel))
         assert issubclass(boundaryConditionModel, BoundaryCondition.BoundaryCondition)
-        vm_kwargs = {k: getattr(viscosity_model, k, 'missing')
-                     for k in inspect.getfullargspec(viscosity_model.__init__).args[2:]}
-        self.viscosity_model = lambda TI, kwargs =vm_kwargs, cls=viscosity_model.__class__: cls(TI=TI, **kwargs)
+        self.viscosity_model = ViscosityModelWrapper(viscosity_model)  # wrap to allow change of TI
         self.solver = solver
         self.boundaryConditionModel = boundaryConditionModel()
         self.scale_with_freestream = scale_with_freestream
