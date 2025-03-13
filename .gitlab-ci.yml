@@ -72,6 +72,20 @@ test_Dynamiks_notebooks:  # name the job what we like
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 
+# ===== Trigger PyWakeEllipSys pipeline =====
+trigger_Ellipsys_test:
+  stage: test
+  trigger:
+    project: DYNAMIKS/ellipsystest
+    strategy: depend
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true
+
+
+
 # ===== Build documentation and allow to download the site map. =====
 pages:
     stage: deploy
