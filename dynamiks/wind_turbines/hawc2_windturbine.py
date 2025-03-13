@@ -444,8 +444,8 @@ class AeroSectionCoupling(ABC):
         while self.h2_time < flowSimulation.time:
             rotor_pos_xi, sec_pos_xibs = self.get_positions()
 
-            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)))
-            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi)
+            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
+            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
 
             self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
             self.step_hawc2()

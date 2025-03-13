@@ -5,47 +5,18 @@ from dynamiks.wind_turbines.hawc2_windturbine import AeroSectionCoupling
 
 
 class ADCoupling(AeroSectionCoupling):
-    """While HAWC2 moves forward (ahead of flow model), the wind speed is requested at position of HAWC2 blades.
-    I.e. ahead of the positions where the forces were applied"""
+    """Request wind speed at current blade positions and time of each HAWC2 (sub)step. I.e:
+    - Interpolation between last and current flow field
+    - Wind speeds requested ahead of where the forces was applied
 
-    def step(self, flowSimulation):
-        while self.h2_time < flowSimulation.time:
-            # Get wind speed from flowSimulation and pass to HAWC2.
-            # Note, the distributed behaviuor:
-            # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
-            # I.e. there is no collective gathering of positions or wind speeds by rank 0.
-            rotor_pos_xi, sec_pos_xibs = self.get_positions()
-
-            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
-            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
-
-            self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
-            self.step_hawc2()
-
-
-class ADCouplingNoTimeInterp(AeroSectionCoupling):
-    """While HAWC2 moves forward (ahead of flow model), the wind speed is requested at position of HAWC2 blades.
-    I.e. ahead of the positions where the forces were applied"""
-
-    def step(self, flowSimulation):
-        while self.h2_time < flowSimulation.time:
-            # Get wind speed from flowSimulation and pass to HAWC2.
-            # Note, the distributed behaviuor:
-            # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
-            # I.e. there is no collective gathering of positions or wind speeds by rank 0.
-            rotor_pos_xi, sec_pos_xibs = self.get_positions()
-
-            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None)
-            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=None)
-
-            self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
-            self.step_hawc2()
+    This coupling only makes sense if the forces are distributed over a large sector (or whole disc)
+    """
 
 
 class ALCoupling(AeroSectionCoupling):
     """The wind speed is requested at current blade positions (i.e. where the forces are applied) and then
     HAWC2 is run until its time matches the flow simulation without updating the velocities.
-    I.e. the velocities are kept constant during the flow simulation step, even if the time step of HAWC2 is smaller"""
+    I.e. the velocities are kept constant during the flow simulation step, even if HAWC2 has smaller time steps"""
 
     def step(self, flowSimulation):
         # Get wind speed from flowSimulation and pass to HAWC2.
@@ -62,11 +33,11 @@ class ALCoupling(AeroSectionCoupling):
 
 class ALExtrapolateCoupling(ALCoupling):
     """The wind speed is extrapolated from the wind speeds at the blade positions in the current and last flow
-    simulation step (i.e. where the foreces are/were applied).
+    simulation step (i.e. where the forces were/are applied).
     The argument, f, controls the amount of extrapolation:
-    1=full extrapolation
-    0=No extrapolation (the wind speeds at the positions where the forces were applied in the current time step is used,
-    i.e. the velocities are kept constant during the flow simulation step, even if the time step of HAWC2 is smaller"""
+    1=full extrapolation (heavy overshoots in fluctuating flow)
+    0=No extrapolation (equivalent to ALCoupling)
+    """
 
     def __init__(self, general_variable_uvw=[1, 2, 3], f=1):
         ALCoupling.__init__(self, general_variable_uvw=general_variable_uvw)
