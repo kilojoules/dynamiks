@@ -2,7 +2,6 @@ image: registry.windenergy.dtu.dk/dynamiks/dynamiks:debian
 
 stages:
   - test
-  - test_plugins
   - build
   - deploy
 
@@ -11,7 +10,9 @@ test_Dynamiks:  # name the job what we like
   stage:  # build, test, deploy defined by default [2]
     test
   script:
+  - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
   - pip install -e .[test]
+  - pip list
   - pytest tests
   tags:  # only runners with this tag can do the job [3]
   - ci-ubuntu
@@ -50,6 +51,7 @@ test_Dynamiks_windows:  # name the job what we like
   - pip install h2lib[test] --upgrade
   - pip install -e .[test] --no-deps
   - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
+  - pip list
   - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc tests
   tags:  # tag for shared runner on windows machine
   - ANMH_old
@@ -63,6 +65,7 @@ test_Dynamiks_notebooks:  # name the job what we like
   stage:  # build, test, deploy defined by default [2]
     test
   script:
+  - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
   - pip install -e .[test]
   - pytest docs/test_notebooks.py --durations=10
   tags:  # only runners with this tag can do the job [3]
@@ -75,10 +78,11 @@ test_Dynamiks_notebooks:  # name the job what we like
 test_mpitest_openmpi:
     stage:
      test
-    image: registry.windenergy.dtu.dk/hawc2/hawc2lib:mpi
+    image: registry.windenergy.dtu.dk/dynamiks/dynamiks:mpi
     script:
     - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
     - pip install .[test]
+    - pip list
     - pytest tests/test_mpi.py
     rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -108,6 +112,50 @@ trigger_workshop_test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
       allow_failure: true
+
+
+# -----------------
+# Manual build debian image
+# -----------------
+build-debianimage:
+  stage: test
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}"
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - echo $CI_PROJECT_DIR $CI_REGISTRY_IMAGE:debian
+    - /kaniko/executor --single-snapshot --context $CI_PROJECT_DIR --dockerfile $CI_PROJECT_DIR/docker_files/debian/Dockerfile --destination $CI_REGISTRY_IMAGE:debian
+  tags:
+    - Dockerimages, linux
+  rules:
+    - when: manual
+  allow_failure: true
+  tags: 
+    - ci-ubuntu
+
+
+# -----------------
+# Manual build mpi image
+# -----------------
+build-mpiimage:
+  stage: test
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}"
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - echo $CI_PROJECT_DIR $CI_REGISTRY_IMAGE:mpi
+    - /kaniko/executor --single-snapshot --context $CI_PROJECT_DIR --dockerfile $CI_PROJECT_DIR/docker_files/mpi/Dockerfile --destination $CI_REGISTRY_IMAGE:mpi
+  tags:
+    - Dockerimages, linux
+  rules:
+    - when: manual
+  allow_failure: true
+  tags: 
+    - ci-ubuntu
 
 
 # ===== Build documentation and allow to download the site map. =====

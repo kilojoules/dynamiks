@@ -70,7 +70,7 @@ class TurbulenceFieldSite(Site):
             else:
 
                 slices = view.get_slices(*self.turbulenceField.get_axes(time),
-                                         mirror_xyz=self.turbulenceField.double_xyz)
+                                         bounds_xyz=self.turbulenceField.bounds_xyz)
             shape = self.turbulenceField.uvw.shape[1:]
             x_slice, y_slice, z_slice = [slice_repeat(s, N) for s, N in zip(slices, shape)]
             xyz = view.XYZ  # XYZ updated in view.get_slices

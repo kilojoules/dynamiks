@@ -9,6 +9,7 @@ from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.views import GridSlice3D, Points, XYView
 from py_wake.utils.grid_interpolator import GridInterpolator
 from pathlib import Path
+from hipersim._hipersim import Bounds
 
 
 def test_random_turbulence_field():
@@ -120,16 +121,30 @@ def test_get_coordinates():
     npt.assert_array_almost_equal(tf.get_coordinates(slice(None), 2, 0), tf.get_axes(0)[2])
 
 
-def test_mirror_repeat():
+def test_mirror_repeat_error():
     fs = DefaultDWMFlowSimulation()
-    fs.site.turbulenceField.double_xyz = (0, 1, 1)
+    fs.site.turbulenceField.bounds_xyz = [Bounds.Repeat, Bounds.Mirror, Bounds.Mirror]
 
     view1 = XYView(z=70, x=np.linspace(-200, 800), y=np.linspace(-500, 500, 500), adaptive=True)
     view2 = XYView(z=71.2, x=np.round(np.arange(-202.4, 800, 19.2), 10),
                    y=np.round(np.arange(-500, 500, 3.2), 10), adaptive=False)
     if 0:
-        fs.show(view=view1, show=False)
-        fs.show(view=view2)
+        axes = plt.subplots(3, 1)[1]
+        plt.sca(axes[0])
+        fs.show(view=view1, block=False)
+        plt.sca(axes[1])
+        fs.show(view=view2, block=False)
+        plt.sca(axes[2])
+
+        c = plt.contourf(*view1.XY(), (fs.get_windspeed(view2, include_wakes=True)[0]
+                                       - fs.get_windspeed(view1, include_wakes=True)[0]).T)
+        plt.colorbar(c)
+        plt.axis('scaled')
+
+        plt.show()
 
     npt.assert_array_almost_equal(fs.get_windspeed(view1, include_wakes=True),
                                   fs.get_windspeed(view2, include_wakes=True))
+    fs.site.turbulenceField.bounds_xyz = [Bounds.Repeat, Bounds.Error, Bounds.Mirror]
+    with pytest.raises(AssertionError, match='Trying to access turbulence outside limits on axis y which has Bounds.Error'):
+        fs.get_windspeed(view1, include_wakes=True)

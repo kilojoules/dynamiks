@@ -1,1 +1,6 @@
+sudo docker login registry.windenergy.dtu.dk
+sudo docker build  -t registry.windenergy.dtu.dk/dynamiks/dynamiks:debian docker_files/debian/
 
+
+sudo docker build  -t registry.windenergy.dtu.dk/dynamiks/dynamiks:mpi docker_files/mpi/
+sudo docker push registry.windenergy.dtu.dk/dynamiks/dynamiks:mpi

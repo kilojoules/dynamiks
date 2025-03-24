@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from dynamiks.utils.geometry import get_east_north_height
+from hipersim._hipersim import Bounds
 
 
 class View():
@@ -102,8 +103,8 @@ class Grid(View):
     def get_coords(self, flowSimulation):
         return {n: self['xyz'.index(n)] for n in self.plane}
 
-    def get_slices(self, x, y, z, mirror_xyz):
-        def get_slice(actual, xyz, mirror):
+    def get_slices(self, x, y, z, bounds_xyz):
+        def get_slice(actual, xyz, bounds):
             dactual = np.round(actual[1] - actual[0], 10)
             desired = getattr(self, f'desired_{xyz}')
             if desired is None:
@@ -114,17 +115,20 @@ class Grid(View):
                             np.maximum(int(np.floor(ddesired / dactual)), 1))
             axis = np.round(dactual * idx + actual[0], 10)
             N = len(actual)
-            if mirror:
+            if bounds == Bounds.Mirror:
                 N1 = N - 1
                 idx = N1 - np.abs(idx % (2 * N1) - N1)
-            else:
+            elif bounds == Bounds.Repeat:
                 idx = idx % N
+            else:  # Bounds.error
+                assert np.all((idx >= 0) & (idx < N)), \
+                    f"Trying to access turbulence outside limits on axis {xyz} which has Bounds.Error"
             return idx, axis
 
         slices, axes_lst = [], []
-        for xyz, n, mirror in zip([x, y, z], 'xyz', mirror_xyz):
+        for xyz, n, bounds in zip([x, y, z], 'xyz', bounds_xyz):
             if n in self.plane:
-                s, axis = get_slice(xyz, n, mirror)
+                s, axis = get_slice(xyz, n, bounds)
                 slices.append(s)
             else:
                 desired = getattr(self, n)
