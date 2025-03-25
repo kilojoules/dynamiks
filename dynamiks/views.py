@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from dynamiks.utils.geometry import get_east_north_height
 from hipersim._hipersim import Bounds
+import warnings
 
 
 class View():
@@ -110,9 +111,9 @@ class Grid(View):
             if desired is None:
                 desired = actual
             ddesired = desired[1] - desired[0]
-            idx = np.arange(int(np.floor((desired.min() - actual[0]) / dactual)),
-                            int(np.floor((desired.max() - actual[0]) / dactual) + 1),
-                            np.maximum(int(np.floor(ddesired / dactual)), 1))
+            idx = np.arange(int(np.floor(np.round((desired.min() - actual[0]) / dactual, 10))),
+                            int(np.floor(np.round((desired.max() - actual[0]) / dactual, 10)) + np.sign(dactual)),
+                            int(np.sign(dactual)) * np.maximum(int(np.floor(ddesired / dactual)), 1))
             axis = np.round(dactual * idx + actual[0], 10)
             N = len(actual)
             if bounds == Bounds.Mirror:
@@ -120,9 +121,17 @@ class Grid(View):
                 idx = N1 - np.abs(idx % (2 * N1) - N1)
             elif bounds == Bounds.Repeat:
                 idx = idx % N
-            else:  # Bounds.error
-                assert np.all((idx >= 0) & (idx < N)), \
-                    f"Trying to access turbulence outside limits on axis {xyz} which has Bounds.Error"
+            else:  # Bounds.Error / Bounds.Warning
+                try:
+                    assert np.all((idx >= 0) & (idx < N)), \
+                        f"Trying to access turbulence outside limits on axis {xyz} which has Bounds.Error"
+                except Exception as e:
+                    if bounds == Bounds.Warning:
+                        warnings.warn(str(e) + ". Using values at box edge")
+                        idx = np.clip(idx, 0, N - 1)
+                    else:
+                        raise
+
             return idx, axis
 
         slices, axes_lst = [], []

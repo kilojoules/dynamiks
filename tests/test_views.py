@@ -4,10 +4,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 from io import BytesIO
 import pytest
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 from dynamiks.visualizers._visualizers import Visualizer
 from pathlib import Path
-from dynamiks.utils.data_dumper import DataDumper
+from dynamiks.sites.turbulence_fields import MannTurbulenceField, TurbulenceField
+from dynamiks.sites._site import TurbulenceFieldSite
+from hipersim._hipersim import Bounds
+from numpy import newaxis as na
+import warnings
 
 
 def test_Points():
@@ -36,6 +39,28 @@ def test_1d_views(view, ref):
         print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
         plt.show()
     npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
+
+
+def test_backward_view():
+    fs = DefaultDWMFlowSimulation(x=[25], y=[0], )
+
+    ref = fs.get_windspeed(XView(y=0, z=70), include_wakes=False, xarray=True)
+    uvw = fs.get_windspeed(XView(y=0, z=70, x=ref.x[::-1]), include_wakes=False)
+    npt.assert_array_equal(ref.values, uvw)
+
+
+def test_negative_axis_view():
+    turbfield = MannTurbulenceField.from_netcdf(
+        tfp + "mann_turb/hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_3.200x3.20x3.20_s0001.nc",
+    )
+    turbfield = TurbulenceField(uvw=turbfield.uvw, Nxyz=turbfield.Nxyz, dxyz=[-3.2, 3.2, 3.2], bounds=Bounds.Warning)
+
+    site = TurbulenceFieldSite(ws=10, turbulenceField=turbfield, turbulence_offset=(800, -100, 20))
+    with warnings.catch_warnings(action='ignore'):
+        fs = DefaultDWMFlowSimulation(x=[25], y=[0], site=site)
+
+    uvw = fs.get_windspeed(XYView(z=20), include_wakes=False)
+    npt.assert_array_equal(turbfield.uvw[:, ::-1, :, 0] + np.array([10, 0, 0])[:, na, na], uvw)
 
 
 def test_initialize_visualizers():

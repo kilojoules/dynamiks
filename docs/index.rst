@@ -51,4 +51,5 @@ Contents
     notebooks/MeanFlowVariations
     notebooks/WindFarmControlSimple
     notebooks/ImplementationDetails
+    notebooks/Precursor
 

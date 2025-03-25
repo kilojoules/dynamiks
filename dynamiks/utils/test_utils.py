@@ -1,3 +1,4 @@
+from h2lib_tests.test_files import tfp as h2lib_tfp
 import os
 import numpy
 import dynamiks
@@ -16,6 +17,7 @@ import numpy as np
 from numpy import newaxis as na
 
 tfp = os.path.abspath(os.path.dirname(dynamiks.__file__).replace("\\", "/") + '/../tests/test_files') + "/"
+h2lib_tfp = h2lib_tfp
 if not os.path.exists(tfp):  # pragma: no cover
     # on binder, the tests folder is some levels up relative to the notebook
     for i in range(4):

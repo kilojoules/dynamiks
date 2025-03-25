@@ -133,7 +133,7 @@ def test_MetmastSite():
     dt = 600  # seconds between samples
     start = int(3600 / dt * 24 * 23)  # start with day number 21.5
     wd, ws, ws_std = [d[k][start:start + 6 * 12 + 1] for k in ['wd', 'ws', 'ws_std']]
-    #ti = np.minimum(ws_std/ws,.5)
+    # ti = np.minimum(ws_std/ws,.5)
     t = np.arange(len(wd)) * dt
 
     site = MetmastSite(ws=10, turbulenceField=NoTurbulenceField(ti=.05), wd_lst=wd, dt=dt,

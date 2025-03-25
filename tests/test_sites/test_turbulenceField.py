@@ -1,15 +1,18 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField
+from dynamiks.sites.turbulence_fields import RandomTurbulence, MannTurbulenceField, TurbulenceField
 import pytest
 from numpy import newaxis as na
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation
 import os
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.views import GridSlice3D, Points, XYView
+from dynamiks.views import GridSlice3D, Points, XYView, YZView, XView
 from py_wake.utils.grid_interpolator import GridInterpolator
 from pathlib import Path
-from hipersim._hipersim import Bounds
+from hipersim import Bounds
+import xarray as xr
+from dynamiks.utils.data_dumper import DataDumper
+import warnings
 
 
 def test_random_turbulence_field():
@@ -148,3 +151,71 @@ def test_mirror_repeat_error():
     fs.site.turbulenceField.bounds_xyz = [Bounds.Repeat, Bounds.Error, Bounds.Mirror]
     with pytest.raises(AssertionError, match='Trying to access turbulence outside limits on axis y which has Bounds.Error'):
         fs.get_windspeed(view1, include_wakes=True)
+
+
+def test_precursor():
+
+    da = xr.load_dataarray(tfp + "precursor.nc").rename(vel='uvw')
+    advection_speed = da.sel(uvw='u').mean(('y', 't')).interp(z=100).item()
+    dt, dy, dz = [np.diff(v[:2])[0] for v in [da.t, da.y, da.z]]
+    dx = dt * advection_speed
+
+    site = TurbulenceFieldSite(ws=0, turbulenceField=TurbulenceField(da.values[:, ::-1],
+                                                                     Nxyz=da.shape[1:], dxyz=[dx, dy, dz],
+                                                                     bounds=[Bounds.Warning, Bounds.Error, Bounds.Error]),
+                               turbulence_offset=(-dx * (da.shape[1] - 1), 0, 0),
+                               turbulence_transport_speed=advection_speed)
+
+    def dump_precursor(fs):
+        return fs.get_windspeed(YZView(x=0, y=da.y, z=da.z, adaptive=True), include_wakes=False)
+
+    data_dumper = DataDumper(dump_precursor, coords={'uvw': ['u', 'v', 'w'], 'y': da.y.values, 'z': da.z.values})
+    with warnings.catch_warnings(action='ignore'):
+        fs = DefaultDWMFlowSimulation(y=[500], site=site, step_handlers=[data_dumper])
+    with pytest.warns(UserWarning, match='Trying to access turbulence outside limits on axis x which has Bounds.Error. Using values at box edge'):
+        fs.get_windspeed(XView(y=0, z=70, x=np.arange(-10, 10, 2) * 1000))[0]
+    data_dumper(fs)
+    with warnings.catch_warnings(action='ignore'):
+        fs.run(600)
+    dumped = data_dumper.to_xarray()
+    if 0:
+        axes = plt.subplots(3, 3)[1]
+        for i, uvw in enumerate('uvw'):
+            da.isel(y=10).sel(uvw=uvw).plot(x='t', ax=axes[0, i])
+            dumped.isel(y=10).sel(uvw=uvw).plot(x='time', ax=axes[1, i])
+            diff = da.isel(y=10).sel(uvw=uvw) - dumped.isel(y=10).sel(uvw=uvw).interp(time=da.t)
+            diff.plot(x='t', ax=axes[2, i])
+        plt.tight_layout()
+        plt.show()
+    npt.assert_array_almost_equal(da, dumped.interp(time=da.t).transpose('uvw', 't', 'y', 'z'))
+
+
+def test_precursor_negative_dx():
+
+    da = xr.load_dataarray(tfp + "precursor.nc").rename(vel='uvw')
+    advection_speed = da.sel(uvw='u').mean(('y', 't')).interp(z=100).item()
+    dt, dy, dz = [np.diff(v[:2])[0] for v in [da.t, da.y, da.z]]
+    dx = -dt * advection_speed
+
+    site = TurbulenceFieldSite(ws=0, turbulenceField=TurbulenceField(da.values, Nxyz=da.shape[1:], dxyz=[dx, dy, dz],
+                                                                     bounds=[Bounds.Repeat, Bounds.Error, Bounds.Error]),
+                               turbulence_transport_speed=advection_speed)
+
+    def dump_precursor(fs):
+        return fs.get_windspeed(YZView(x=0, y=da.y, z=da.z, adaptive=True), include_wakes=False)
+
+    data_dumper = DataDumper(dump_precursor, coords={'uvw': ['u', 'v', 'w'], 'y': da.y.values, 'z': da.z.values})
+    fs = DefaultDWMFlowSimulation(y=[500], site=site, step_handlers=[data_dumper])
+    data_dumper(fs)
+    fs.run(600)
+    dumped = data_dumper.to_xarray()
+    if 0:
+        axes = plt.subplots(3, 3)[1]
+        for i, uvw in enumerate('uvw'):
+            da.isel(y=10).sel(uvw=uvw).plot(x='t', ax=axes[0, i])
+            dumped.isel(y=10).sel(uvw=uvw).plot(x='time', ax=axes[1, i])
+            diff = da.isel(y=10).sel(uvw=uvw) - dumped.isel(y=10).sel(uvw=uvw).interp(time=da.t)
+            diff.plot(x='t', ax=axes[2, i])
+        plt.tight_layout()
+        plt.show()
+    npt.assert_array_almost_equal(da, dumped.interp(time=da.t).transpose('uvw', 't', 'y', 'z'))
