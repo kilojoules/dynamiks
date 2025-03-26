@@ -130,7 +130,11 @@ build-debianimage:
   tags:
     - Dockerimages, linux
   rules:
-    - when: manual
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+  
   allow_failure: true
   tags: 
     - ci-ubuntu
@@ -152,7 +156,11 @@ build-mpiimage:
   tags:
     - Dockerimages, linux
   rules:
-    - when: manual
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+    
   allow_failure: true
   tags: 
     - ci-ubuntu
