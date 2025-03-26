@@ -178,7 +178,7 @@ class DWMFlowSimulation(FlowSimulation):
                     self._active_particles[i, p] = True
                     # set new boundary particle speed
                     self.particle_velocity_uip[:, i, p] = self.particleMotionModel.reset_particle(
-                        rotor_positions[:, i], [i])
+                        rotor_positions[:, i], i)
 
             self.particle_position_xip[:, m, self.boundary_particle_index[m]] = rotor_positions[:, m]
 

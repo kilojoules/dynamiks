@@ -80,9 +80,9 @@ def test_pywake_wrapper():
      [0.0, 0.0, 0.0, 0.03, 0.26, 1.14, 2.84, 4.49, 5.01, 3.45, 1.28, 0.65, 1.58, 2.78, 2.68, 2.19, 2.7, 2.76, 1.52, 0.43]),
     ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()), 184,
      [0.0, 0.0, 0.01, 0.09, 0.36, 1.03, 2.06, 3.08, 3.4, 2.55, 1.32, 0.84, 1.24, 1.79, 1.92, 1.84, 1.92, 1.77, 1.16, 0.5]),
-    ('ainslie', jDWMAinslieGenerator(), 120,
+    ('ainslie', jDWMAinslieGenerator(), 108,
      [0.0, 0.0, 0.0, 0.0, 0.06, 1.19, 3.89, 6.24, 6.23, 3.91, 1.03, 0.24, 2.07, 4.28, 3.79, 2.35, 3.84, 4.25, 1.98, 0.2]),
-    ('ainslie', jDWMAinslieGenerator(scale_with_freestream=True), 120,
+    ('ainslie', jDWMAinslieGenerator(scale_with_freestream=True), 108,
      [0.0, 0.0, 0.0, 0.0, 0.06, 1.18, 3.91, 6.57, 6.92, 4.52, 1.19, 0.25, 2.07, 4.28, 3.79, 2.34, 3.84, 4.25, 1.98, 0.2]),
     ('noj', PyWakeDeficitGenerator(deficitModel=NOJDeficit(rotorAvgModel=None)), 184,
      [0.0, 0.0, 0.0, 0.0, 0.91, 1.1, 2.55, 2.55, 2.55, 2.55, 1.44, 1.37, 1.1, 1.1, 2.02, 2.21, 2.02, 1.1, 1.1, 1.1])])
@@ -101,7 +101,8 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
     fs.run(100)
 
     deficit = fs.get_deficit(Points(px, py, pz))[0]
-    wake_width = np.array([fs.windTurbinesParticles[i].get_wake_radius(fs.particle_position_xip[0, i])[0] * 2
+    wake_width = np.array([fs.windTurbinesParticles[i].get_wake_radius(fs.particle_position_xip[0, i],
+                                                                       fs.get_active_particles_idx(i, fs.particle_position_xip[0, i]))[0] * 2
                            for i in range(4)])
     ax = plt.gca()
     if 0:
@@ -127,6 +128,36 @@ def test_profiles(l, deficit_generator, wake_width_ref, ref):
 
     npt.assert_array_almost_equal(ref, deficit[::50], 2)
     npt.assert_allclose(wake_width_ref, wake_width[1, 7], atol=0.5)
+
+
+@pytest.mark.parametrize("l,deficit_generator,wake_width_ref", [
+    ('Fuga', PyWakeDeficitGenerator(deficitModel=FugaDeficit(tfp + 'fuga/2MW/Z0=0.03000000Zi=00401Zeta0=0.00E+00.nc')), 67),
+    ('Bastankhah', PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit()), 40),
+    ('Niayifar', PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()), 40),
+    ('ainslie', jDWMAinslieGenerator(), 45),
+    ('ainslie', jDWMAinslieGenerator(scale_with_freestream=True), 45),
+    ('noj', PyWakeDeficitGenerator(deficitModel=NOJDeficit(rotorAvgModel=None)), 40)])
+def test_wake_width(l, deficit_generator, wake_width_ref):
+    ws = 10
+    ti = .12
+
+    step_handlers = []
+    py = np.linspace(-200, 400, 1000)
+    px = py * 0
+    pz = py * 0 + 70
+
+    fs = DefaultDWMFlowSimulation(ws=ws, ti=ti, site='uniform', wakeDeficitModel=deficit_generator,
+                                  step_handlers=step_handlers)
+    fs.run(100)
+
+    deficit = fs.get_deficit(Points(px, py, pz))[0]
+    wr = fs.windTurbinesParticles[0].get_wake_radius(x=[[0]], mask_p=fs.get_active_particles_idx(0, 0))[0]
+    if 0:
+        plt.plot(py, deficit)
+        plt.axvline(wr)
+        plt.axvline(-wr)
+        plt.show()
+    npt.assert_allclose(wake_width_ref, wr, atol=0.5)
 
 
 def test_ainslie():

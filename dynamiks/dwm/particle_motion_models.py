@@ -168,8 +168,9 @@ class ParticleMotionModel():
                 uvw = fs.get_windspeed(position, include_wakes=False)
         elif isinstance(spatial_filter, NodeRotorAvgModel):
             y, z, w = self.spatial_filter.nodes_x, self.spatial_filter.nodes_y, self.spatial_filter.nodes_weight
-
-            wake_radius = fs.windTurbinesParticles[wt_index].get_wake_radius(fs.particle_position_xip[0, wt_index])[0]
+            x = fs.particle_position_xip[0, wt_index]
+            mask_p = fs.get_active_particles_idx(wt_index, x)
+            wake_radius = fs.windTurbinesParticles[wt_index].get_wake_radius(x, mask_p)[0]
             nodes_position_xpn = position[:, :, na] + \
                 np.array([y * 0, y, z])[:, na, :] * wake_radius[na, :, na]
             uvw_upn = self.get_uvw(nodes_position_xpn.reshape((3, -1)), wt_index, None).reshape(
@@ -285,7 +286,8 @@ class PyWakeDeflectionModel(ParticleMotionModel):
 
             deflection_rate = [
                 self.pywakeDeflectionModel.get_deflection_rate(
-                    theta_ilk=total[na, na, na], **p.kwargs, dw_ijlkx=x, IJLK=(1, 1, 1, 1))[0, 0, 0, 0, 0]
+                    theta_ilk=total[na, na, na], **p.kwargs, dw_ijlkx=x - p.initial_position[0],
+                    IJLK=(1, 1, 1, 1))[0, 0, 0, 0, 0]
                 for p, total, x in zip(fs.windTurbinesParticles[i].particles[0][m], theta_total, x_p[m])]
             deflection_angle = np.arcsin(deflection_rate)
 

@@ -144,5 +144,6 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
 
     def _get_wake_radius(self, rel_x):
         dU = 1 - self.U
-        lim = dU.max() * np.exp(-2)  # 2*sigma assuming gaussian profile
-        return np.reshape(self.r[np.argmin(dU > lim)] * self.R, rel_x.shape)
+        int_dU = np.cumsum(dU)
+        # using r~95% of deficit (correspong to 2*sigma for gaussian profiles)
+        return np.interp(int_dU[-1] * .95, int_dU, self.r) * self.R

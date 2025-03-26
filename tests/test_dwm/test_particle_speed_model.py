@@ -437,15 +437,15 @@ def test_PyWakeDeflectionModel_cls_or_wrong():
 
 @pytest.mark.parametrize('deflectionModel,dt', [(JimenezWakeDeflection(beta=.1), 1),
                                                 (GCLHillDeflection(N=100), .1)])
-def test_PyWakeDeflectionModel(deflectionModel, dt):
+@pytest.mark.parametrize('x_offset,y_offset', [(0, 0), (500, 0), (0, 500)][1:2])
+def test_PyWakeDeflectionModel(deflectionModel, dt, x_offset, y_offset):
     k = .1
     deficitModel = BastankhahGaussianDeficit(k=k)
     deflectionModel._wake_deficitModel = deficitModel
-    windTurbines = DemoWindTurbines(x=[0, 0], y=[0, 200], z=0)
+    windTurbines = DemoWindTurbines(x=[x_offset, x_offset], y=[y_offset, y_offset + 200], z=0)
     windTurbines.yaw = 20, -20
     windTurbines.tilt = 6, -6
-    fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
-                                  windTurbines=windTurbines,
+    fs = DefaultDWMFlowSimulation(windTurbines=windTurbines,
                                   particleMotionModel=PyWakeDeflectionModel(
                                       deflectionModel, CutOffFrqLarsen2008),
                                   n_particles=30,
@@ -459,19 +459,19 @@ def test_PyWakeDeflectionModel(deflectionModel, dt):
 
     from py_wake.flow_map import XYGrid
     for i in [0, 1]:
-        p_xp = fs.particle_position_xip[:, i, fs.get_active_particles_idx(i, np.linspace(0, 600))]
+        p_xp = fs.particle_position_xip[:, i, fs.get_active_particles_idx(i, np.linspace(0, 600) + x_offset)]
 
         k = .1
         wfm = PropagateDownwind(UniformSitePW(ws=10), V80(), deficitModel, deflectionModel=deflectionModel)
         sim_res = wfm([0, 0], [0, 200], yaw=windTurbines.yaw, tilt=windTurbines.tilt, wd=[270])
-        sim_res.flow_map(XYGrid(x=p_xp[0], y=[0]))
-        hcw = -wfm.deflectionModel.hcw_ijlk[i, :, 0, 0]
+        sim_res.flow_map(XYGrid(x=p_xp[0] - x_offset, y=[0]))
+        hcw = -wfm.deflectionModel.hcw_ijlk[i, :, 0, 0] + y_offset
         dh = -wfm.deflectionModel.dh_ijlk[i, :, 0, 0]
         if 0:
             axes = plt.subplots(2, 1)[1]
-            fs.show(MultiView([XYView(x=np.linspace(-200, 1000), y=np.linspace(-200, 600),
+            fs.show(MultiView([XYView(x=np.linspace(-200, 1000) + x_offset, y=np.linspace(-200, 600) + y_offset,
                                       visualizers=[ParticleVisualizer()], ax=axes[0]),
-                              XZView(x=np.linspace(-200, 1000), y=0, z=np.linspace(0, 200),
+                              XZView(x=np.linspace(-200, 1000) + x_offset, y=0, z=np.linspace(0, 200),
                                      visualizers=[ParticleVisualizer()], ax=axes[1])]))
             plt.figure()
             plt.plot(p_xp[0], p_xp[1], '.-', label='dynamiks')

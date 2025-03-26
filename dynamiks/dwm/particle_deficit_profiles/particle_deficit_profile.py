@@ -34,7 +34,7 @@ class ParticleDeficitProfile(ABC):
     def u_scale(self, rel_y=0, rel_z=0):
         return np.atleast_1d(self._u_scale)
 
-    def get_rel_xyz(self, x, rel_y, rel_z):
+    def get_rel_xyz(self, rel_y, rel_z):
         shape = [np.shape(np.atleast_1d(v)) for v in [rel_y, rel_z]][isinstance(rel_y, (int, float))]
 
         if self.emitted:
@@ -46,7 +46,7 @@ class ParticleDeficitProfile(ABC):
     def get_profile_norm(self, x, rel_y, rel_z, wind_direction):
         if self.initial_position is None:
             return np.zeros((3,) + rel_y.shape)
-        xyz = self.get_rel_xyz(x, rel_y, rel_z)
+        xyz = self.get_rel_xyz(rel_y, rel_z)
         profile = self._get_profile_norm(*xyz)
         if self.yaw is not None and self.yaw != wind_direction:
             w = np.tan(np.deg2rad(wind_direction - self.yaw))
@@ -65,11 +65,11 @@ class ParticleDeficitProfile(ABC):
         return self.get_profile_norm(x, rel_y, rel_z, wind_direction) * self.u_scale(rel_y, rel_z)
 
     def get_profile_norm_gradient(self, x, rel_y, rel_z, wind_direction):
-        xyz = self.get_rel_xyz(x, rel_y, rel_z)
+        xyz = self.get_rel_xyz(rel_y, rel_z)
         return self._get_profile_norm_gradient(*xyz)
 
-    def get_wake_radius(self, x):
-        rel_x = self.get_rel_xyz(x, 0, 0)[0]
+    def get_wake_radius(self):
+        rel_x = self.get_rel_xyz(0, 0)[0]
         return self._get_wake_radius(rel_x)
 
     @abstractmethod
@@ -102,5 +102,5 @@ class ParticleNoWakeProfile(ParticleDeficitProfile):
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         "return np.zeros_like(rel_y)"
 
-    def _get_wake_radius(self, rel_x):
+    def _get_wake_radius(self, rel_x):  # pragma: no cover
         return np.zeros_like(rel_x)
