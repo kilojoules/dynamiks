@@ -25,8 +25,8 @@ x, y = [50, 500, 1000], [100, 0, -100]
 @pytest.mark.parametrize('windTurbines', [
     lambda: PyWakeWindTurbines(x=x, y=y, windTurbine=[
         V80(), GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]),
-    lambda:HAWC2WindTurbines(x=x, y=y, htc_filename_lst=fn, types=[0], suppress_output=True),
-    lambda: HAWC2WindTurbinesDummy(x=x, y=y, htc_lst=fn, types=[0], suppress_output=True)])
+    lambda:HAWC2WindTurbines(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1),
+    lambda: HAWC2WindTurbinesDummy(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1)])
 def test_dims_and_plot(windTurbines):
     try:
         windTurbines = windTurbines()

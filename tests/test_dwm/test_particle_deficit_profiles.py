@@ -3,7 +3,7 @@ from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.sites._site import TurbulenceFieldSite
-from dynamiks.sites.turbulence_fields import RandomTurbulence
+from dynamiks.sites.turbulence_fields import NoTurbulenceField
 from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
 import matplotlib.pyplot as plt
 import numpy as np
@@ -28,7 +28,7 @@ def test_pywake_wrapper():
 
     ws = 10
     x, y = [0, 0, 0, 100], [0, 300, 200, 50]
-    turbfield = RandomTurbulence(ti=0, ws=10)
+    turbfield = NoTurbulenceField(ti=.1)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield)
 
     wt = PyWakeWindTurbines(x, y, V80(), rotorAvgModel=None)
