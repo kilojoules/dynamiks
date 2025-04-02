@@ -18,14 +18,18 @@ class ParticleDeficitProfile(ABC):
         self.ip = ip
         self.emitted = False
         self.position = initial_position
-        self.yaw = None
-        self.tilt = None
+        self.yaw_abs = None
+        self.yaw_rel = None
+        self.tilt_abs = None
+        self.tilt_rel = None
 
-    def emit(self, position, yaw, tilt):
+    def emit(self, position, yaw_abs, yaw_rel, tilt):
         self.emitted = True
         self._initial_position = position
-        self.yaw = yaw
-        self.tilt = tilt
+        self.yaw_abs = yaw_abs
+        self.yaw_rel = yaw_rel
+        self.tilt_abs = tilt
+        self.tilt_rel = tilt  # + np.rad2deg(np.arctan2(W, U))
 
     @property
     def initial_position(self):
@@ -48,10 +52,11 @@ class ParticleDeficitProfile(ABC):
             return np.zeros((3,) + rel_y.shape)
         xyz = self.get_rel_xyz(rel_y, rel_z)
         profile = self._get_profile_norm(*xyz)
-        if self.yaw is not None and self.yaw != wind_direction:
-            w = np.tan(np.deg2rad(wind_direction - self.yaw))
+        if ((self.yaw_abs is not None and self.yaw_abs != wind_direction) or
+                (self.tilt_abs is not None and self.tilt_abs != 0)):
+            w = np.tan(np.deg2rad(wind_direction - self.yaw_abs))
             L = np.hypot(1, w)
-            h = np.tan(np.deg2rad(-self.tilt)) * L
+            h = np.tan(np.deg2rad(-self.tilt_abs)) * L
             theta_total = np.arctan(np.hypot(w, h))
             theta_total_direction = np.arctan2(h, w)
 

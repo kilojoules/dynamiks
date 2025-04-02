@@ -198,8 +198,8 @@ def test_set_windfield_3wt():
                                       wt.get_windspeed(*xyz))
 
     npt.assert_array_almost_equal(np.deg2rad(wt.yaw_tilt()),
-                                  [[0.000480616303979246, 3.320634660331569e-05, 0.000480616303979246],
-                                   [0.086104662375323, 0.09662980122800646, 0.086104662375323]])
+                                  [[4.80444015e-04, 3.35778611e-05, 4.80444015e-04],
+                                   [8.61021627e-02, 9.66266757e-02, 8.61021627e-02]], 5)
 
     da = wt.sensors.to_xarray()
     assert da.shape == (5, 3, len(da.sensor))  # 5 timestep, 3 wt

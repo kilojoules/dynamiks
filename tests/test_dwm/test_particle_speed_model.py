@@ -5,7 +5,7 @@ from dynamiks.utils.test_utils import DefaultDWMFlowSimulation, npt, DemoWindTur
 from dynamiks.views import XYView, XZView, YZView, XView, ZView, Points, MultiView
 import matplotlib.pyplot as plt
 import numpy as np
-from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit
+from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit, ZongGaussianDeficit
 from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
 import pytest
 from dynamiks.utils.data_dumper import DataDumper
@@ -447,7 +447,7 @@ def test_PyWakeDeflectionModel(deflectionModel, dt, x_offset, y_offset):
     windTurbines.tilt = 6, -6
     fs = DefaultDWMFlowSimulation(windTurbines=windTurbines,
                                   particleMotionModel=PyWakeDeflectionModel(
-                                      deflectionModel, CutOffFrqLarsen2008),
+                                      deflectionModel, temporal_filter=CutOffFrqLarsen2008),
                                   n_particles=30,
                                   dt=dt, d_particle=.5,
                                   wakeDeficitModel=PyWakeDeficitGenerator(deficitModel),
@@ -490,7 +490,7 @@ def test_PyWakeDeflectionModel_Ainslie():
     fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
                                   windTurbines=windTurbines,
                                   particleMotionModel=PyWakeDeflectionModel(
-                                      deflectionModel, CutOffFrqLarsen2008),
+                                      deflectionModel, temporal_filter=CutOffFrqLarsen2008),
                                   n_particles=30,
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=jDWMAinslieGenerator(),
@@ -526,10 +526,96 @@ def test_PyWakeDeflectionModel_Ainslie():
         npt.assert_allclose(p_xp[2], dh + windTurbines.hub_height(i), rtol=.003)
 
 
+@pytest.mark.parametrize('particleMotionModel', [PyWakeDeflectionModel(JimenezWakeDeflection(beta=.1)),
+                                                 HillVortexParticleMotion()])
+@pytest.mark.parametrize('wakeDeficitModel', [jDWMAinslieGenerator(),
+                                              PyWakeDeficitGenerator(ZongGaussianDeficit(use_effective_ws=True))])
+def test_PyWakeDeflectionModel_Ainslie_withTurbulence(particleMotionModel, wakeDeficitModel):
+
+    windTurbines = DemoWindTurbines(x=[0, 0], y=[0, 200], z=0)
+
+    def get_particle_positions(site, yaw, tilt):
+        windTurbines.yaw = yaw
+        windTurbines.tilt = tilt
+        fs = DefaultDWMFlowSimulation(x=[0, 0], y=[0, 200],
+                                      windTurbines=windTurbines,
+                                      particleMotionModel=particleMotionModel,
+                                      n_particles=30,
+                                      dt=1, d_particle=.5, ti=.01,
+                                      wakeDeficitModel=wakeDeficitModel,
+                                      site=site)
+        fs.run(150, verbose=0)
+        if 0:
+            axes = plt.subplots(2, 2)[1].flatten()
+            x_lst, y_lst, z_lst = np.linspace(-100, 600), np.linspace(-100, 300), np.linspace(0, 200)
+            fs.show(MultiView([XYView(x=x_lst, y=y_lst, ax=axes[0], title=f'Yaw={yaw}'),
+                               YZView(x=500, y=y_lst, z=z_lst, ax=axes[1], title=f'tilt={tilt}'),
+                               XZView(x=x_lst, z=z_lst, y=0, ax=axes[2], title=f'wt0, tilt={tilt[0]}'),
+                               XZView(x=x_lst, z=z_lst, y=200, ax=axes[3], title=f'wt1, tilt={tilt[1]}'),
+                               ]
+                              ), block=False)
+            plt.tight_layout()
+            plt.show()
+
+        return [fs.particle_position_xip[:, 0, fs.get_active_particles_idx(0, np.linspace(0, 600))],
+                fs.particle_position_xip[:, 1, fs.get_active_particles_idx(1, np.linspace(0, 600))],
+                np.round(fs.windTurbines.sensors.to_xarray().sel(sensor='ct').mean('time').values, 2)]
+    res = {}
+    for yaw, tilt in [  # (0, 0), (10, 0), (0, 10), # for debugging
+            (10, 5)]:
+        res[(yaw, tilt)] = [get_particle_positions(site, (yaw, -yaw), (tilt, -tilt)) for site in ['uniform', 'mann']]
+    if particleMotionModel.__class__ == HillVortexParticleMotion and wakeDeficitModel.__class__ == PyWakeDeficitGenerator:
+        f = 3
+    else:
+        f = 1
+    if 0:
+        axes = plt.subplots(2, 2)[1]
+        for i, ax_row in enumerate(axes, 1):
+            for j, ax in enumerate(ax_row, 0):
+                pm = '+-'[j]
+                for (yaw, tilt), (p_xp_uniform, p_xp_mann) in res.items():
+                    l = f'{pm}{yaw}yaw, {pm}{tilt}tilt'
+                    c = ax.plot(p_xp_uniform[j][0], p_xp_uniform[j][i], '.-',
+                                label=f"Uniform {l},ct={p_xp_uniform[2][j]}")[0].get_color()
+                    ax.plot(p_xp_mann[j][0], p_xp_mann[j][i], '.--', color=c, label=f"Mann {l},ct={p_xp_mann[2][j]}")
+                    ax.legend()
+        axes[0, 0].set_title('Turbine 1 @ (0,0), yaw deflection')
+        axes[1, 0].set_title('Turbine 1 @ (0,0), tilt deflection')
+        axes[0, 1].set_title('Turbine 2 @ (0,200), yaw deflection')
+        axes[1, 1].set_title('Turbine 2 @ (0,200), tilt deflection')
+        plt.legend()
+        plt.show()
+
+    zh = 70
+    for (yaw, tilt), (p_xp_uniform, p_xp_mann) in res.items():
+        # particle pos ~200m downstream is expected to be have around 10m offset for 10 deg misalignment
+        # std of turbulence path - uniform path is assumed to have some (>.95) std.
+
+        # wt0
+        npt.assert_allclose(p_xp_uniform[0][1, 4], - yaw, atol=2 * f)
+        npt.assert_allclose(p_xp_mann[0][1, 4], - yaw, atol=2 * f)
+        npt.assert_allclose(p_xp_uniform[0][2, 4], tilt + zh, atol=1 * f)
+        npt.assert_allclose(p_xp_mann[0][2, 4], tilt + zh, atol=2 * f)
+        turb_y = p_xp_mann[0][1] - np.interp(p_xp_mann[0][0], p_xp_uniform[0][0], p_xp_uniform[0][1])
+        assert np.std(turb_y) > .95
+        turb_z = p_xp_mann[0][2] - np.interp(p_xp_mann[0][0], p_xp_uniform[0][0], p_xp_uniform[0][2])
+        assert np.std(turb_z) > .95
+
+        # wt 1
+        npt.assert_allclose(p_xp_uniform[1][1, 4], yaw + 200, atol=1 * f + f)
+        npt.assert_allclose(p_xp_mann[1][1, 4], yaw + 200, atol=3 * f)
+        npt.assert_allclose(p_xp_uniform[1][2, 4], -tilt + zh, atol=1 * f)
+        npt.assert_allclose(p_xp_mann[1][2, 4], -tilt + zh, atol=2 * f)
+        turb_y = p_xp_mann[1][1] - np.interp(p_xp_mann[1][0], p_xp_uniform[1][0], p_xp_uniform[1][1])
+        assert np.std(turb_y) > .95
+        turb_z = p_xp_mann[1][2] - np.interp(p_xp_mann[1][0], p_xp_uniform[1][0], p_xp_uniform[1][2])
+        assert np.std(turb_z) > .95
+
+
 def test_deflection_deficit_direction():
     deficit_generator = PyWakeDeficitGenerator(deficitModel=BastankhahGaussianDeficit())
     fs = DefaultDWMFlowSimulation(x=[0, 0, 0], y=[-200, 0, 200],
-                                  particleMotionModel=HillVortexParticleMotion(CutOffFrqLarsen2008),
+                                  particleMotionModel=HillVortexParticleMotion(temporal_filter=CutOffFrqLarsen2008),
                                   dt=1, d_particle=.5,
                                   wakeDeficitModel=deficit_generator,
                                   site='uniform')
