@@ -4,6 +4,10 @@ from numpy import newaxis as na
 
 
 class ParticleDeficitGenerator(ABC):
+
+    def __init__(self, projectionModel):
+        self.projectionModel = projectionModel
+
     @abstractmethod
     def new_particle_deficit(self, initial_position, u0, u_eff):
         ""
@@ -52,19 +56,7 @@ class ParticleDeficitProfile(ABC):
             return np.zeros((3,) + rel_y.shape)
         xyz = self.get_rel_xyz(rel_y, rel_z)
         profile = self._get_profile_norm(*xyz)
-        if ((self.yaw_abs is not None and self.yaw_abs != wind_direction) or
-                (self.tilt_abs is not None and self.tilt_abs != 0)):
-            w = np.tan(np.deg2rad(wind_direction - self.yaw_abs))
-            L = np.hypot(1, w)
-            h = np.tan(np.deg2rad(-self.tilt_abs)) * L
-            theta_total = np.arctan(np.hypot(w, h))
-            theta_total_direction = np.arctan2(h, w)
-
-            projection = np.array([np.cos(theta_total), np.sin(theta_total) * np.cos(theta_total_direction),
-                                   np.sin(theta_total) * np.sin(theta_total_direction)])
-        else:
-            projection = np.array([1, 0, 0])
-        return np.array([p * profile for p in projection])
+        return self.generator.projectionModel(profile, self.yaw_abs, wind_direction, self.tilt_abs)
 
     def get_profile(self, x, rel_y, rel_z, wind_direction):
         return self.get_profile_norm(x, rel_y, rel_z, wind_direction) * self.u_scale(rel_y, rel_z)

@@ -7,6 +7,7 @@ from jDWM.Solvers import implicit
 from jDWM.EddyViscosityModel import madsen, larsen, IEC, keck
 import inspect
 import warnings
+from dynamiks.dwm.projection_models import FullProjection
 
 
 class ViscosityModelWrapper():
@@ -22,7 +23,8 @@ class ViscosityModelWrapper():
 class jDWMAinslieGenerator(ParticleDeficitGenerator):
     def __init__(self, boundaryConditionModel=BoundaryCondition.madsen,
                  viscosity_model=EddyViscosityModel.madsen, solver=implicit(),
-                 scale_with_freestream=False, r_max=3, n_r=51, dx=0.1):
+                 scale_with_freestream=False, r_max=3, n_r=51, dx=0.1,
+                 projectionModel=FullProjection()):
         """
         Parameters
         ----------
@@ -40,6 +42,7 @@ class jDWMAinslieGenerator(ParticleDeficitGenerator):
         n_r : int
             Number of points in axisymmetric control volume
         """
+        ParticleDeficitGenerator.__init__(self, projectionModel)
         if inspect.isclass(viscosity_model):
             viscosity_model = viscosity_model(TI=1)
         assert (isinstance(viscosity_model, EddyViscosityModel.EddyViscosityModel))
@@ -117,15 +120,20 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
 
     def _get_profile_norm(self, rel_x, rel_y, rel_z):
         rel_x, rel_y, rel_z = [v / self.R for v in [rel_x, rel_y, rel_z]]
-        deficit = np.zeros(rel_x.shape)
+        deficit = np.zeros((3,) + rel_x.shape)
         for x in np.sort(np.unique(rel_x)):
             m = rel_x == x
             while (self.evolved_x_R + self.dx) < x:
                 self.evolve_profile(self.dx)
-            if x > self.evolved_x_R:
+            if x > self.evolved_x_R + 1e-6:  # avoid too small steps due to numerical inaccuracy
                 self.evolve_profile(x - self.evolved_x_R)
 
-            deficit[m] = np.interp(rel_y[m]**2 + rel_z[m]**2, self.r**2, 1 - self.U)
+            r = np.sqrt(rel_y[m]**2 + rel_z[m]**2)
+            deficit[0, m] = np.interp(r, self.r, 1 - self.U)
+            def_radial = np.interp(r, self.r, self.V)
+            theta = np.arctan2(rel_z[m], rel_y[m])
+            deficit[1, m] = def_radial * np.cos(theta)
+            deficit[2, m] = def_radial * np.sin(theta)
         return deficit
 
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):

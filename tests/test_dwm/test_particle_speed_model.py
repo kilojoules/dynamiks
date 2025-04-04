@@ -19,6 +19,7 @@ from py_wake.wind_farm_models.engineering_models import PropagateDownwind
 from py_wake.deflection_models.jimenez import JimenezWakeDeflection
 from py_wake.deflection_models.gcl_hill_vortex import GCLHillDeflection
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.dwm.projection_models import NoProjection
 
 
 def get_damping(x, y, fs):
@@ -644,9 +645,9 @@ def test_deflection_deficit_direction():
              for ax, uvw in zip(axes, 'uvw')]
         ))
     print(np.round(uvw_ui, 2).tolist())
-    ref = [[1.21, 0.18, 1.21],  # u yawed has same u, while perpendicular has higher deficit
-           [-3.2, 0.0, 3.2],  # wt0 pushes wake to the south resulting in negative y, opposite for wt2
-           [0.98, 0.0, -0.98]]  # wt pushes wake up resulting in positive w, opposite for wt2
+    ref = [[1.21, 0.18, 1.21],  # u: yawed has same u, while perpendicular has higher deficit
+           [-3.22, 0.0, 3.22],  # v: wt0 pushes wake to the south resulting in negative y, opposite for wt2
+           [0.92, 0.0, -0.92]]  # wt0 pushes wake up resulting in positive w, opposite for wt2
     # total deficit of yawed turbines, sqrt((10-1.21)**2+3.2**2+.98**2) is less than deficit of wt1, 10-.18, because
     # the ct of the yawed turbines are calculated from the perpendicular projection of the wind speed.
     npt.assert_array_almost_equal(uvw_ui, ref, 2)

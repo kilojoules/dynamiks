@@ -10,16 +10,18 @@ import numpy as np
 from py_wake.deficit_models.fuga import FugaDeficit
 from py_wake.deficit_models.gaussian import BastankhahGaussianDeficit, NiayifarGaussianDeficit
 from py_wake.examples.data.hornsrev1 import V80
-from dynamiks.views import XYView, YView, Points, MultiView, View
+from dynamiks.views import XYView, YView, Points, MultiView, View, XZView, YZView
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence
 import pytest
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
 from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
-from dynamiks.visualizers._visualizers import ParticleVisualizer
+from dynamiks.visualizers._visualizers import ParticleVisualizer, WindDirectionVisualizer
 from py_wake.deficit_models.noj import NOJDeficit
 from jDWM import EddyViscosityModel
 import warnings
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer
+from dynamiks.dwm.projection_models import NoProjection, FullProjection
 
 
 def test_pywake_wrapper():
@@ -183,7 +185,7 @@ def test_ainslie_viscosity_model():
         (EddyViscosityModel.madsen, 63.3, 'madsen(k1=.07,k2=0.008'),
         (EddyViscosityModel.madsen(TI=1, k1=.1), 55.3, 'madsen(k1=.1)'),
         (EddyViscosityModel.madsen(TI=1, k2=.016), 61.5, 'madsen(k2=.016)'),
-        (EddyViscosityModel.larsen, 68.7, 'larsen(kamb=.1,k2=0.008'),
+        (EddyViscosityModel.larsen, 68.5, 'larsen(kamb=.1,k2=0.008'),
         (EddyViscosityModel.larsen(TI=1, kamb=.2), 54.3, 'larsen(kamb=.2)'),
         (EddyViscosityModel.larsen(TI=1, k2=.016), 66.7, 'larsen(k2=0.016)'),
         (EddyViscosityModel.keck, 49.2, 'keck(k1=0.0914,k2=0.0216)'),
@@ -194,7 +196,7 @@ def test_ainslie_viscosity_model():
             x=[0], y=[0],
             dt=0.1,
             site='uniform',
-            wakeDeficitModel=jDWMAinslieGenerator(viscosity_model=evm),
+            wakeDeficitModel=jDWMAinslieGenerator(viscosity_model=evm, projectionModel=NoProjection()),
         )
         fs.run(50)
         if 0:
@@ -209,16 +211,46 @@ def test_ainslie_viscosity_model():
             u = fs.get_windspeed(YView(x=x, z=70, y=y_lst), include_wakes=True)[0]
             return -2 * y_lst[np.searchsorted(-u, -ws)]
 
-        x_lst = np.linspace(10, 300)
-        plt.plot(x_lst, [get_width(x) for x in x_lst], label=l)
+        if 0:
+            x_lst = np.linspace(10, 300)
+            c = plt.plot(x_lst, [get_width(x) for x in x_lst], label=l)[0].get_color()
+            plt.plot(300, w300_ref, '.', color=c)
+            plt.legend()
         w300 = get_width(300)
         print(np.round(w300, 1))
         npt.assert_allclose(w300_ref, w300, atol=.1)
     if 0:
-        plt.legend()
         plt.show()
     else:
         plt.close('all')
+
+
+def test_radial_deficit():
+    fs = DefaultDWMFlowSimulation(site='uniform', wakeDeficitModel=jDWMAinslieGenerator())
+
+    fs.run(100)
+    y_lst = np.linspace(-200, 200)
+    z_lst = np.linspace(0, 200)
+    theta = np.linspace(0, 2 * np.pi)
+    R = 50
+    y, z = np.cos(theta) * R, np.sin(theta) * R + 70
+    x = y * 0 + 100
+    if 0:
+        fs.show(YZView(x=100, y=y_lst, z=z_lst,
+                       visualizers=[WindDirectionVisualizer(y * 0 + 100, y, z, scale=100, include_wakes=True)]))
+
+    npt.assert_almost_equal(fs.get_windspeed([100, 0, 120])[:, 0], [8.552, 0, 0.185], 3)  # upwards at 50m above center
+    # v direction 50m left of center when looking downstream
+    npt.assert_almost_equal(fs.get_windspeed([100, 50, 70])[:, 0], [8.552, 0.185, 0], 3)
+
+    da = fs.get_windspeed([x, y, z], xarray=True)
+    if 0:
+        da[1].plot()
+        da[2].plot()
+        plt.show()
+
+    npt.assert_allclose(da[1], .185 * np.cos(theta), atol=0.0005)
+    npt.assert_allclose(da[2], .185 * np.sin(theta), atol=0.0005)
 
 
 def test_unstable():
@@ -264,6 +296,36 @@ def test_stable():
             plt.show()
         deficit = pf._get_profile_norm(z_lst + 1000, y_lst, z_lst)
         assert np.abs(deficit).max() <= 1
+
+
+@pytest.mark.parametrize("deficit_generator, p900yz", [
+    (PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit(), projectionModel=NoProjection()), [0, 70]),
+    (jDWMAinslieGenerator(projectionModel=NoProjection()), [0, 70]),
+    (PyWakeDeficitGenerator(deficitModel=NiayifarGaussianDeficit()), [-43, 90]),
+    (jDWMAinslieGenerator(), [-28, 83]),
+][:])
+def test_profile_projection(deficit_generator, p900yz):
+    fs = DefaultDWMFlowSimulation([0, 400], [0, 0], site='uniform', wakeDeficitModel=deficit_generator,
+                                  particleMotionModel=ParticleMotionModel(temporal_filter=0.1, include_wakes=True))
+    fs.windTurbines.yaw = [0, 20]
+    fs.windTurbines.tilt = [0, 10]
+    fs.run(150)
+    if 0:
+        x_lst = np.linspace(-100, 1000)
+        y_lst = np.linspace(-200, 200)
+        z_lst = np.linspace(0, 200)
+        axes = plt.subplots(3, 3, figsize=(18, 12))[1]
+        views = [lambda ax, uvw: XYView(x=x_lst, y=y_lst, ax=ax, flowVisualizer=Flow2DVisualizer(uvw=uvw), title=uvw,
+                                        visualizers=[ParticleVisualizer()]),
+                 lambda ax, uvw: XZView(x=x_lst, y=0, z=z_lst, ax=ax, flowVisualizer=Flow2DVisualizer(uvw=uvw), title=uvw,
+                                        visualizers=[ParticleVisualizer()]),
+                 lambda ax, uvw: YZView(x=100, y=y_lst, z=z_lst, ax=ax,
+                                        flowVisualizer=Flow2DVisualizer(uvw=uvw), title=uvw)]
+        view_lst = [view(ax, uvw) for ax_row, view in zip(axes, views)
+                    for uvw, ax in zip('uvw', ax_row)]
+        fs.show(MultiView(view_lst))
+    # particles of upstream wt get deflected due to deficit in v and w
+    npt.assert_allclose(fs.get_particle_path(0, 900)[1:, 0], p900yz, atol=0.5)
 
 
 if __name__ == '__main__':

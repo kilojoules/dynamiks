@@ -4,10 +4,12 @@ from py_wake import np
 from py_wake.utils.model_utils import check_model
 from numpy import newaxis as na
 from py_wake.utils.gradients import autograd
+from dynamiks.dwm.projection_models import FullProjection
 
 
 class PyWakeDeficitGenerator(ParticleDeficitGenerator):
-    def __init__(self, deficitModel, scale_with_freestream=False):
+    def __init__(self, deficitModel, scale_with_freestream=False, projectionModel=FullProjection()):
+        ParticleDeficitGenerator.__init__(self, projectionModel)
         self.scale_with_freestream = scale_with_freestream
         from py_wake.deficit_models.deficit_model import DeficitModel
         check_model(deficitModel, DeficitModel, arg_name='wake_deficitModel')
@@ -74,15 +76,17 @@ class PyWakeDeficitProfile(ParticleDeficitProfile):
         }
 
         kwargs.update({k: kwargs_generator[k]() for k in self.kwargs_generator_keys})
-
-        return self.generator.deficitModel(**kwargs).reshape(shape)
+        deficit_normal = self.generator.deficitModel(**kwargs).reshape(shape)
+        _0 = np.zeros(shape)
+        deficit = np.array([deficit_normal, _0, _0])
+        return deficit
 
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         dx, dy = autograd(self._get_profile_norm, vector_interdependence=False, argnum=[1, 2])(rel_x, rel_y, rel_z)
         return np.sqrt(dx**2 + dy**2)
 
     def deficit_norm_magnitude(self, rel_x):
-        return (self._get_profile_norm(np.atleast_1d(rel_x), np.array([0]), np.array([0])) *
+        return (self._get_profile_norm(np.atleast_1d(rel_x), np.array([0]), np.array([0]))[0] *
                 self.u_scale(rel_y=0, rel_z=0))
 
     def _get_wake_radius(self, rel_x):

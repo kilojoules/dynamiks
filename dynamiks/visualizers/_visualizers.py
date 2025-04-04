@@ -26,28 +26,29 @@ class WindTurbineVisualizer(Visualizer):
 
 
 class WindDirectionVisualizer(Visualizer):
-    def __init__(self, x, y, z, scale=1):
+    def __init__(self, x, y, z, scale=1, include_wakes=False):
         x, y = [np.atleast_1d(xy) for xy in [x, y]]
         assert len(x) == len(y)
         self.x = x
         self.y = y
         self.z = np.zeros_like(x) + z
         self.scale = scale
+        self.include_wakes = include_wakes
 
     def __call__(self, flowSimulation):
         if mpi_interface.main:
             x, y, z = xyz = get_xyz(
                 [self.x, self.y, self.z], flowSimulation.wind_direction, flowSimulation.center_offset)
             if self.view.view_plane == 'en':
-                u, v, w = flowSimulation.get_windspeed(xyz, include_wakes=False)
+                u, v, w = flowSimulation.get_windspeed(xyz, include_wakes=self.include_wakes)
                 theta = np.deg2rad(270 - flowSimulation.wind_direction)
                 uvw = np.array([np.cos(theta) * u - np.sin(theta) * v, np.sin(theta) * u + np.cos(theta) * v, w])
                 x, y, z = xyz = [self.x, self.y, self.z]
             else:
-                uvw = flowSimulation.get_windspeed(xyz, include_wakes=False)
-            for x, y, uvw in zip(x, y, uvw.T):
+                uvw = flowSimulation.get_windspeed(xyz, include_wakes=self.include_wakes)
+            for (x, y), uvw in zip(np.array([x, y, z])[self.xy_index].T, uvw.T):
                 self.ax.arrow(
-                    x, y, *[uvw[i] * self.scale for i in self.xy_index], width=10, color='k', zorder=32)
+                    x, y, *[uvw[i] * self.scale for i in self.xy_index], width=1, color='k', zorder=32)
 
 
 class ParticleVisualizer(Visualizer):

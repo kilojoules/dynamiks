@@ -127,6 +127,7 @@ class FlowSimulation(ABC):
         view = self._set_view_defaults(view, **kwargs)
 
         view(self)
+        plt.tight_layout()
         if not is_notebook() and block:  # pragma: no cover
             plt.show(block=block)
 
