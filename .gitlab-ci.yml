@@ -43,7 +43,7 @@ test_Dynamiks_windows:  # name the job what we like
   script:  # runs on windows machine due to tag below
   - conda init powershell
   - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
-  - conda activate py311
+  - conda activate py311_zarr
   - $env:Path = 'C:/ffmpeg/bin;' + $env:Path 
   # - conda install -c conda-forge ffmpeg -y
   - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade

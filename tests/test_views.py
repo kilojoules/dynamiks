@@ -170,14 +170,14 @@ def test_MultiView():
     fs.run(100)
 
     def my_draw(fs):
-        power = fs.windTurbines.sensors.to_xarray(True).power
+        power = fs.windTurbines.sensors.to_xarray(dataset=True).power
         for wt in power.wt.values:
             power.sel(wt=wt).plot(label=f'wt{wt}', ax=axes[2])
         axes[2].legend()
 
     class MyDraw(Visualizer):
         def __call__(self, fs):
-            ws = fs.windTurbines.sensors.to_xarray(True).rotor_avg_windspeed_u
+            ws = fs.windTurbines.sensors.to_xarray(dataset=True).rotor_avg_windspeed_u
             for wt in ws.wt.values:
                 ws.sel(wt=wt).plot(label=f'wt{wt}', ax=self.ax)
             self.ax.legend()

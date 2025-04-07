@@ -27,6 +27,8 @@ dependencies = [
   "hipersim>=0.1.7",
   "jDWM",
   "multiclass_interface",
+  "zarr",
+  "dask",
 ]
 dynamic = ["version"]
 
