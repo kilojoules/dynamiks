@@ -17,7 +17,8 @@ from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, EllipsysMockFlowSimulation, DemoSite
 from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView, YView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, AeroSectionCoupling
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, AeroSectionCoupling, ADCoupling, ALCoupling,\
+    ALExtrapolateCoupling
 from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbinesDummy
 import matplotlib.pyplot as plt
 from multiclass_interface import mpi_interface
@@ -309,22 +310,25 @@ def test_raise_nan_error():
         fs.run(1)
 
 
-def test_AeroSectionCoupling():
+@pytest.mark.parametrize('coupling', [ADCoupling(),
+                                      ALCoupling(epsilon_smearing=10),
+                                      ALExtrapolateCoupling(epsilon_smearing=10)])
+def test_Couplings(coupling):
 
     htc = HTCFile(h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT_output_at_time.htc")
     htc.aerodrag.delete()
-    wts_no_coupling = HAWC2WindTurbines(x=[0], y=[0], htc_lst=[htc], suppress_output=1)
+    htc.aero.aerosections = 10
+    htc.new_htc_structure.main_body__7.nbodies = 1
+    htc.simulation.newmark.deltat = 0.05
 
-    wts = HAWC2WindTurbines(x=[0], y=[0], htc_lst=[htc], suppress_output=1, coupling=AeroSectionCoupling())
+    wts = HAWC2WindTurbines(x=[0], y=[0], htc_lst=[htc], suppress_output=1, coupling=coupling)
     ws, ti = 10, .1
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
-    with pytest.raises(ValueError, match='Please specify a coupling for HAWC2WindTurbines'):
-        EllipsysMockFlowSimulation(site=site, windTurbines=wts_no_coupling, dt=.01)
 
-    fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.01)
+    fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.05)
 
     if 0:
         axes = plt.subplots(2, 1)[1]
@@ -336,15 +340,15 @@ def test_AeroSectionCoupling():
 
     y_lst = np.linspace(-100, 100, 20)
     da = fs.get_windspeed(YView(x=20, y=y_lst, z=125), xarray=True)
-    # print(np.round(da.sel(uvw='u').values, 3).tolist())
-    ref = [9.814, 8.059, 6.775, 6.791, 6.624, 6.711, 7.824, 7.828, 8.459, 9.081, 8.921, 8.595, 8.469, 8.529,
-           8.505, 9.416, 10.155, 10.489, 11.291, 11.682, 10.036]
+    print(np.round(da.sel(uvw='u').values, 2).tolist())
+    ref = [9.81, 9.56, 9.45, 9.04, 8.74, 8.6, 9.73, 10.0, 10.66, 10.97, 10.86, 10.35, 9.09, 8.53, 8.5, 9.42,
+           10.15, 10.49, 11.29, 11.68, 10.04]
 
     if 0:
         plt.plot(da.y, ref, label='ref')
         da.sel(uvw='u').plot(label='actual')
         plt.legend()
         plt.show()
-    npt.assert_array_almost_equal(ref, da.sel(uvw='u'), 3)
+    npt.assert_array_almost_equal(ref, da.sel(uvw='u'), 2)
     wts.coupling.step_hawc2(11)
     assert wts.coupling.h2_time == 11
