@@ -23,14 +23,14 @@ x, y = [50, 500, 1000], [100, 0, -100]
 
 
 @pytest.mark.parametrize('windTurbines', [
-    lambda: PyWakeWindTurbines(x=x, y=y, windTurbine=[
+    lambda: PyWakeWindTurbines(x=x, y=y, ghosts=[0, 0, 1], windTurbine=[
         V80(), GenericWindTurbine(name='G100', diameter=100, hub_height=80, power_norm=2300)]),
-    lambda:HAWC2WindTurbines(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1),
-    lambda: HAWC2WindTurbinesDummy(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1)])
-def test_dims_and_plot(windTurbines):
+    lambda:HAWC2WindTurbines(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1, ghosts=[0, 0, 1]),
+    lambda: HAWC2WindTurbinesDummy(x=x, y=y, htc_lst=fn, types=[0], suppress_output=1, ghosts=[0, 0, 1])])
+def test_dims_and_plot_and_ghosts(windTurbines):
     try:
         windTurbines = windTurbines()
-        fs = DefaultDWMFlowSimulation(windTurbines=windTurbines)
+        fs = DefaultDWMFlowSimulation(windTurbines=windTurbines, d_particle=0.1)
 
         for _ in range(2):
             for N, wts in [(3, windTurbines), (1, windTurbines[:1]), (1, windTurbines[0])]:
@@ -42,11 +42,23 @@ def test_dims_and_plot(windTurbines):
                 assert wts.rotor_avg_induction().shape == (N,)
                 assert np.shape(wts.axisymetric_induction(r=np.linspace(0, 1, 5))) == (5, N)
             fs.step()
+        fs.run(20)
+
+        assert windTurbines.ct()[2] == 0
+        npt.assert_allclose(windTurbines.ct(), [0.8, 0.8, 0], atol=.1)
+
+        assert windTurbines.rotor_avg_induction()[2] == 0
+        npt.assert_allclose(windTurbines.rotor_avg_induction(), [0.25, 0.25, 0], atol=.1)
+
+        assert np.all(windTurbines.axisymetric_induction(r=np.array([0.5, 0.7]))[:, 2] == 0)
+        npt.assert_allclose(windTurbines.axisymetric_induction(r=np.array([0.5, 0.7])), [[0.3, 0.3, 0],
+                                                                                         [0.3, 0.3, 0]], atol=0.15)
+
         axes = plt.subplots(3, 1)[1]
         fs.show(view=MultiView([XYView(z=None, x=np.linspace(-100, 1100), y=np.linspace(-200, 200), ax=axes[0]),
                                 XZView(z=np.linspace(0, 200), x=np.linspace(-100, 1100), y=0, ax=axes[1]),
                                 YZView(z=np.linspace(0, 200), x=0, y=np.linspace(-200, 200), ax=axes[2]),
-                                ]), block=False)
+                                ]), block=0)
     finally:
         try:
             windTurbines.h2.close()

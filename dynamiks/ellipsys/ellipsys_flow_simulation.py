@@ -28,8 +28,8 @@ timings = {'el_step': 0, 'h2_step': 0, 'get_windspeed': 0, 'get_windspeed_h2': 0
 
 
 class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
-    def __init__(self, windTurbines, input_file=None, wt_origo_offset=[0.0, 0.0, 0.0],
-                 sectorangle=240.0, ntheta=128, epsAR=5.6, wind_direction=270, ghost_turbines=0.0,
+    def __init__(self, windTurbines, input_file=None, wt_origo_offset=[0, 0, 0],
+                 sectorangle=240.0, ntheta=128, epsAR=5.6, wind_direction=270,
                  step_handlers=[], binary_path="",
                  MGMAX=6, MBS=2, SHMMAX=1, MGlight=False, SHMComm=4):
         """
@@ -49,9 +49,6 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         wind_direction : int or float, optional
             Wind direction used internally to rotate the wind farm (x is always the turbulence box advection direction).
             Use the EastNorthView to see the wind from the right direction.
-        ghost_turbines : float of 0 or 1, optional
-            Controls if forces are transferred to EllipSys. Default is 0, i.e. not ghost turbines, so all forces are transferred.
-            Future updates: pass vector to turn turbines on/off individually
         step_handlers : list
             List of step handlers that is called in every time step.
             Step handlers can be:
@@ -85,8 +82,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         grlev = el.ns_contr.grlev
         dt = el.ns_contr.timestep0[grlev]
         site = UniformSite(ws=1, ti=.1)
-        self.wt_origo_offset = np.array(wt_origo_offset)
-        self.ghost_turbines = np.array(ghost_turbines)
+        self.wt_origo_offset = np.array(wt_origo_offset, dtype=float)
         assert isinstance(windTurbines, AeroSectionWindturbine)
         self.rank = mpi_interface.rank
         FlowSimulation.__init__(self, site, windTurbines, dt, wind_direction=wind_direction,
@@ -111,7 +107,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
     def set_aerosection_forces(self, rotor_pos_xi, sec_rel_pos_xibs, f_xibs):
         rotor_pos_e = rotor_pos_xi[:, 0] + self.wt_origo_offset
         sec_rel_pos_xsb = np.moveaxis(sec_rel_pos_xibs[:, 0], 1, 2)
-        f_xsb = (1.0 - self.ghost_turbines) * np.moveaxis(f_xibs[:, 0], 1, 2)
+        f_xsb = np.moveaxis(f_xibs[:, 0], 1, 2)
         self.el.actuatorrotor.set_forces_on_blades(
             self.rank + 1,
             self.nblades,

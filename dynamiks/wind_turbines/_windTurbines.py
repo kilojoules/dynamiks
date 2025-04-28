@@ -104,7 +104,7 @@ class Sensors(DataDumper):
 
 
 class WindTurbines(ABC):
-    def __init__(self, names, x, y, z=0, types=0, rotorAvgModel=CGIRotorAvg(7)):
+    def __init__(self, names, x, y, z=0, types=0, rotorAvgModel=CGIRotorAvg(7), ghosts=0):
         assert len(x) == len(y)
         self.N = len(x)
         z = np.zeros_like(x) + z
@@ -115,6 +115,7 @@ class WindTurbines(ABC):
         self._names = names
         self.sensors = Sensors(self)
         self.step_handlers = [self.sensors]
+        self.active_wake = 1 - (np.zeros(len(x), dtype=int) + ghosts)
 
     def initialize(self, flowSimulation):
         self.flowSimulation = flowSimulation

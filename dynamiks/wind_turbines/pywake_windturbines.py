@@ -15,11 +15,34 @@ from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg
 
 
 class PyWakeWindTurbines(WindTurbines):
-    def __init__(self, x, y, windTurbine, types=0, z=0, rotorAvgModel=CGIRotorAvg(7), inductionModel=None):
+    def __init__(self, x, y, windTurbine, types=0, z=0, rotorAvgModel=CGIRotorAvg(7), inductionModel=None,
+                 ghosts=0):
+        """Parameters
+        ----------
+        x : array_like
+            x position of turbines [m]
+        y : array_like
+            y position of turbines [m]
+        windTurbine : WindTurbine object or array_like
+            PyWake WindTurbine object or list of PyWake WindTurbine objects
+        types : int or array_like, optional
+            wind turbine type referencing WindTurbine object index in the windTurbine list. Default is type 0.
+        z : int, float or array like, optional
+            Height of wind turbine base (i.e. HAWC2 global coordinate origo). Default is 0.
+        rotorAvgModel : PyWake RotorAvgModel
+            Model used when calculating the rotor average wind speed. Default is CGIRotorAvg(7)
+        inductionModel : None or InductionModel
+            Model used to model the axisymetric induction from the rotor average induction
+            If None, the InductionMatch model is used
+        ghosts : {0,1} or array_like
+            Specifies ghost turbines. I.e. turbines that sees inflow at their position but does not affect the
+            flow downstream. This is usefull to investigate the loads of turbines at multiple potential downstream
+            positions.
+        """
         if isinstance(windTurbine, (list, tuple)):
             windTurbine = WindTurbinesPW.from_WindTurbine_lst(windTurbine)
 
-        WindTurbines.__init__(self, windTurbine._names, x, y, z, types, rotorAvgModel)
+        WindTurbines.__init__(self, windTurbine._names, x, y, z, types, rotorAvgModel, ghosts=ghosts)
         assert isinstance(windTurbine, WindTurbinesPW)
 
         self.rotor_positions_east_north = self.positions_east_north.copy()
@@ -76,7 +99,7 @@ class PyWakeWindTurbines(WindTurbines):
         kwargs = self.get_kwargs(idx)
 
         ws = self.rotor_avg_windspeed[idx, 0]
-        return self.windTurbine.ct(ws, **kwargs)
+        return self.windTurbine.ct(ws, **kwargs) * self.active_wake[idx]
 
     def power(self, include_wakes=True, idx=slice(None)):
         kwargs = self.get_kwargs(idx)
@@ -87,7 +110,7 @@ class PyWakeWindTurbines(WindTurbines):
         return self.windTurbine.power(ws, **kwargs)
 
     def rotor_avg_induction(self, idx=slice(None)):
-        return ct2a_madsen(self.ct(idx=idx))
+        return ct2a_madsen(self.ct(idx=idx)) * self.active_wake[idx]
 
     def axisymetric_induction(self, r, idx=slice(None)):
         tsr = 7
@@ -96,7 +119,7 @@ class PyWakeWindTurbines(WindTurbines):
                          for a_target in np.atleast_1d(a_target_lst)], 0, -1)
         if isinstance(idx, int):
             a = a[..., 0]
-        return a
+        return a * self.active_wake[idx]
 
     def yaw_tilt(self, idx=slice(None)):
         return np.array([self.sensors.yaw[idx], self.sensors.tilt[idx]])

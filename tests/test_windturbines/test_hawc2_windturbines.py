@@ -53,9 +53,9 @@ def test_windturbine():
 
     htc_lst = [h2lib_tfp + "DTU_10_MW/htc/tmp.htc"]
     with pytest.warns(DeprecationWarning, match='htc_filename_lst argument is deprecated'):
-        wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_lst, types=0, suppress_output=True)
+        wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_lst, types=0, suppress_output=0)
     assert wt.htc_lst[0].output.buffer[0] == 10000
-    assert wt.htc_lst[0].simulation.log_deltat[0] == 10000
+    assert wt.htc_lst[0].simulation.log_deltat[0] == 100
     npt.assert_array_almost_equal(wt.rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
 
     npt.assert_array_almost_equal(wt.diameter() / 2, 88.95765294)

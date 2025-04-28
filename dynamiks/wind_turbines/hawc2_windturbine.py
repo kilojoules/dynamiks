@@ -22,13 +22,50 @@ def uvw_to_hawc2_gl(uvw, axis=0):
 
 class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
     def __init__(self, x, y, htc_lst=[], types=0, case_name='', z=0, suppress_output=True, buffer=10000,
-                 coupling=None, htc_filename_lst=None):
+                 coupling=None, htc_filename_lst=None, ghosts=0):
+        """Parameters
+        ----------
+        x : array_like
+            x position of turbines [m]
+        y : array_like
+            y position of turbines [m]
+        htc_lst : list of HTCFile objects or list of strings
+            List of HTCFile objects or list of HTC file paths
+        types : int or array_like, optional
+            wind turbine type referencing htc file index in htc_lst. Default is type 0.
+        case_name : string, optional
+            Case name. Will create a subfolder within the htc, log and res folders where files are stored
+            Default is "", which means that files are written to the root of the htc, log and res folders
+        z : int, float or array like, optional
+            Height of wind turbine base (i.e. HAWC2 global coordinate origo). Default is 0.
+        suppress_output : boolean, optional
+            HAWC2 writes it output to the screen or the log file (if specified). If suppress_output is True,
+            the output that is normally written to the screen is suppressed.
+            On windows this often makes h2lib crash.
+        buffer : int or None, optinoal
+            Overrides the log_deltat and output.buffer commands.
+            This is usefull to reduce the number of file-io operations during simulation
+            If None or 0, the settings specified in the HTC file is used.
+            If buffer>0, the logfile and result files are updated every <buffer> time steps.
+        coupling : coupling object or None, optional
+            Specifies the coupling that handles the interaction between HAWC2 and the flow model.
+            If None, default, the FreeWindCoupling is used. This coupling passes the free wind (including wakes
+            from upstream wind turbines) from e.g. the DWMFlowSimluation to HAWC2 as a microturbulence field.
+            Alternative options are ADCoupling and ALCoupling which passes the wind speed at the aerodynamic sections
+            including induction from e.g. EllipsysFlowSimulation to HAWC2
+        htc_filename_lst :
+            Deprecated
+        ghosts : {0,1} or array_like
+            Specifies ghost turbines. I.e. turbines that sees inflow at their position but does not affect the
+            flow downstream. This is usefull to investigate the loads of turbines at multiple potential downstream
+            positions.
+        """
         if htc_filename_lst:
             warnings.warn("htc_filename_lst argument is deprecated use htc_lst instead", DeprecationWarning)
             htc_lst = htc_filename_lst
 
         htc_filename_lst = [os.path.basename(getattr(htc, 'filename', htc)) for htc in htc_lst]
-        WindTurbines.__init__(self, htc_filename_lst, x, y, z, types)
+        WindTurbines.__init__(self, htc_filename_lst, x, y, z, types, ghosts=ghosts)
         self.step_handlers.insert(0, self.step)
         self.time = 0
 
@@ -53,7 +90,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             if 'output_at_time' in htc:
                 htc.output_at_time.filename = f'{htc.output_at_time.filename[0]}_wt{wt_index}'
             if buffer:
-                htc.simulation.log_deltat = buffer
+                htc.simulation.log_deltat = buffer * htc.simulation.newmark.deltat[0]
                 for output in [v for k, v in htc.contents.items() if k.startswith('output') and k != 'output_at_time']:
                     output.buffer = buffer
             htc.save()
@@ -195,7 +232,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         A = np.pi * (self.diameter(idx=idx) / 2)**2
         U = self.rotor_avg_windspeed[idx, 0]
         ct_x = 2 * T / (1.225 * A * U**2)
-        return ct_x
+        return ct_x * self.active_wake[idx]
 
     def power(self, include_wakes=True, idx=slice(None)):
         assert include_wakes, "HAWC2WindTurbines cannot calculate power without wakes"
@@ -213,10 +250,10 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             return np.zeros((len(r), len(induc_lst)))
         for induc in induc_lst:
             induc[-1] = 0  # From HAWC2Farm, don't know why?
-        return np.array([np.interp(r, h2_r / R, induc) for R, induc in zip(R_lst, induc_lst)]).T
+        return np.array([np.interp(r, h2_r / R, induc) for R, induc in zip(R_lst, induc_lst)]).T * self.active_wake[idx]
 
     def rotor_avg_induction(self, idx=slice(None)):
-        return np.array(self.h2[idx].get_induction_rotoravg())
+        return np.array(self.h2[idx].get_induction_rotoravg()) * self.active_wake[idx]
 
     def yaw_tilt(self, idx=slice(None)):
         # hawc2 positive yaw is opposite (clockwise) while positive in Dynamiks is counter-clockwise
@@ -256,7 +293,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             xyz forces at aerodynamic sections in dynamics coordinates, shape=(3, nwt, nblades, nsections)
         """
         f_xibs = hawc2gl_to_uvw(self.h2.get_aerosections_forces(), -1)
-        return f_xibs
+        return f_xibs * self.active_wake
 
     def set_aerosection_velocities(self, uvw_uibs):
         """Set velocity at aerodynamic sections
@@ -548,11 +585,11 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
     but without HAWC2. Usefull to profiling the Dynamiks side of the HAWC2WindTurbines interface"""
 
     def __init__(self, x, y, htc_lst, types=0,
-                 case_name='', suppress_output=True):
+                 case_name='', suppress_output=True, ghosts=0):
         from h2lib_tests import tfp as h2_tfp
         htc_lst = [h2_tfp + 'minimal/htc/minimal_nooutput.htc']
         HAWC2WindTurbines.__init__(self, x, y, htc_lst, types=0, case_name=case_name,
-                                   suppress_output=suppress_output)
+                                   suppress_output=suppress_output, ghosts=ghosts)
         from dynamiks.wind_turbines.axisymetric_induction import InductionMatch
         self.inductionModel = InductionMatch()
 
@@ -563,7 +600,7 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
         HAWC2WindTurbines.init_rotor_variables(self)
 
     def ct(self, idx=slice(None), **_):
-        return np.full(self.N, 8 / 9)[idx]
+        return np.full(self.N, 8 / 9)[idx] * self.active_wake[idx]
 
     def get_rotor_avg_windspeed(self, include_wakes, idx=slice(None)):
         return WindTurbines.get_rotor_avg_windspeed(self, include_wakes, idx=idx)
@@ -576,7 +613,7 @@ class HAWC2WindTurbinesDummy(HAWC2WindTurbines):
 
     def rotor_avg_induction(self, idx=slice(None)):
         from py_wake.deficit_models.utils import ct2a_madsen
-        return ct2a_madsen(self.ct(idx=idx))
+        return ct2a_madsen(self.ct(idx=idx)) * self.active_wake[idx]
 
     def get_aerosection_positions(self):
         rotor_pos_xi = self.rotor_positions_xyz
