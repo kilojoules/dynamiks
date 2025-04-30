@@ -437,6 +437,9 @@ class AeroSectionCoupling(ABC):
         self.windTurbines = windTurbines
         self.h2 = self.windTurbines.h2
         self.h2_time = 0
+        h2_dt = np.array([htc.simulation.newmark.deltat[0] for htc in self.windTurbines.htc_lst])
+        assert np.all(flowSimulation.dt % h2_dt == 0), "FlowSimulation time step must be divisible by HAWC2 time step"
+
         try:
             for i, uvw in zip(self.general_variable_uvw, 'uvw'):
                 self.windTurbines.add_sensor(f'wind_speed_{uvw}', f'general variable {i} 0')
@@ -449,17 +452,21 @@ class AeroSectionCoupling(ABC):
             rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
             sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
         except ChildProcessError:  # pragma: no cover
-            rotor_pos_xi = sec_pos_xibs = np.zeros((3, 0))
+            rotor_pos_xi = sec_pos_xibs = np.asfortranarray(np.zeros((3, 0)))
         return rotor_pos_xi, sec_pos_xibs
 
-    def set_velocities(self, sec_pos_xibs, uvw_hub_ui, uvw_un):
-        if sec_pos_xibs.shape[1]:
-            uvw_uibs = uvw_un.reshape(sec_pos_xibs.shape)
+    def set_velocities(self, uvw_hub_ui, uvw_uibs):
+        try:
             self.windTurbines.set_aerosection_velocities(uvw_uibs)
+        except ChildProcessError:  # pragma: no cover
+            pass
 
-            # set freestream hub velocity
-            for i, uvw in enumerate(uvw_hub_ui, 1):
+        # set freestream to rotor center wind speed
+        for i, uvw in enumerate(uvw_hub_ui, 1):
+            try:
                 self.h2.set_variable_sensor_value(i, uvw.tolist())
+            except ChildProcessError:  # pragma: no cover
+                pass
 
     def step_hawc2(self, T=None):
         try:
@@ -503,7 +510,7 @@ class ADCoupling(AeroSectionCoupling):
             uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
             uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
 
-            self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
+            self.set_velocities(uvw_hub_ui, uvw_un.reshape(sec_pos_xibs.shape))
             self.step_hawc2()
 
 
@@ -524,11 +531,8 @@ class ALCoupling(AeroSectionCoupling):
         # Note, the distributed behaviuor:
         # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
         # I.e. there is no collective gathering of positions or wind speeds by rank 0.
-        rotor_pos_xi, sec_pos_xibs = self.get_positions()
-
-        uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None)
-        uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=None)
-        self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
+        t, uvw_hub_ui, uvw_uibs = flowSimulation.tuvw
+        self.set_velocities(uvw_hub_ui, uvw_uibs)
         self.step_hawc2(flowSimulation.time)
 
 
@@ -549,23 +553,20 @@ class ALExtrapolateCoupling(ALCoupling):
         # Note, the distributed behaviuor:
         # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
         # I.e. there is no collective gathering of positions or wind speeds by rank 0.
+        if flowSimulation.tuvw is not None:
+            t, uvw_ui, uvw_uibs = flowSimulation.tuvw
+            if flowSimulation.tuvw_last is None:
+                t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw
+                t_last -= 1
+            else:
+                t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw_last
 
-        if not hasattr(self, 'uvw_un_last'):
-            rotor_pos_xi, sec_pos_xibs = self.get_positions()
-            self.uvw_un_last = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None)
-            self.uvw_hub_ui_last = flowSimulation.get_windspeed(rotor_pos_xi, time=None)
-
-        uvw_un_last_last, uvw_hub_ui_last_last = self.uvw_un_last, self.uvw_hub_ui_last
-        rotor_pos_xi, sec_pos_xibs = self.get_positions()
-        self.uvw_un_last = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None)
-        self.uvw_hub_ui_last = flowSimulation.get_windspeed(rotor_pos_xi, time=None)
-
-        while self.h2_time < flowSimulation.time:
-            f = (self.h2_time - (flowSimulation.time - flowSimulation.dt)) / flowSimulation.dt * self.f
-            uvw_un = self.uvw_un_last + (self.uvw_un_last - uvw_un_last_last) * f
-            uvw_hub_ui = self.uvw_hub_ui_last + (self.uvw_hub_ui_last - uvw_hub_ui_last_last) * f
-            self.set_velocities(sec_pos_xibs, uvw_hub_ui, uvw_un)
-            self.step_hawc2()
+            while self.h2_time < flowSimulation.time:
+                f = (self.h2_time - t_last) / (t - t_last)
+                uvw_uibs_h2 = uvw_uibs_last + (uvw_uibs - uvw_uibs_last) * f
+                uvw_hub_ui_h2 = uvw_ui_last + (uvw_ui - uvw_ui_last) * f
+                self.set_velocities(uvw_hub_ui_h2, uvw_uibs_h2)
+                self.step_hawc2()
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process

@@ -53,7 +53,7 @@ def test_windturbine():
 
     htc_lst = [h2lib_tfp + "DTU_10_MW/htc/tmp.htc"]
     with pytest.warns(DeprecationWarning, match='htc_filename_lst argument is deprecated'):
-        wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_lst, types=0, suppress_output=0)
+        wt = HAWC2WindTurbines(x=[50], y=[100], htc_filename_lst=htc_lst, types=0, suppress_output=1)
     assert wt.htc_lst[0].output.buffer[0] == 10000
     assert wt.htc_lst[0].simulation.log_deltat[0] == 100
     npt.assert_array_almost_equal(wt.rotor_positions_east_north.squeeze(), [42.927018, 100, 118.99880577])
@@ -327,8 +327,10 @@ def test_Couplings(coupling):
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
+    with pytest.raises(AssertionError, match="FlowSimulation time step must be divisible by HAWC2 time step"):
+        fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=0.055)
 
-    fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.05)
+    fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.1)
 
     if 0:
         axes = plt.subplots(2, 1)[1]
@@ -340,7 +342,7 @@ def test_Couplings(coupling):
 
     y_lst = np.linspace(-100, 100, 20)
     da = fs.get_windspeed(YView(x=20, y=y_lst, z=125), xarray=True)
-    print(np.round(da.sel(uvw='u').values, 2).tolist())
+    # print(np.round(da.sel(uvw='u').values, 2).tolist())
     ref = [9.81, 9.56, 9.45, 9.04, 8.74, 8.6, 9.73, 10.0, 10.66, 10.97, 10.86, 10.35, 9.09, 8.53, 8.5, 9.42,
            10.15, 10.49, 11.29, 11.68, 10.04]
 

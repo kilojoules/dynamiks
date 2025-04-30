@@ -100,6 +100,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
 
         self.el.actuatorrotor.initialize(self.n_wt, self.nblades, self.nsecs, ntheta, sectorangle, epsAR)
         self.step_handlers.insert(0, self.step_ellipsys)
+        self.tuvw = self.tuvw_last = None
 
     def update_wind_turbine_sensors(self, flowSimulation):
         ""
@@ -132,12 +133,23 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
 
     def step_ellipsys(self, _):
         try:
+            if self.tuvw is not None:
+                self.tuvw_last = self.tuvw
+
             rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
+            sec_pos_xibs = sec_rel_pos_xibs + rotor_pos_xi[:, :, na, na]
             f_xibs = self.windTurbines.get_aerosection_forces()
             self.set_aerosection_forces(rotor_pos_xi, sec_rel_pos_xibs, f_xibs)
         except ChildProcessError:
-            pass
+            rotor_pos_xi = sec_pos_xibs = np.asfortranarray(np.zeros((3, 0)))
+
         timings['el_step'] -= ctime.time()
         while self.time > self.ellipsys_time:
             self.el.step()
+
+        try:
+            self.tuvw = (self.ellipsys_time, self.get_windspeed(rotor_pos_xi, time=None),
+                         self.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None).reshape(sec_pos_xibs.shape))
+        except ChildProcessError:
+            pass
         timings['el_step'] += ctime.time()

@@ -81,6 +81,7 @@ class EllipsysMockFlowSimulation(FlowSimulation):
             self.el.turbulenceField.time_offset = 0, np.array(self.el.turbulence_offset, dtype=float)
             self.el.turbulenceField.site = self.el
         self.update_flowfield = update_flowfield
+        self.tuvw = self.tuvw_last = None
 
     def update_wind_turbine_sensors(self, flowSimulation):
         ""
@@ -98,9 +99,14 @@ class EllipsysMockFlowSimulation(FlowSimulation):
 
     def step_ellipsys(self, _):
         try:
+            if self.tuvw is not None:
+                self.tuvw_last = self.tuvw
             rotor_pos_xi, sec_rel_pos_xibs = self.windTurbines.get_aerosection_positions()
             f_xibs = self.windTurbines.get_aerosection_forces()
             if self.update_flowfield:
                 self.set_aerosection_forces(rotor_pos_xi, sec_rel_pos_xibs, f_xibs)
+            self.tuvw = (self.time, self.get_windspeed(rotor_pos_xi, time=None),
+                         self.get_windspeed(sec_rel_pos_xibs.reshape((3, -1)), time=None).reshape(sec_rel_pos_xibs.shape))
+
         except ChildProcessError:  # pragma: no cover
             pass

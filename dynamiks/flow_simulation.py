@@ -25,6 +25,7 @@ class FlowSimulation(ABC):
 
     def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None):
         self.time = 0
+        self.dt = float(dt)
         self._wind_direction = wind_direction
         self.site = site
         site.initialize(self)
@@ -37,7 +38,6 @@ class FlowSimulation(ABC):
         self.windTurbines = windTurbines
         self.step_handlers = site.step_handlers + windTurbines.step_handlers + self.step_handlers
 
-        self.dt = float(dt)
         # self.wt_diameters = self.windTurbines.diameter()
 
     @property
