@@ -81,6 +81,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         el.initialize()
         grlev = el.ns_contr.grlev
         dt = el.ns_contr.timestep0[grlev]
+        self.time_stop = el.ns_contr.mstep[grlev] * dt
         site = UniformSite(ws=1, ti=.1)
         self.wt_origo_offset = np.array(wt_origo_offset, dtype=float)
         assert isinstance(windTurbines, AeroSectionWindturbine)
@@ -132,6 +133,8 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         return np.round(self.el.ns_contr.time, 6)
 
     def step_ellipsys(self, _):
+        if self.ellipsys_time >= self.time_stop:
+            raise ValueError("Ellipsys time_stop reached. Increase msteps to run longer simulations")
         try:
             if self.tuvw is not None:
                 self.tuvw_last = self.tuvw
