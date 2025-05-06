@@ -41,7 +41,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         suppress_output : boolean, optional
             HAWC2 writes it output to the screen or the log file (if specified). If suppress_output is True,
             the output that is normally written to the screen is suppressed.
-            On windows this often makes h2lib crash.
+            No effect on windows, where output is never suppressed to avoid h2lib crash.
         buffer : int or None, optinoal
             Overrides the log_deltat and output.buffer commands.
             This is usefull to reduce the number of file-io operations during simulation
@@ -72,7 +72,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
         from h2lib._h2lib import MultiH2Lib
         from wetb.hawc2.htc_file import HTCFile
 
-        self.h2 = MultiH2Lib(self.N, suppress_output=suppress_output)
+        self.h2 = MultiH2Lib(self.N, suppress_output=suppress_output & (os.name != 'nt'))
         atexit.register(self.h2.close)
         self.dist_wt = self.h2
         self.coupling = coupling or FreeWindCoupling()

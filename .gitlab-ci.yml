@@ -37,24 +37,18 @@ check_code_style:  # name the job what we like
 
 # ===== TEST Dynamiks on Windows with plots =====
 test_Dynamiks_windows:  # name the job what we like
-  stage:  # build, test, deploy defined by default [2]
+  stage: 
     test
+  image: registry.windenergy.dtu.dk/dockerimages/windows-python
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
-  script:  # runs on windows machine due to tag below
-  - conda init powershell
-  - "if (test-path $PROFILE.CurrentUserAllHosts) { & $PROFILE.CurrentUserAllHosts}"
-  - conda activate py311_zarr
-  - $env:Path = 'C:/ffmpeg/bin;' + $env:Path 
-  # - conda install -c conda-forge ffmpeg -y
-  - pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/PyWake.git --upgrade
-  - pip install hipersim --upgrade
-  - pip install h2lib[test] --upgrade
-  - pip install -e .[test] --no-deps
+  script:
+  - pip install -e .[test] 
   - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
+  - $env:MPLBACKEND = 'agg'
   - pip list
   - pytest --cov-report term-missing:skip-covered --cov=dynamiks --cov-config .coveragerc tests
-  tags:  # tag for shared runner on windows machine
-  - ANMH_old
+  tags:
+  - MM156971_Dynamiks
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

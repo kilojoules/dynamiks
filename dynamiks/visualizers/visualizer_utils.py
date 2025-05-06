@@ -50,7 +50,7 @@ class AnimationFigure():
         if ext == '.gif':
             writergif = PillowWriter(fps=1000 / self.interval)
             self.animation.save(filename, writer=writergif)
-        else:
+        else:  # pragma: no cover
             self.animation.save(filename, fps=1000 / self.interval, dpi=300)
 
     def show(self):

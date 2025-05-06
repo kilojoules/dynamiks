@@ -11,13 +11,12 @@ from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropi
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
 from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
 from dynamiks.dwm.particle_motion_models import ParticleMotionModel
-from dynamiks.flow_simulation import FlowSimulation
-from dynamiks.sites._site import UniformSite, TurbulenceFieldSite
+from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
-from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, EllipsysMockFlowSimulation, DemoSite
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, EllipsysMockFlowSimulation
 from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView, YView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
-from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, AeroSectionCoupling, ADCoupling, ALCoupling,\
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, ADCoupling, ALCoupling,\
     ALExtrapolateCoupling
 from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbinesDummy
 import matplotlib.pyplot as plt

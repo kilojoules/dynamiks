@@ -13,12 +13,10 @@ import pytest
 from pathlib import Path
 import matplotlib
 from dynamiks.visualizers import ParticleVisualizer, WindDirectionVisualizer
+import shutil
 
 
 def test_flow_visualizer():
-    if matplotlib.get_backend() == 'agg':
-        pytest.xfail("agg backend")
-
     ws = 10
     ti = .06
     x, y = [0, 400], [0, 0]
@@ -82,14 +80,15 @@ def test_flow():
 
 
 def test_flowsimulation_show_visualize_animate():
-    if matplotlib.get_backend() == 'agg':
-        pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y, wind_direction=0)
 
     fs.run(10)
     debug = False
-    for ext in ['.gif', '.avi']:
+    ext_lst = ['.gif']
+    if shutil.which('ffmpeg'):
+        ext_lst.append('.avi')
+    for ext in ext_lst:
         f = Path(tfp + f'tmp{ext}')
         f.unlink(missing_ok=True)
         fs.animate(fs.time + 12, dt=3, interval=1000, filename=f, verbose=False)
@@ -99,8 +98,6 @@ def test_flowsimulation_show_visualize_animate():
 
 
 def test_WindDirectionVisualizer():
-    if matplotlib.get_backend() == 'agg':
-        pytest.xfail("agg backend")
     x, y = [0, 400], [0, 0]
     fs = DefaultDWMFlowSimulation(x=x, y=y, wind_direction=0, ws=1)
     debug = 0
