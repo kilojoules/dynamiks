@@ -437,10 +437,18 @@ class AeroSectionCoupling(ABC):
         self.windTurbines = windTurbines
         self.h2 = self.windTurbines.h2
         self.h2_time = 0
-        h2_dt = np.array([htc.simulation.newmark.deltat[0] for htc in self.windTurbines.htc_lst])
-        assert np.all(flowSimulation.dt % h2_dt == 0), "FlowSimulation time step must be divisible by HAWC2 time step"
 
         try:
+            self.windTurbines.h2.get_time()  # make rank>n_wt raise ChildProcessError
+            htc_lst = self.windTurbines.htc_lst
+            from wetb.hawc2.htc_file import HTCFile
+            if isinstance(htc_lst, HTCFile):  # pragma: no cover
+                htc_lst = [htc_lst]
+            h2_dt = np.array([htc.simulation.newmark.deltat[0] for htc in htc_lst])
+            el_dt = flowSimulation.dt
+            assert np.allclose(np.round(el_dt / h2_dt) * h2_dt,
+                               el_dt), "FlowSimulation time step must be divisible by HAWC2 time step"
+
             for i, uvw in zip(self.general_variable_uvw, 'uvw'):
                 self.windTurbines.add_sensor(f'wind_speed_{uvw}', f'general variable {i} 0')
         except ChildProcessError:  # pragma: no cover
@@ -536,17 +544,10 @@ class ALCoupling(AeroSectionCoupling):
         self.step_hawc2(flowSimulation.time)
 
 
-class ALExtrapolateCoupling(ALCoupling):
-    """The wind speed is extrapolated from the wind speeds at the blade positions in the current and last flow
-    simulation step (i.e. where the forces were/are applied).
-    The argument, f, controls the amount of extrapolation:
-    1=full extrapolation (heavy overshoots in fluctuating flow)
-    0=No extrapolation (equivalent to ALCoupling)
+class ALInterpolateCoupling(ALCoupling):
+    """The wind speed is interpolated from the wind speeds at the blade positions in the current and last flow
+    simulation step (i.e. where the forces were/are applied). This means the wind speeds are lacking behind.
     """
-
-    def __init__(self, epsilon_smearing, general_variable_uvw=[1, 2, 3], f=1):
-        ALCoupling.__init__(self, epsilon_smearing=epsilon_smearing, general_variable_uvw=general_variable_uvw)
-        self.f = f
 
     def step(self, flowSimulation):
         # Get wind speed from flowSimulation and pass to HAWC2.
@@ -565,6 +566,48 @@ class ALExtrapolateCoupling(ALCoupling):
                 f = (self.h2_time - t_last) / (t - t_last)
                 uvw_uibs_h2 = uvw_uibs_last + (uvw_uibs - uvw_uibs_last) * f
                 uvw_hub_ui_h2 = uvw_ui_last + (uvw_ui - uvw_ui_last) * f
+                self.set_velocities(uvw_hub_ui_h2, uvw_uibs_h2)
+                self.step_hawc2()
+
+
+class ALExtrapolateCoupling(ALCoupling):
+    """The wind speed is extrapolated from the wind speeds at the blade positions in the current and last flow
+    simulation step (i.e. where the forces were/are applied).
+    """
+
+    def __init__(self, epsilon_smearing, general_variable_uvw=[1, 2, 3], f=1):
+        """
+        Parameters
+        ----------
+        epsilon_smearing : int or float
+            Actuator line Smearing factor (typically same as epsAR  in Ellipsys3D_MPI_FlowSimulation)
+        general_variable_uvw : array_like
+            list with indexes of the general variables with the "free-stream" UVW
+        f : int of float
+            factor [0..1] controling the amount of extrapolation:
+            1=full extrapolation (heavy overshoots in fluctuating flow)
+            0=No extrapolation (equivalent to ALCoupling)
+        """
+        ALCoupling.__init__(self, epsilon_smearing=epsilon_smearing, general_variable_uvw=general_variable_uvw)
+        self.f = f
+
+    def step(self, flowSimulation):
+        # Get wind speed from flowSimulation and pass to HAWC2.
+        # Note, the distributed behaviuor:
+        # Each mpi worker (rank<=n_wt) request only the wind speed at the aerosection positions of their own turbine.
+        # I.e. there is no collective gathering of positions or wind speeds by rank 0.
+        if flowSimulation.tuvw is not None:
+            t, uvw_ui, uvw_uibs = flowSimulation.tuvw
+            if flowSimulation.tuvw_last is None:
+                t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw
+                t_last -= 1
+            else:
+                t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw_last
+
+            while self.h2_time < flowSimulation.time:
+                f = (self.h2_time - t_last) / (t - t_last)
+                uvw_uibs_h2 = uvw_uibs + (uvw_uibs - uvw_uibs_last) * f * self.f
+                uvw_hub_ui_h2 = uvw_ui + (uvw_ui - uvw_ui_last) * f * self.f
                 self.set_velocities(uvw_hub_ui_h2, uvw_uibs_h2)
                 self.step_hawc2()
 

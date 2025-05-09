@@ -17,7 +17,7 @@ from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, Ellips
 from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView, YView
 from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
 from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, ADCoupling, ALCoupling,\
-    ALExtrapolateCoupling
+    ALExtrapolateCoupling, ALInterpolateCoupling
 from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbinesDummy
 import matplotlib.pyplot as plt
 from multiclass_interface import mpi_interface
@@ -311,6 +311,7 @@ def test_raise_nan_error():
 
 @pytest.mark.parametrize('coupling', [ADCoupling(),
                                       ALCoupling(epsilon_smearing=10),
+                                      ALInterpolateCoupling(epsilon_smearing=10),
                                       ALExtrapolateCoupling(epsilon_smearing=10)])
 def test_Couplings(coupling):
 
@@ -327,7 +328,7 @@ def test_Couplings(coupling):
     turbfield.scale_TI(TI=ti, U=ws)
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     with pytest.raises(AssertionError, match="FlowSimulation time step must be divisible by HAWC2 time step"):
-        fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=0.055)
+        EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=0.055)
 
     fs = EllipsysMockFlowSimulation(site=site, windTurbines=wts, dt=.1)
 
