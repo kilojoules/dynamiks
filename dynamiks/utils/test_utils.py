@@ -75,7 +75,6 @@ class EllipsysMockFlowSimulation(FlowSimulation):
     def __init__(self, site, windTurbines, dt, wind_direction=270, step_handlers=None, update_flowfield=True):
         FlowSimulation.__init__(self, site, windTurbines, dt, wind_direction=wind_direction,
                                 step_handlers=step_handlers)
-        self.step_handlers.insert(0, self.step_ellipsys)
         self.el = site
         if hasattr(self.el, 'turbulenceField'):
             self.el.turbulenceField.time_offset = 0, np.array(self.el.turbulence_offset, dtype=float)
@@ -97,7 +96,8 @@ class EllipsysMockFlowSimulation(FlowSimulation):
         assert include_wakes, f"{self.__class__.__name__} cannot extract wind speed without wakes"
         return self.el.get_windspeed(view)
 
-    def step_ellipsys(self, _):
+    def step(self):
+        self.time = np.round(self.time + self.dt, 6)
         try:
             if self.tuvw is not None:
                 self.tuvw_last = self.tuvw
@@ -110,3 +110,5 @@ class EllipsysMockFlowSimulation(FlowSimulation):
 
         except ChildProcessError:  # pragma: no cover
             pass
+
+        self.step_stephandlers()

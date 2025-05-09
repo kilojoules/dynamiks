@@ -1,11 +1,30 @@
+from dynamiks.utils import timing
+from dynamiks.utils.timing import Categories
+from tests.test_windturbines.test_pywake_windturbines import get_process_id, get_var
+from py_wake.deficit_models.no_wake import NoWakeDeficit
+import numpy as np
+from multiclass_interface import mpi_interface
+import matplotlib.pyplot as plt
+from dynamiks.wind_turbines.hawc2_windturbine import hawc2gl_to_uvw, HAWC2WindTurbinesDummy
+from dynamiks.wind_turbines.hawc2_windturbine import HAWC2WindTurbines, ADCoupling, ALCoupling,\
+    ALExtrapolateCoupling
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.views import XZView, XYView, EastNorthView, YZView, MultiView, YView
+from dynamiks.utils.test_utils import npt, tfp, DefaultDWMFlowSimulation, EllipsysMockFlowSimulation
+from dynamiks.sites.turbulence_fields import MannTurbulenceField
+from dynamiks.sites._site import TurbulenceFieldSite
+from dynamiks.dwm.particle_motion_models import ParticleMotionModel
+from dynamiks.dwm.particle_deficit_profiles.pywake_deficit_wrapper import PyWakeDeficitGenerator
+from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
+from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
+from wetb.hawc2.htc_file import HTCFile
+from wetb.hawc2.at_time_file import AtTimeFile
+import pytest
+from numpy import newaxis as na
+from h2lib_tests.test_files import tfp as h2lib_tfp
 import os
 from pathlib import Path
 
-from h2lib_tests.test_files import tfp as h2lib_tfp
-from numpy import newaxis as na
-import pytest
-from wetb.hawc2.at_time_file import AtTimeFile
-from wetb.hawc2.htc_file import HTCFile
 
 from dynamiks.dwm.added_turbulence_models import SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.dwm.dwm_flow_simulation import DWMFlowSimulation
@@ -24,6 +43,8 @@ from multiclass_interface import mpi_interface
 import numpy as np
 from py_wake.deficit_models.no_wake import NoWakeDeficit
 from tests.test_windturbines.test_pywake_windturbines import get_process_id, get_var
+from dynamiks.utils import timing
+from dynamiks.utils.timing import Categories
 
 
 def test_gl2uvw():
@@ -160,6 +181,8 @@ def test_set_windfield_1wt(offset):
 
 def test_set_windfield_3wt():
     ws = 20
+    timing.time_all()
+
     turbfield = MannTurbulenceField.from_netcdf(
         tfp + "mann_turb/Hipersim_mann_l29.4_ae1.0000_g3.9_h0_1024x128x32_9.600x9.60x9.60_s0001.nc")
     turbfield.uvw[0] = np.arange(1024)[:, na, na]
@@ -175,7 +198,7 @@ def test_set_windfield_3wt():
     htc_lst = [htc,
                h2lib_tfp + "IEA-15-240-RWT-Onshore/htc/IEA_15MW_RWT_Onshore_simple.htc"]
     wt = HAWC2WindTurbines(x=[-2500, 500, 7330.4], y=[50, 100, 150], htc_lst=htc_lst,
-                           types=[0, 1, 0], suppress_output=1)
+                           types=[0, 1, 0], suppress_output=0)
     assert ([os.path.basename(htc.filename) for htc in wt.htc_lst] ==
             ['DTU_10MW_RWT_output_at_time_wt0.htc',
              'IEA_15MW_RWT_Onshore_simple_wt1.htc',
@@ -238,6 +261,9 @@ def test_set_windfield_3wt():
     npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
                                   wt.get_windspeed(*xyz))
     wt.h2.close()
+    assert timing.timings_dict['HAWC2.step'][0] == 7
+    assert timing.timings_dict['HAWC2.WindField.init'][0] == 3
+    # print(timing.fmt_timings())
 
 
 def test_HAWC2WindTurbinesDummy():

@@ -9,6 +9,7 @@ from dynamiks.utils.geometry import get_east_north_height
 from multiclass_interface import mpi_interface
 import warnings
 from abc import abstractmethod, ABC
+from dynamiks.utils.timing import time_as
 
 
 def hawc2gl_to_uvw(xyz_gl, axis=0):
@@ -118,8 +119,8 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                 model_path_lst.append(modelpath)
                 htc_path_lst.append(filename)
                 self.htc_lst.append(htc)
-
-        self.h2.read_input(htc_path_lst, model_path_lst)
+        h2_read_input = time_as('HAWC2.read_input')(self.h2.read_input)
+        h2_read_input(htc_path_lst, model_path_lst)
         self.sensor_id_lst = [[] for _ in range(self.N)]
 
         self.add_sensor('aero_power', 'aero power')
@@ -188,6 +189,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
     def diameter(self, idx=slice(None)):
         return np.atleast_1d(self.h2.get_diameter())[idx]
 
+    @time_as('HAWC2.step')
     def step(self, flowSimulation):
         self.coupling.step(flowSimulation)
         try:
@@ -360,6 +362,7 @@ class FreeWindCoupling():
         self.windTurbine.add_sensor('wind_speed', lambda wt: np.array(wt.h2.get_uvw(wt.h2.get_rotor_position())),
                                     ext_lst=['u', 'v', 'w'])
 
+    @time_as('HAWC2.WindField.init')
     def init_windfield(self, flowSimulation):
         update_interval = self.windfield_update_interval
         site = flowSimulation.site
@@ -387,6 +390,17 @@ class FreeWindCoupling():
         self.current_wind_direction = flowSimulation.wind_direction
         self.current_transport_speed = site.turbulence_transport_speed
 
+    @time_as('HAWC2.WindField.update')
+    def update_windfield(self, flowSimulation):
+        site = flowSimulation.site
+        # print('set new wind field')
+        grid_lst, h2_box_offset_xyz_lst = self.get_grid(site)
+
+        uvw_lst = [np.asfortranarray(flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i]))
+                   for i, grid in enumerate(grid_lst)]
+        self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz_lst[0])
+        self.last_windfield_update = flowSimulation.time
+
     def get_grid(self, site):
         tf = site.turbulenceField
         t = self.windTurbine.time
@@ -404,21 +418,11 @@ class FreeWindCoupling():
         return grid_lst, h2_box_offset_xyz
 
     def step(self, flowSimulation):
-        # import time
-        # t = time.time()
         if (flowSimulation.wind_direction != self.current_wind_direction or
                 flowSimulation.site.turbulence_transport_speed != self.current_transport_speed):
             self.init_windfield(flowSimulation)
         elif flowSimulation.time >= self.last_windfield_update + self.windfield_update_interval:
-            site = flowSimulation.site
-            # print('set new wind field')
-            grid_lst, h2_box_offset_xyz_lst = self.get_grid(site)
-
-            uvw_lst = [np.asfortranarray(flowSimulation.get_windspeed(grid, include_wakes=True, exclude_wake_from=[i]))
-                       for i, grid in enumerate(grid_lst)]
-            self.windTurbine.h2.set_windfield(uvw_lst, box_offset_x=h2_box_offset_xyz_lst[0])
-            self.last_windfield_update = flowSimulation.time
-        # print('set windfield', flowSimulation.time, time.time() - t)
+            self.update_windfield(flowSimulation)
 
 
 class AeroSectionCoupling(ABC):
@@ -511,6 +515,7 @@ class ADCoupling(AeroSectionCoupling):
     def init_hawc2(self, h2):
         h2.init_AD(tiploss_method=self.tiploss_method, tiploss_shen_c2=self.tiploss_shen_c2)
 
+    @time_as('Coupling.step')
     def step(self, flowSimulation):
         while self.h2_time < flowSimulation.time:
             rotor_pos_xi, sec_pos_xibs = self.get_positions()
@@ -534,6 +539,7 @@ class ALCoupling(AeroSectionCoupling):
     def init_hawc2(self, h2):
         h2.init_AL(epsilon_smearing=self.epsilon_smearing)
 
+    @time_as('Coupling.step')
     def step(self, flowSimulation):
         # Get wind speed from flowSimulation and pass to HAWC2.
         # Note, the distributed behaviuor:
@@ -591,6 +597,7 @@ class ALExtrapolateCoupling(ALCoupling):
         ALCoupling.__init__(self, epsilon_smearing=epsilon_smearing, general_variable_uvw=general_variable_uvw)
         self.f = f
 
+    @time_as('Coupling.step')
     def step(self, flowSimulation):
         # Get wind speed from flowSimulation and pass to HAWC2.
         # Note, the distributed behaviuor:

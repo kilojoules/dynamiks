@@ -13,6 +13,7 @@ import os
 
 
 from multiclass_interface import mpi_interface
+from dynamiks.utils.timing import time_as, Categories
 mpi_interface.activate_mpi(collective_mpi=False)
 
 """
@@ -24,7 +25,6 @@ TODO/Questions:
 - determine split between ellipsys and site
 
 """
-timings = {'el_step': 0, 'h2_step': 0, 'get_windspeed': 0, 'get_windspeed_h2': 0}
 
 
 class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
@@ -100,7 +100,6 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         self.nblades = mpi_interface.comm.bcast(nblades, root=0)
 
         self.el.actuatorrotor.initialize(self.n_wt, self.nblades, self.nsecs, ntheta, sectorangle, epsAR)
-        self.step_handlers.insert(0, self.step_ellipsys)
         self.tuvw = self.tuvw_last = None
 
     def update_wind_turbine_sensors(self, flowSimulation):
@@ -118,13 +117,12 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
             np.asfortranarray(sec_rel_pos_xsb),
             np.asfortranarray(f_xsb))
 
+    @time_as('Ellipsys.extract_flow')
     def _get_windspeed(self, view, include_wakes=True, exclude_wake_from=[], time=None):
-        timings['get_windspeed'] -= ctime.time()
         assert include_wakes, f"{self.__class__.__name__} cannot extract wind speed without wakes"
 
         uvw = self.el.output.extract_flow(view.XYZ.reshape(
             (3, -1)) + self.wt_origo_offset[:, na], time=time).reshape((view.XYZ.shape))
-        timings['get_windspeed'] += ctime.time()
         return uvw
 
     @property
@@ -132,7 +130,14 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         self.el.ns_contr.get_transient_parameters()
         return np.round(self.el.ns_contr.time, 6)
 
-    def step_ellipsys(self, _):
+    @time_as('Ellipsys.step')
+    def step_ellipsys(self):
+        self.el.step
+
+    @time_as('FlowSimulation.step')
+    def step(self):
+        self.time = np.round(self.time + self.dt, 6)
+
         if self.ellipsys_time >= self.time_stop:
             raise ValueError("Ellipsys time_stop reached. Increase msteps to run longer simulations")
         try:
@@ -146,13 +151,13 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         except ChildProcessError:
             rotor_pos_xi = sec_pos_xibs = np.asfortranarray(np.zeros((3, 0)))
 
-        timings['el_step'] -= ctime.time()
         while self.time > self.ellipsys_time:
-            self.el.step()
+            self.step_ellipsys()
 
         try:
             self.tuvw = (self.ellipsys_time, self.get_windspeed(rotor_pos_xi, time=None),
                          self.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=None).reshape(sec_pos_xibs.shape))
         except ChildProcessError:
             pass
-        timings['el_step'] += ctime.time()
+
+        self.step_stephandlers()
