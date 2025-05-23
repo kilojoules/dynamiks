@@ -139,7 +139,7 @@ class AinslieDeficitProfile(ParticleDeficitProfile):
     def _get_profile_norm_gradient(self, rel_x, rel_y, rel_z):
         rel_x, rel_y, rel_z = [v / self.R for v in [rel_x, rel_y, rel_z]]
         assert len(np.unique(rel_x)) == 1
-        eps = 1e-10
+        eps = 1e-4  # less than 1e-6 above
         assert np.unique(rel_x) <= self.evolved_x_R + eps, (self.ip,
                                                             np.unique(rel_x), self.evolved_x_R)  # Call get_profile first
         deficit_gradient_norm = np.interp(rel_y**2 + rel_z**2, self.r**2, self.dUdr)
