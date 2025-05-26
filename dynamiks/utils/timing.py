@@ -16,8 +16,7 @@ def wrap(f, category):
         if category in timings_dict:
             t_start = time.time()
             res = f(*args, **kwargs)
-            n, t_sum = timings_dict.get(category, (0, 0))
-            timings_dict[category] = (n + 1, t_sum + time.time() - t_start)
+            timings_dict[category].append(time.time() - t_start)
             return res
         else:
             return f(*args, **kwargs)
@@ -35,21 +34,22 @@ def time_as(category):
 
 def time_all():
     for cat in Categories:
-        timings_dict[cat] = (0, 0)
+        timings_dict[cat] = []
 
 
 def time_category(category_lst):
     for cat in np.atleast_1d(category_lst).tolist():
-        timings_dict[cat] = (0, 0)
+        timings_dict[cat] = []
 
 
 def reset():
     for cat in timings_dict:
-        timings_dict[cat] = (0, 0)
+        timings_dict[cat] = []
 
 
 def fmt_timings():
     if timings_dict:
-        keys, values = zip(*timings_dict.items())
-        n, t = zip(*values)
-        return "\n".join([f'{keys[i]}: {n[i]}, {t[i]}' for i in np.argsort(t)])
+        keys, values = zip(*[(k, v) for k, v in timings_dict.items() if v])
+        t = [np.sum(v) for v in values]
+        return "\n".join(
+            [f'{keys[i]}: {len(values[i])} calls in {t[i]:.1f}s, {np.min(values[i]):.4f}-{np.max(values[i]):.4f}s per call' for i in np.argsort(t)])

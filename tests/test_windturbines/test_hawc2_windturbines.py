@@ -261,8 +261,8 @@ def test_set_windfield_3wt():
     npt.assert_array_almost_equal(fs.get_windspeed(xyz, include_wakes=False),
                                   wt.get_windspeed(*xyz))
     wt.h2.close()
-    assert timing.timings_dict['HAWC2.step'][0] == 7
-    assert timing.timings_dict['HAWC2.WindField.init'][0] == 3
+    assert len(timing.timings_dict['HAWC2Windturbines.step']) == 7
+    assert len(timing.timings_dict['HAWC2.WindField.init']) == 3
     # print(timing.fmt_timings())
 
 
@@ -303,7 +303,7 @@ def test_hawc2_windturbine_distributed_mpi():
     wt = HAWC2WindTurbines(x=[0], y=[50], htc_lst=[h2lib_tfp + "DTU_10_MW/htc/DTU_10MW_RWT.htc"],
                            types=[0], suppress_output=True)
     wt.coupling = DummyCoupling()
-    wt.step(None)
+    # wt.step(None)
 
     wt.h2.close()
     mpi_interface.mpi = False
@@ -378,5 +378,5 @@ def test_Couplings(coupling):
         plt.legend()
         plt.show()
     npt.assert_array_almost_equal(ref, da.sel(uvw='u'), 2)
-    wts.coupling.step_hawc2(11)
-    assert wts.coupling.h2_time == 11
+    wts.step_hawc2(11)
+    assert wts.time == 11

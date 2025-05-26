@@ -189,14 +189,26 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
     def diameter(self, idx=slice(None)):
         return np.atleast_1d(self.h2.get_diameter())[idx]
 
-    @time_as('HAWC2.step')
+    @time_as('HAWC2Windturbines.step')
     def step(self, flowSimulation):
         self.coupling.step(flowSimulation)
+        self.step_hawc2(flowSimulation.time)
+
+    @time_as('HAWC2.step')
+    def step_hawc2(self, T=None):
         try:
-            self.time = np.atleast_1d(self.h2.run(flowSimulation.time))[0]
+            if T is None:
+                self.h2.step()
+            else:
+                self.h2.run(T)
+            self.time = np.atleast_1d(self.h2.get_time())[0]
             self._rotor_position = self.h2.get_rotor_position()
-        except ChildProcessError:
+        except ChildProcessError:   # pragma: no cover
             pass
+
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            # barrier to ensure all HAWC2 instances are finish
+            self.time = mpi_interface.comm.bcast(self.time, root=0)
 
     def __getitem__(self, idx):
         class WindTurbine():
@@ -295,7 +307,11 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
             xyz forces at aerodynamic sections in dynamics coordinates, shape=(3, nwt, nblades, nsections)
         """
         f_xibs = hawc2gl_to_uvw(self.h2.get_aerosections_forces(), -1)
-        return f_xibs * self.active_wake
+        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
+            i = [mpi_interface.rank]
+        else:
+            i = slice(None)
+        return f_xibs * self.active_wake[na, i, na, na]
 
     def set_aerosection_velocities(self, uvw_uibs):
         """Set velocity at aerodynamic sections
@@ -440,7 +456,6 @@ class AeroSectionCoupling(ABC):
     def initialize(self, flowSimulation, windTurbines):
         self.windTurbines = windTurbines
         self.h2 = self.windTurbines.h2
-        self.h2_time = 0
 
         try:
             self.windTurbines.h2.get_time()  # make rank>n_wt raise ChildProcessError
@@ -480,20 +495,6 @@ class AeroSectionCoupling(ABC):
             except ChildProcessError:  # pragma: no cover
                 pass
 
-    def step_hawc2(self, T=None):
-        try:
-            if T is None:
-                self.h2.step()
-            else:
-                self.h2.run(T)
-            self.h2_time = np.atleast_1d(self.h2.get_time())[0]
-        except ChildProcessError:   # pragma: no cover
-            pass
-
-        if mpi_interface.mpi and not mpi_interface.COLLECTIVE_MPI:  # pragma: no cover
-            # barrier to ensure all HAWC2 instances are finish
-            self.h2_time = mpi_interface.comm.bcast(self.h2_time, root=0)
-
     @abstractmethod
     def step(self, flowSimulation):
         ""
@@ -517,14 +518,14 @@ class ADCoupling(AeroSectionCoupling):
 
     @time_as('Coupling.step')
     def step(self, flowSimulation):
-        while self.h2_time < flowSimulation.time:
+        while self.windTurbines.time < flowSimulation.time:
             rotor_pos_xi, sec_pos_xibs = self.get_positions()
 
-            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.h2_time)
-            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.h2_time)
+            uvw_un = flowSimulation.get_windspeed(sec_pos_xibs.reshape((3, -1)), time=self.windTurbines.time)
+            uvw_hub_ui = flowSimulation.get_windspeed(rotor_pos_xi, time=self.windTurbines.time)
 
             self.set_velocities(uvw_hub_ui, uvw_un.reshape(sec_pos_xibs.shape))
-            self.step_hawc2()
+            self.windTurbines.step_hawc2()
 
 
 class ALCoupling(AeroSectionCoupling):
@@ -547,7 +548,7 @@ class ALCoupling(AeroSectionCoupling):
         # I.e. there is no collective gathering of positions or wind speeds by rank 0.
         t, uvw_hub_ui, uvw_uibs = flowSimulation.tuvw
         self.set_velocities(uvw_hub_ui, uvw_uibs)
-        self.step_hawc2(flowSimulation.time)
+        self.windTurbines.step_hawc2(flowSimulation.time)
 
 
 class ALInterpolateCoupling(ALCoupling):
@@ -568,12 +569,12 @@ class ALInterpolateCoupling(ALCoupling):
             else:
                 t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw_last
 
-            while self.h2_time < flowSimulation.time:
-                f = (self.h2_time - t_last) / (t - t_last)
+            while self.windTurbines.time < flowSimulation.time:
+                f = (self.windTurbines.time - t_last) / (t - t_last)
                 uvw_uibs_h2 = uvw_uibs_last + (uvw_uibs - uvw_uibs_last) * f
                 uvw_hub_ui_h2 = uvw_ui_last + (uvw_ui - uvw_ui_last) * f
                 self.set_velocities(uvw_hub_ui_h2, uvw_uibs_h2)
-                self.step_hawc2()
+                self.windTurbines.step_hawc2()
 
 
 class ALExtrapolateCoupling(ALCoupling):
@@ -611,12 +612,12 @@ class ALExtrapolateCoupling(ALCoupling):
             else:
                 t_last, uvw_ui_last, uvw_uibs_last = flowSimulation.tuvw_last
 
-            while self.h2_time < flowSimulation.time:
-                f = (self.h2_time - t_last) / (t - t_last)
+            while self.windTurbines.time < flowSimulation.time:
+                f = (self.windTurbines.time - t_last) / (t - t_last)
                 uvw_uibs_h2 = uvw_uibs + (uvw_uibs - uvw_uibs_last) * f * self.f
                 uvw_hub_ui_h2 = uvw_ui + (uvw_ui - uvw_ui_last) * f * self.f
                 self.set_velocities(uvw_hub_ui_h2, uvw_uibs_h2)
-                self.step_hawc2()
+                self.windTurbines.step_hawc2()
 
 
 def _get_dummy_diameter(*_, **__):  # pragma: no cover  # run in separate process

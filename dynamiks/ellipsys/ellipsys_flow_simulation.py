@@ -132,7 +132,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
 
     @time_as('Ellipsys.step')
     def step_ellipsys(self):
-        self.el.step
+        self.el.step()
 
     @time_as('FlowSimulation.step')
     def step(self):

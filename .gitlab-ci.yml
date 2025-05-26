@@ -87,6 +87,8 @@ test_mpitest_openmpi:
 
 trigger_Ellipsys_test:
   stage: test
+  variables:
+    DYNAMIKS_BRANCH: $CI_COMMIT_REF_NAME
   trigger:
     project: DYNAMIKS/ellipsystest
     strategy: depend
@@ -95,6 +97,7 @@ trigger_Ellipsys_test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: manual
       allow_failure: true
+      
 
 trigger_workshop_test:
   stage: test

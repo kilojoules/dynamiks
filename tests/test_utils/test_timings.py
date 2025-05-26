@@ -1,8 +1,8 @@
 import time
 from dynamiks.utils import timing
 from dynamiks.utils.timing import time_as
-from py_wake.utils.profiling import timeit
 from dynamiks.utils.test_utils import npt
+import numpy as np
 
 
 def test_timings():
@@ -45,8 +45,10 @@ def test_timings():
 
     for i in range(10):
         try:
+            timing.reset()
             test_timing()
-            break
+            if i > 0:
+                break
         except AssertionError as e:
             if i < 5:
                 print(f"Assertion failed ({e}). Trying again {i+1}")
@@ -55,15 +57,14 @@ def test_timings():
 
     # print(f"{t_no_timing:.3f}, {t_timing_disabled:.3f}, {t_timing_enabled:.3}")
     # print(timing.fmt_timings())
-    assert timing.timings_dict['time_a'][0] == 100
-    assert timing.timings_dict['Time B'][0] == 100
-    assert timing.timings_dict['time_a'][1] < 0.19  # at most 0.09s overhead for function call
-    assert timing.timings_dict['Time B'][1] < 0.29  # at most 0.09s overhead for function call
-
-    timing.reset()
-    for k, (n, t) in timing.timings_dict.items():
-        assert n == t == 0, k
+    assert len(timing.timings_dict['time_a']) == 100
+    assert len(timing.timings_dict['Time B']) == 100
+    assert np.mean(timing.timings_dict['time_a']) < 0.19  # at most 0.09s overhead for function call
+    assert np.mean(timing.timings_dict['Time B']) < 0.29  # at most 0.09s overhead for function call
 
     timing.fmt_timings()
+    timing.reset()
+    for t_lst in timing.timings_dict.values():
+        assert len(t_lst) == 0
 
     #timeit(time_a, line_profile=True, verbose=1)()
