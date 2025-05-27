@@ -62,9 +62,11 @@ def test_timings():
     assert np.mean(timing.timings_dict['time_a']) < 0.19  # at most 0.09s overhead for function call
     assert np.mean(timing.timings_dict['Time B']) < 0.29  # at most 0.09s overhead for function call
 
-    timing.fmt_timings()
+    s_ref = timing.fmt_timings()
+    timing.save()
     timing.reset()
     for t_lst in timing.timings_dict.values():
         assert len(t_lst) == 0
 
+    assert s_ref == timing.fmt_timings(timing.load())
     #timeit(time_a, line_profile=True, verbose=1)()

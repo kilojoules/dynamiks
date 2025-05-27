@@ -105,7 +105,7 @@ class HAWC2WindTurbines(WindTurbines, AeroSectionWindturbine):
                 # first of each wt saves htc to create subfolders only from one mpi worker
                 make_wt_htc(htc_lst[self.types[rank]], rank)
             if mpi_interface.comm:  # pragma: no cover
-                # syncronize
+                # synchronize
                 mpi_interface.comm.bcast(0)
 
             if self.h2.use_rank[rank]:

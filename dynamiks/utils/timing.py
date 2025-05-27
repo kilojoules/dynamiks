@@ -2,6 +2,7 @@ import time
 import functools
 from enum import auto, Enum, unique
 import numpy as np
+from pathlib import Path
 
 Categories = set()
 
@@ -47,9 +48,17 @@ def reset():
         timings_dict[cat] = []
 
 
-def fmt_timings():
-    if timings_dict:
-        keys, values = zip(*[(k, v) for k, v in timings_dict.items() if v])
+def fmt_timings(td=timings_dict):
+    if td:
+        keys, values = zip(*[(k, v) for k, v in td.items() if v])
         t = [np.sum(v) for v in values]
         return "\n".join(
             [f'{keys[i]}: {len(values[i])} calls in {t[i]:.1f}s, {np.min(values[i]):.4f}-{np.max(values[i]):.4f}s per call' for i in np.argsort(t)])
+
+
+def save(filename="timings.json"):
+    Path(filename).write_text(str(timings_dict))
+
+
+def load(filename='timings.json'):
+    return eval(Path(filename).read_text())
