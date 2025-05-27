@@ -68,7 +68,9 @@ class TurbulenceField(HipersimTurbulenceField):
 
     def get_turbulence_intensity(self, xyz, U):
         if self.transport_speed != self.ti[0]:
-            ti = self.uvw.std() / self.transport_speed
+            iy = np.abs(self.y - xyz[1]).argmin()
+            iz = np.abs(self.z - xyz[2]).argmin()
+            ti = self.uvw[0, :, iy, iz].std() / self.uvw[0, :, iy, iz].mean()
             self.ti = (self.transport_speed, ti)
         return np.zeros_like(U) + self.ti[1]
 
