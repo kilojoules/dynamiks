@@ -16,13 +16,17 @@ import warnings
 def test_Points():
     fs = DefaultDWMFlowSimulation(x=[25], y=[0], site='uniform', d_particle=.2)
     fs.run(100)
-    view = Points(y=[0] * 10, z=[70] * 10, x=np.linspace(0, 200, 10))
+    view = Points(y=0, z=70, x=np.linspace(0, 200, 10))
     ref = [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]
 
     # print(np.round(fs.get_windspeed(view, include_wakes=True)[0], 2).tolist())
     npt.assert_array_almost_equal(fs.get_windspeed(view, include_wakes=True, xarray=True).sel(uvw='u'), ref, 2)
     fs.show(view, block=False)
 
+    for x, y, z in [(0, (0, 1), (0, 1, 2)), ((0, 1), (0, 1), (0, 1, 2))]:
+        with pytest.raises(ValueError):
+            Points(x, y, z)
+    
 
 @pytest.mark.parametrize("view,ref", [
     (XView(y=0, z=70, x=np.linspace(0, 200, 10)), [10.0, 10.0, 0.0, 0.0, 0.05, 0.58, 1.7, 2.63, 3.4, 4.05]),

@@ -65,9 +65,12 @@ class Points(View):
     plane = 'i'
 
     def __init__(self, x, y, z):
-        x, y, z = [np.atleast_1d(v) for v in [x, y, z]]
-        assert len(x) == len(y) == len(z)
-        View.__init__(self, x, y, z)
+        sizes = np.asarray([np.atleast_1d(v).size for v in [x, y, z]])
+        if not all([s in [1, s_max := sizes.max()] for s in sizes]):
+            raise ValueError("Each of 'x', 'y', and 'z' must have one value or the same number of values as the "
+                             f"others but they had '{sizes.tolist()}' for ['x', 'y', 'z'].")
+        to_shape = np.ones(s_max)
+        View.__init__(self, x * to_shape, y * to_shape, z * to_shape)
 
     def get_coords(self, flowSimulation):
         return {'i': np.arange(len(self[0]))}
