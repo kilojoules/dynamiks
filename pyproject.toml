@@ -39,7 +39,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 test  = ["h2lib","h2lib_tests", "nbconvert", "ipykernel"]
-hawc2 = ["h2lib", "wetb"]
+hawc2 = ["h2lib>=13.2.201", "wetb"]
 ellipsys = ["pyellipsys @ git+https://gitlab.windenergy.dtu.dk/EllipSys/pyellipsys.git@AR",
             "mpi4py"]
 mpi = ["mpi4py"]

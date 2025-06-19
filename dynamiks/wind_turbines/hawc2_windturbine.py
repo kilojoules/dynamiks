@@ -508,13 +508,15 @@ class ADCoupling(AeroSectionCoupling):
     This coupling only makes sense if the forces are distributed over a large sector (or whole disc)
     """
 
-    def __init__(self, tiploss_method=2, tiploss_shen_c2=21, general_variable_uvw=[1, 2, 3]):
+    def __init__(self, tiploss_method=2, tiploss2_shen_c2=21, tiploss_shen_h=0, general_variable_uvw=[1, 2, 3]):
         AeroSectionCoupling.__init__(self, general_variable_uvw=general_variable_uvw)
         self.tiploss_method = tiploss_method
-        self.tiploss_shen_c2 = tiploss_shen_c2
+        self.tiploss2_shen_c2 = tiploss2_shen_c2
+        self.tiploss2_shen_h = tiploss_shen_h
 
     def init_hawc2(self, h2):
-        h2.init_AD(tiploss_method=self.tiploss_method, tiploss_shen_c2=self.tiploss_shen_c2)
+        h2.init_AD(tiploss_method=self.tiploss_method, tiploss2_shen_c2=self.tiploss2_shen_c2,
+                   tiploss2_shen_h=self.tiploss2_shen_h)
 
     @time_as('Coupling.step')
     def step(self, flowSimulation):
