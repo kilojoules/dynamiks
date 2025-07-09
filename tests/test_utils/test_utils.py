@@ -54,8 +54,8 @@ def test_data_dumper_concurrent():
     np.random.seed(0)
     (out2, dd2), t2 = timeit(runner)(4, 4)
 
-    # __xarray_dataarray_variable__ contains zarr.json + 3 chunk files
-    assert len([f for f in (Path(dd[0].path) / '__xarray_dataarray_variable__').rglob('*') if f.is_file()]) == 4
+    # "data" contains zarr.json + 3 chunk files
+    assert len([f for f in (Path(dd[0].path) / 'data').rglob('*') if f.is_file()]) == 4
 
     print(t, t2)
     for i in range(len(out)):

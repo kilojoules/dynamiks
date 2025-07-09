@@ -32,7 +32,7 @@ class DataDumper:
         dims.extend([f'dim_{i}' for i in range(len(dims), len(data.shape))])
         if len(data) == 0:
             data = None
-        return xr.DataArray(data, dims=dims, coords={'time': self.time, **self.coords})
+        return xr.DataArray(data, dims=dims, coords={'time': self.time, **self.coords}, name="data")
 
     def get_visualizer(self):
         return DataDumperVisualizer(self)
@@ -61,7 +61,7 @@ class ZarrDataDumper(DataDumper):
     def to_xarray(self):
         if self.data:
             self.save_to_disk()
-            da = xr.open_zarr(self.path).__xarray_dataarray_variable__
+            da = xr.open_zarr(self.path)["data"]
             return da
         else:
             return DataDumper.to_xarray(self)
