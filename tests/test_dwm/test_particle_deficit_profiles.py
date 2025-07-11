@@ -20,8 +20,8 @@ from dynamiks.visualizers._visualizers import ParticleVisualizer, WindDirectionV
 from py_wake.deficit_models.noj import NOJDeficit
 from jDWM import EddyViscosityModel
 import warnings
-from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer, Flow1DVisualizer
-from dynamiks.dwm.projection_models import NoProjection, FullProjection
+from dynamiks.visualizers.flow_visualizers import Flow2DVisualizer
+from dynamiks.dwm.projection_models import NoProjection
 
 
 def test_pywake_wrapper():
