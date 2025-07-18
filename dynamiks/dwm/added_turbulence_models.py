@@ -52,7 +52,7 @@ class IsotropicMannTurbulence(AddedTurbulenceModel):
         if isinstance(xyz, Grid):
             xyz = np.meshgrid(xyz.x, xyz.y, xyz.z, indexing='ij')
 
-        added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
+        added_turb_weight = self.km1 * np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient)
         x, y, z = [v - rp for v, rp in zip(xyz, rotor_position)]
         x = x - self.transport_speed * time
         add_turb_uvw = np.moveaxis(self.mannTurbulenceField(x, y, z), -1, 0).reshape(np.shape(deficit_norm))
@@ -113,7 +113,7 @@ class SynchronizedAutoScalingIsotropicMannTurbulence(AutoScalingIsotropicMannTur
 
     def __call__(self, xyz, time, wt_idx, rotor_position, deficit_norm, deficit_norm_gradient):
         if isinstance(xyz, GridSlice3D):
-            added_turb_weight = self.km1 * (np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient))
+            added_turb_weight = self.km1 * np.abs(deficit_norm) + self.km2 * np.abs(deficit_norm_gradient)
             grid = xyz
 
             def get_idx(s, N_big, N_micro, offset):
