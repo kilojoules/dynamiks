@@ -41,8 +41,8 @@ dynamic = ["version"]
 test  = ["h2lib","h2lib_tests", "nbconvert", "ipykernel"]
 hawc2 = ["h2lib>=13.2.201", "wetb"]
 ellipsys = ["pyellipsys @ git+https://gitlab.windenergy.dtu.dk/EllipSys/pyellipsys.git@AR",
-            "mpi4py"]
-mpi = ["mpi4py"]
+            "mpi4py==4"]
+mpi = ["mpi4py==4"]
 docs = ["sphinx", "python-docs-theme", "numpydoc", "nbsphinx", "sphinx_copybutton", "sphinx_sitemap", "sphinx_rtd_theme", "ipympl", "ipykernel"]
 
 [tool.setuptools]
