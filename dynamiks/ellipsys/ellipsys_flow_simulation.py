@@ -74,6 +74,7 @@ class Ellipsys3D_MPI_FlowSimulation(FlowSimulation):
         from dynamiks.sites._site import UniformSite
 
         if input_file and os.path.dirname(input_file) != os.getcwd():
+            input_file = os.path.abspath(input_file)
             os.chdir(os.path.dirname(input_file))
         self.el = el = PyEllipSys3D(solver='MPI', path=binary_path, input_file=input_file)
         self.el.params.set_cmdline_arg(MGMAX, MBS, SHMMAX, MGlight, SHMComm)
