@@ -1,6 +1,7 @@
 import numpy as np
 from py_wake.site.shear import Shear as PyWakeShear
 from abc import ABC
+from numpy import newaxis as na
 
 
 class MeanWind(ABC):
@@ -22,6 +23,7 @@ class ConstantWindSpeed(MeanWind):
         if isinstance(self.shear, PyWakeShear):
             class LocalWind():
                 coords = {}
-            U = self.shear(localWind=LocalWind(), WS_ilk=U, h=np.maximum(xyz[2], 0))[:, 0, 0]
+            U = self.shear(localWind=LocalWind(), WS_ilk=np.array(U)[..., na, na],
+                           h=np.maximum(xyz[2].flatten(), 0)).reshape(xyz[2].shape)
         uvw[0] += U
         return uvw

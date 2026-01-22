@@ -114,7 +114,9 @@ def test_shear(shear_cls, f):
                      GridSlice3D(slice(1), slice(1), slice(None), axes=[[0], [0], z])]:
             uvw = site.get_windspeed(grid)
             if 0:
-                plt.plot(uvw[0], z)
+                plt.plot(uvw[0].squeeze(), z)
+                plt.plot(f(z, U), z, '--')
+
                 plt.show()
             npt.assert_array_almost_equal(uvw[0].squeeze(), f(z, U))
 

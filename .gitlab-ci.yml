@@ -54,9 +54,8 @@ test_Dynamiks_windows:  # name the job what we like
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     
     
-# ===== TEST Dynamiks on Windows with plots =====
-test_Dynamiks_notebooks:  # name the job what we like
-  stage:  # build, test, deploy defined by default [2]
+test_Dynamiks_notebooks: 
+  stage: 
     test
   script:
   - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"

@@ -1,4 +1,4 @@
-from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines
+from dynamiks.wind_turbines.pywake_windturbines import PyWakeWindTurbines, DummyWT
 from py_wake.examples.data.hornsrev1 import V80
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation
 from py_wake.wind_turbines._wind_turbines import WindTurbines, WindTurbine
@@ -135,3 +135,9 @@ def test_parallel_windturbines():
         assert isinstance(dist_wt[0].get_process_id()[0], int)
         assert dist_wt[0].test[0] == 'hej0'
         npt.assert_array_equal(dist_wt.get_var('test'), ['hej0', 'hej1', 'hej2'])
+
+
+def test_DummyWT():
+    # only for coverage
+    wt = DummyWT(1, 2)
+    assert wt.y == 2
