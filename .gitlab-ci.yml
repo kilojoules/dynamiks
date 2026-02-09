@@ -58,6 +58,7 @@ test_Dynamiks_notebooks:
   stage: 
     test
   script:
+  - conda install -y topfarm -c conda-forge
   - python -c "from wetb.utils.installer import install_hawc2_dtu_license; install_hawc2_dtu_license()"
   - pip install -e .[test]
   - pytest docs/test_notebooks.py --durations=10
