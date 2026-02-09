@@ -202,14 +202,12 @@ class ParticleMotionModel():
     def reset_particle(self, position_x, wt_idx):
         return self.reset_particles(position_x[:, na, na], [wt_idx])[:, 0, 0]
 
-    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+    def __call__(self, position_xip, velocity_uip, wt_idx):
         assert velocity_uip is None or position_xip.shape == velocity_uip.shape
-        if wt_idx is None:
-            assert position_xip.shape[1] == self.flowSimulation.n_wt
-            wt_idx = np.arange(self.flowSimulation.n_wt)
-        new_velocity_uip = np.moveaxis([self.get_uvw(position_xip[:, i], wt_index=j,
-                                                     spatial_filter=self.spatial_filter)
-                                        for i, j in enumerate(wt_idx)], 0, 1)
+        new_velocity_uip = velocity_uip.copy()
+        new_velocity_uip[:, wt_idx, :] = np.moveaxis([self.get_uvw(position_xip[:, j], wt_index=j,
+                                                                   spatial_filter=self.spatial_filter)
+                                                     for i, j in enumerate(wt_idx)], 0, 1)
 
         bpi = self.flowSimulation.boundary_particle_index[wt_idx]
 
@@ -219,7 +217,8 @@ class ParticleMotionModel():
             new_velocity_uip[0] = velocity_uip[0]
 
         new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
-        position = position_xip + new_velocity_uip * self.dt
+        position = position_xip.copy()
+        position[:, wt_idx, :] += new_velocity_uip[:, wt_idx, :] * self.dt
 
         # do not move boundary particles
         position[:, wt_idx, bpi] = position_xip[:, wt_idx, bpi]
@@ -228,11 +227,8 @@ class ParticleMotionModel():
 
 
 class HillVortexParticleMotion(ParticleMotionModel):
-    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+    def __call__(self, position_xip, velocity_uip, wt_idx):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
-
-        if wt_idx is None:
-            wt_idx = np.arange(self.flowSimulation.n_wt)
 
         fs = self.flowSimulation
         for i in wt_idx:
@@ -264,11 +260,8 @@ class PyWakeDeflectionModel(ParticleMotionModel):
         ParticleMotionModel.__init__(self, x_speed=x_speed, temporal_filter=temporal_filter,
                                      spatial_filter=spatial_filter, include_wakes=include_wakes)
 
-    def __call__(self, position_xip, velocity_uip, wt_idx=None):
+    def __call__(self, position_xip, velocity_uip, wt_idx):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
-
-        if wt_idx is None:
-            wt_idx = np.arange(self.flowSimulation.n_wt)
 
         fs = self.flowSimulation
         for i in wt_idx:
@@ -316,8 +309,6 @@ class PyWakeDeflectionModel(ParticleMotionModel):
             M = np.array([ca, -sa * cb, sa * sb]).T
             # M has shape (deflection_angle.size, 3, 3).
 
-            projected_velocity_uip = np.array([m * u + [0, v, w]
-                                               for m, (u, v, w) in zip(M, new_velocity_uip[:, i, m].T)]).T
             u, v, w = new_velocity_uip[:, i, m]
             projected_velocity_uip = (M.T * u) + [u * 0, v, w]
             position[:, i, m] = position_xip[:, i, m] + projected_velocity_uip * self.dt

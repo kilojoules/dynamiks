@@ -284,3 +284,11 @@ def test_particle_path():
     npt.assert_array_equal(fs.get_particle_path(0, [100]), fs.get_particle_path(0, 100))
     pxyz2 = fs.get_particle_path(wt_i)
     npt.assert_array_almost_equal(np.interp(pxyz[0], pxyz2[0], pxyz2[1]), pxyz[1], 4)
+
+
+def test_ghost_particle_path():
+    wt = PyWakeWindTurbines([0, 0, 0], [0, 100, 200], windTurbine=V80(), ghosts=[0, 1, 0])
+    fs = DefaultDWMFlowSimulation(windTurbines=wt)
+    pp_start = fs.particle_position_xip
+    fs.run(120)
+    npt.assert_array_equal(pp_start[:, 1], fs.particle_position_xip[:, 1])  # ghost turbine particles doesn't change

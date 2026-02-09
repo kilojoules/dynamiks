@@ -185,7 +185,7 @@ class DWMFlowSimulation(FlowSimulation):
 
         # propagate active particles
         self.particle_position_xip, self.particle_velocity_uip = self.particleMotionModel(
-            self.particle_position_xip, self.particle_velocity_uip)
+            self.particle_position_xip, self.particle_velocity_uip, wt_idx=np.where(self.windTurbines.active_wake)[0])
 
         self.windTurbinesParticles.set_position(list(np.moveaxis(self.particle_position_xip, 1, 0)))
         self.update_wind_turbine_sensors(self)
@@ -227,7 +227,8 @@ class DWMFlowSimulation(FlowSimulation):
     def get_deficit(self, view, exclude_wake_from=[]):
         assert isinstance(view, View)
         x = view[0]
-        src_wt_lst = np.array([i for i in np.arange(self.n_wt) if i not in exclude_wake_from])
+        src_wt_lst = np.array([i for i in np.arange(self.n_wt)
+                              if i not in exclude_wake_from and self.windTurbines.active_wake[i]])
 
         if len(src_wt_lst) == 0:
             return 0
