@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence,\
+from dynamiks.dwm.added_turbulence_models import AutoScalingIsotropicMannTurbulence, \
     SynchronizedAutoScalingIsotropicMannTurbulence
 from dynamiks.utils.data_dumper import DataDumper
 from dynamiks.utils.test_utils import npt, DefaultDWMFlowSimulation, tfp
@@ -19,6 +19,9 @@ from dynamiks.dwm.particles_model import DistributedWindTurbinesParticles, WindT
 from dynamiks.sites.turbulence_fields import MannTurbulenceField
 from dynamiks.sites._site import TurbulenceFieldSite
 from dynamiks.visualizers._visualizers import ParticleVisualizer
+from dynamiks.dwm.particle_deficit_profiles.ainslie import jDWMAinslieGenerator
+from dynamiks.dwm.particle_motion_models import HillVortexParticleMotion, XSpeed, CutOffFrqLio2021
+from py_wake.rotor_avg_models.rotor_avg_model import CGIRotorAvg
 
 
 def test_windspeed_and_production():
@@ -101,7 +104,7 @@ def test_far_downstream_deficit():
     fs = DefaultDWMFlowSimulation(x=[0], y=[0], d_particle=0.1, site='mann', addedTurbulenceModel=None)
     fs.run(10)
 
-    #fs.show(XYView(z=None, x=np.linspace(-100, 500), visualizers=[ParticleVisualizer()]))
+    # fs.show(XYView(z=None, x=np.linspace(-100, 500), visualizers=[ParticleVisualizer()]))
 
     ref_uvw = fs.get_windspeed([200, 0, 70], include_wakes=False, exclude_wake_from=[])
 
@@ -203,7 +206,10 @@ def test_turbulence_intensity():
     # WindTurbinesParticles,  # only needed to ensure eq when recalculating ref
     DistributedWindTurbinesParticles
 ])
-@pytest.mark.parametrize('windTurbines_cls', [PyWakeWindTurbines, HAWC2WindTurbinesDummy])
+@pytest.mark.parametrize('windTurbines_cls', [
+    PyWakeWindTurbines,
+    HAWC2WindTurbinesDummy
+])
 def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     ws = 10
     ti = 0.05
@@ -216,20 +222,26 @@ def test_distributed_wt_particles(windTurbineParticles_cls, windTurbines_cls):
     site = TurbulenceFieldSite(ws=ws, turbulenceField=turbfield, turbulence_offset=(-2500, -100, 20))
     if windTurbines_cls == PyWakeWindTurbines:
         windTurbines = windTurbines_cls(x, y, windTurbine=V80())
-        ref = [10.7, 9.8, 7.6, 0.8, 3.0, 9.2, 9.9, 8.8, 10.0, 11.7, 11.3,
-               10.2, 10.9, 10.6, 10.4, 10.0, 5.5, -7.6, -3.6, 8.1, 9.8]
+        ref = [10.7, 9.9, 9.9, 9.5, 9.7, 10.2, 9.9, 8.8, 10., 11.7, 11.3,
+               10.2, 10.9, 10.6, 10.4, 10.2, 4.1, 3.7, 3.2, 6.3, 9.8]
     elif windTurbines_cls == HAWC2WindTurbinesDummy:
         from h2lib_tests import tfp as h2_tfp
         fn = [h2_tfp + 'DTU_10_MW/htc/DTU_10MW_RWT.htc']
         windTurbines = windTurbines_cls(x=x, y=y, htc_lst=fn, types=[0], suppress_output=True)
-
-        ref = [9.7, 7.5, 5.4, 3.4, 3.5, 5.5, 7.3, 7.7, 9.7, 11.6, 11.2,
-               10.2, 10.7, 9.9, 8.1, 4.7, 0.3, -2.6, -2.3, 1.7, 5.6]
+        ref = [10.7, 9.9, 9.9, 9.5, 9.7, 10.2, 9.9, 8.8, 10., 11.7, 11.3,
+               10.2, 10.9, 10.6, 4.6, 3.4, 2.9, 2.7, 2.4, 3., 3.1]
     windTurbines.rotorAvgModel = None
 
     try:
         fs = DefaultDWMFlowSimulation(
             site=site,
+            wakeDeficitModel=jDWMAinslieGenerator(),
+            particleMotionModel=HillVortexParticleMotion(
+                x_speed=XSpeed.Particle,
+                temporal_filter=None,  # CutOffFrqLio2021,
+                spatial_filter=CGIRotorAvg(7),
+                include_wakes=True,
+            ),
             windTurbines=windTurbines,
             windTurbineParticles_cls=windTurbineParticles_cls)
         fs.run(10)
@@ -279,7 +291,7 @@ def test_particle_path():
            [[144.9, 267.35, 389.8], [200.81, 199.19, 205.01], [72.13, 79.11, 64.38]]]
     for wt_i in [0, 1]:
         pxyz = fs.get_particle_path(wt_i, x[::10])
-        #print(np.round(pxyz, 2).tolist())
+        # print(np.round(pxyz, 2).tolist())
         npt.assert_array_almost_equal(ref[wt_i], pxyz, 2)
     npt.assert_array_equal(fs.get_particle_path(0, [100]), fs.get_particle_path(0, 100))
     pxyz2 = fs.get_particle_path(wt_i)

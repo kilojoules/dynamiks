@@ -231,22 +231,22 @@ class HillVortexParticleMotion(ParticleMotionModel):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
 
         fs = self.flowSimulation
-        for i in wt_idx:
-            x_p = position_xip[0, i]
-            m = [p.yaw_abs is not None for p in fs.windTurbinesParticles[i].particles[0]]
-            delta_U_w = np.array([p.deficit_norm_magnitude([x - p.initial_position[0]])[0]
-                                  for p, x in zip(fs.windTurbinesParticles[i].particles[0][m], x_p[m])])
-            yaw = [p.yaw_abs for p in fs.windTurbinesParticles[i].particles[0][m]]
-            tilt = [p.tilt_abs for p in fs.windTurbinesParticles[i].particles[0][m]]
+        x_p = position_xip[0, wt_idx]
+        yaw_abs_ip, tilt_ip = np.moveaxis(fs.windTurbinesParticles[wt_idx].get_yaw_tilt_abs(), 0, 1)
+        m = [y != None for y in yaw_abs_ip]  # noqa: E731
+        theta_yaw_rel_im = [np.deg2rad(np.float64(yaw[yaw != None]) - self.flowSimulation.wind_direction)
+                            for yaw in yaw_abs_ip]  # noqa: E731
+        theta_tilt_im = [np.deg2rad(np.float64(tilt[tilt != None])) for tilt in tilt_ip]  # noqa: E731
+        delta_U_iu = fs.windTurbinesParticles[wt_idx].deficit_norm_magnitude(list(x_p), list(m))
 
-            # for 0<theta_yaw<180, self induc point in positive y direction
-            theta_yaw = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction)
-            theta_tilt = np.deg2rad(tilt)
-            self_induc_um = delta_U_w * .4 * [-np.cos(theta_yaw) * np.cos(theta_tilt),  # induc opposite x
-                                              np.cos(theta_tilt) * np.sin(theta_yaw),
-                                              np.sin(theta_tilt)]
-
-            position[:, i, m] = position_xip[:, i, m] + (new_velocity_uip[:, i, m] + self_induc_um) * self.dt
+        for iwt, i in enumerate(wt_idx):
+            # loop needed as each wt may have different number of active particles (yaw!=None)
+            y_m, t_m = [np.atleast_1d(v[i]) for v in [theta_yaw_rel_im, theta_tilt_im]]
+            self_induc_um = delta_U_iu[iwt] * .4 * [-np.cos(y_m) * np.cos(t_m),  # induc opposite x
+                                                    np.cos(t_m) * np.sin(y_m),
+                                                    np.sin(t_m)]
+            position[:, i, m[iwt]] = position_xip[:, i, m[iwt]] + \
+                (new_velocity_uip[:, i, m[iwt]] + self_induc_um) * self.dt
         # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
         return position, new_velocity_uip
 
