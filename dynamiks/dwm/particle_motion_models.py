@@ -168,9 +168,8 @@ class ParticleMotionModel():
                 uvw = fs.get_windspeed(position, include_wakes=False)
         elif isinstance(spatial_filter, NodeRotorAvgModel):
             y, z, w = self.spatial_filter.nodes_x, self.spatial_filter.nodes_y, self.spatial_filter.nodes_weight
-            x = fs.particle_position_xip[0, wt_index]
-            mask_p = fs.get_active_particles_idx(wt_index, x)
-            wake_radius = fs.windTurbinesParticles[wt_index].get_wake_radius(x, mask_p)[0]
+
+            wake_radius = fs.windTurbinesParticles[wt_index].get_wake_radius(fs.particle_position_xip[0, wt_index])[0]
             nodes_position_xpn = position[:, :, na] + \
                 np.array([y * 0, y, z])[:, na, :] * wake_radius[na, :, na]
             uvw_upn = self.get_uvw(nodes_position_xpn.reshape((3, -1)), wt_index, None).reshape(
@@ -202,12 +201,14 @@ class ParticleMotionModel():
     def reset_particle(self, position_x, wt_idx):
         return self.reset_particles(position_x[:, na, na], [wt_idx])[:, 0, 0]
 
-    def __call__(self, position_xip, velocity_uip, wt_idx):
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
         assert velocity_uip is None or position_xip.shape == velocity_uip.shape
-        new_velocity_uip = velocity_uip.copy()
-        new_velocity_uip[:, wt_idx, :] = np.moveaxis([self.get_uvw(position_xip[:, j], wt_index=j,
-                                                                   spatial_filter=self.spatial_filter)
-                                                     for i, j in enumerate(wt_idx)], 0, 1)
+        if wt_idx is None:
+            assert position_xip.shape[1] == self.flowSimulation.n_wt
+            wt_idx = np.arange(self.flowSimulation.n_wt)
+        new_velocity_uip = np.moveaxis([self.get_uvw(position_xip[:, i], wt_index=j,
+                                                     spatial_filter=self.spatial_filter)
+                                        for i, j in enumerate(wt_idx)], 0, 1)
 
         bpi = self.flowSimulation.boundary_particle_index[wt_idx]
 
@@ -217,8 +218,7 @@ class ParticleMotionModel():
             new_velocity_uip[0] = velocity_uip[0]
 
         new_velocity_uip[0] = np.maximum(new_velocity_uip[0], 1)  # set minimum speed to 1 m/s
-        position = position_xip.copy()
-        position[:, wt_idx, :] += new_velocity_uip[:, wt_idx, :] * self.dt
+        position = position_xip + new_velocity_uip * self.dt
 
         # do not move boundary particles
         position[:, wt_idx, bpi] = position_xip[:, wt_idx, bpi]
@@ -227,26 +227,32 @@ class ParticleMotionModel():
 
 
 class HillVortexParticleMotion(ParticleMotionModel):
-    def __call__(self, position_xip, velocity_uip, wt_idx):
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
 
-        fs = self.flowSimulation
-        x_p = position_xip[0, wt_idx]
-        yaw_abs_ip, tilt_ip = np.moveaxis(fs.windTurbinesParticles[wt_idx].get_yaw_tilt_abs(), 0, 1)
-        m = [y != None for y in yaw_abs_ip]  # noqa: E731
-        theta_yaw_rel_im = [np.deg2rad(np.float64(yaw[yaw != None]) - self.flowSimulation.wind_direction)
-                            for yaw in yaw_abs_ip]  # noqa: E731
-        theta_tilt_im = [np.deg2rad(np.float64(tilt[tilt != None])) for tilt in tilt_ip]  # noqa: E731
-        delta_U_iu = fs.windTurbinesParticles[wt_idx].deficit_norm_magnitude(list(x_p), list(m))
+        if wt_idx is None:
+            wt_idx = np.arange(self.flowSimulation.n_wt)
 
-        for iwt, i in enumerate(wt_idx):
-            # loop needed as each wt may have different number of active particles (yaw!=None)
-            y_m, t_m = [np.atleast_1d(v[i]) for v in [theta_yaw_rel_im, theta_tilt_im]]
-            self_induc_um = delta_U_iu[iwt] * .4 * [-np.cos(y_m) * np.cos(t_m),  # induc opposite x
-                                                    np.cos(t_m) * np.sin(y_m),
-                                                    np.sin(t_m)]
-            position[:, i, m[iwt]] = position_xip[:, i, m[iwt]] + \
-                (new_velocity_uip[:, i, m[iwt]] + self_induc_um) * self.dt
+        fs = self.flowSimulation
+        for i in wt_idx:
+            x_p = position_xip[0, i]
+            particles = fs.windTurbinesParticles[i].particles[0]
+            m = np.array([p.yaw is not None for p in particles])
+            active = particles[m]
+            active_x = x_p[m]
+            delta_U_w = np.array([p.deficit_norm_magnitude(float(x - p.initial_position[0]))
+                                  for p, x in zip(active, active_x)])
+            yaw = [p.yaw for p in active]
+            tilt = [p.tilt for p in active]
+
+            # for 0<theta_yaw<180, self induc point in positive y direction
+            theta_yaw = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction)
+            theta_tilt = np.deg2rad(tilt)
+            self_induc_um = delta_U_w * .4 * [-np.cos(theta_yaw) * np.cos(theta_tilt),  # induc opposite x
+                                              np.cos(theta_tilt) * np.sin(theta_yaw),
+                                              np.sin(theta_tilt)]
+
+            position[:, i, m] = position_xip[:, i, m] + (new_velocity_uip[:, i, m] + self_induc_um) * self.dt
         # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
         return position, new_velocity_uip
 
@@ -260,16 +266,19 @@ class PyWakeDeflectionModel(ParticleMotionModel):
         ParticleMotionModel.__init__(self, x_speed=x_speed, temporal_filter=temporal_filter,
                                      spatial_filter=spatial_filter, include_wakes=include_wakes)
 
-    def __call__(self, position_xip, velocity_uip, wt_idx):
+    def __call__(self, position_xip, velocity_uip, wt_idx=None):
         position, new_velocity_uip = ParticleMotionModel.__call__(self, position_xip, velocity_uip, wt_idx=wt_idx)
+
+        if wt_idx is None:
+            wt_idx = np.arange(self.flowSimulation.n_wt)
 
         fs = self.flowSimulation
         for i in wt_idx:
             x_p = position_xip[0, i]
-            m = [p.yaw_rel is not None for p in fs.windTurbinesParticles[i].particles[0]]
-            yaw = [p.yaw_rel for p in fs.windTurbinesParticles[i].particles[0][m]]
-            tilt = [p.tilt_rel for p in fs.windTurbinesParticles[i].particles[0][m]]
-            theta_yaw, theta_tilt = np.deg2rad(np.array(yaw)), np.deg2rad(tilt)
+            m = [p.yaw is not None for p in fs.windTurbinesParticles[i].particles[0]]
+            yaw = [p.yaw for p in fs.windTurbinesParticles[i].particles[0][m]]
+            tilt = [p.tilt for p in fs.windTurbinesParticles[i].particles[0][m]]
+            theta_yaw, theta_tilt = np.deg2rad(np.array(yaw) - self.flowSimulation.wind_direction), np.deg2rad(tilt)
             # total angle
             w = np.tan(theta_yaw)
             L = np.hypot(1, w)
@@ -279,39 +288,27 @@ class PyWakeDeflectionModel(ParticleMotionModel):
 
             deflection_rate = [
                 self.pywakeDeflectionModel.get_deflection_rate(
-                    theta_ilk=total[na, na, na], **p.kwargs, dw_ijlkx=x - p.initial_position[0],
-                    IJLK=(1, 1, 1, 1))[0, 0, 0, 0, 0]
+                    theta_ilk=total[na, na, na], **p.kwargs, dw_ijlkx=x, IJLK=(1, 1, 1, 1))[0, 0, 0, 0, 0]
                 for p, total, x in zip(fs.windTurbinesParticles[i].particles[0][m], theta_total, x_p[m])]
             deflection_angle = np.arcsin(deflection_rate)
+
+            # def polar2cart(r, theta, phi):
+            #     return np.array([np.cos(theta), np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi)])
+            # M = np.array([polar2cart(1, deflection_angle, theta_total_direction),
+            #               polar2cart(1, deflection_angle, theta_total_direction + np.pi / 2),
+            #               polar2cart(1, deflection_angle + np.pi / 2, theta_total_direction),
+            #               ]).T
 
             # axes of rotated coordinate system (same as above)
             ca, cb = np.cos((deflection_angle, theta_total_direction))
             sa, sb = np.sin((deflection_angle, theta_total_direction))
-            _0 = np.zeros_like(deflection_angle)
-
-            # M2: theta_total_direction rad rotation around shaft (x) to make y axis horizontal and pointing to the same side as v
-            # M2 = [[1, 0,  0 ],
-            #       [0, cb, sb]
-            #       [0,-sb, ca]]
-            # M1 = deflection_angle radians rotation around vertical (z) to make x  aligned with u
-            # M1 = [[ ca, sa, 0],
-            #       [-sa, ca, 0]
-            #       [ 0,  0,  1]]
-            # M = M2 @ M1
-            # M = np.moveaxis([[ca, sa, _0],
-            #                  [-sa * cb, ca * cb, sb],
-            #                  [sa * sb, -ca * sb, cb]], 2, 0)  # shape (deflection_angle.size, 3,3)
-            # projected_velocity_uip = np.array([m @ uvw for m, uvw in zip(M, new_velocity_uip[:, i, m].T)]).T
-
-            # We want v and w to be unaffected, instead of projecting uvw, we only
-            # project u after which v and w is added
-
-            M = np.array([ca, -sa * cb, sa * sb]).T
             # M has shape (deflection_angle.size, 3, 3).
+            M = np.array([[ca, sa * cb, sa * sb],
+                          [ca, -sa * sb, sa * cb],
+                          [-sa, ca * cb, ca * sb]]).T
 
-            u, v, w = new_velocity_uip[:, i, m]
-            projected_velocity_uip = (M.T * u) + [u * 0, v, w]
-            position[:, i, m] = position_xip[:, i, m] + projected_velocity_uip * self.dt
+            position[:, i, m] = position_xip[:, i, m] + \
+                np.array([m @ uvw for m, uvw in zip(M, new_velocity_uip[:, i, m].T)]).T * self.dt
 
         # boundary particles are not affected as they have yaw=None, so no need to reset boundary particle positions
 
